@@ -29,7 +29,14 @@ export function generateSequenceEmails(ctx: EmailContext) {
   ];
 }
 
-function wrapHTML(content: string): string {
+function wrapHTML(content: string, unsubscribeUrl?: string): string {
+  const unsubscribeLink = unsubscribeUrl
+    ? `<p style="margin:0;font-size:12px;color:#9ca3af;text-align:center;">
+        Sent via LeadFlowX Autonomous CRM &middot;
+        <a href="${unsubscribeUrl}" style="color:#9ca3af;text-decoration:underline;">Unsubscribe</a>
+       </p>`
+    : `<p style="margin:0;font-size:12px;color:#9ca3af;text-align:center;">Sent via LeadFlowX Autonomous CRM</p>`;
+
   return `<!DOCTYPE html>
 <html>
 <head>
@@ -63,9 +70,7 @@ function wrapHTML(content: string): string {
           </tr>
           <tr>
             <td style="padding:20px 32px;background:#f8f9fb;border-top:1px solid #e5e7eb;">
-              <p style="margin:0;font-size:12px;color:#9ca3af;text-align:center;">
-                Sent via LeadFlowX Autonomous CRM &middot; <a href="#" style="color:#9ca3af;text-decoration:underline;">Unsubscribe</a>
-              </p>
+              ${unsubscribeLink}
             </td>
           </tr>
         </table>

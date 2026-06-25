@@ -1,25 +1,60 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { encrypt, decrypt } from "@/lib/encryption";
 
 export async function GET() {
   const accounts = await prisma.emailAccount.findMany({ orderBy: { createdAt: "desc" } });
-  return NextResponse.json(accounts.map((a) => ({ ...a, smtpPass: a.smtpPass ? "••••••" : null })));
+  return NextResponse.json(accounts.map((a) => ({
+    ...a,
+    smtpPass: a.smtpPass ? "••••••" : null, // Never expose password
+    smtpUser: a.smtpUser || a.email, // User is typically the email
+  })));
 }
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { email, provider, smtpHost, smtpPort, smtpUser, smtpPass } = body;
+  const { email, provider, smtpHost, smtpPort, smtpUser, smtpPass, isDefault } = body;
 
   if (!email) return NextResponse.json({ error: "email is required" }, { status: 400 });
+  if (!smtpPass) return NextResponse.json({ error: "password is required" }, { status: 400 });
 
   const existing = await prisma.emailAccount.findUnique({ where: { email } });
   if (existing) return NextResponse.json({ error: "Email account already exists" }, { status: 409 });
 
+  // Encrypt password before storing
+  const encryptedPass = encrypt(smtpPass);
+
   const account = await prisma.emailAccount.create({
-    data: { email, provider: provider || "smtp", smtpHost, smtpPort, smtpUser, smtpPass },
+    data: {
+      email,
+      provider: provider || "smtp",
+      smtpHost: smtpHost || getDefaultHost(provider),
+      smtpPort: smtpPort || getDefaultPort(provider),
+      smtpUser: smtpUser || email, // Default user to email address
+      smtpPass: encryptedPass,
+      isDefault: isDefault || false,
+    },
   });
 
-  return NextResponse.json(account, { status: 201 });
+  return NextResponse.json({ ...account, smtpPass: "••••••" }, { status: 201 });
+}
+
+export async function PUT(request: NextRequest) {
+  const body = await request.json();
+  const { id, isActive, isDefault, dailyLimit } = body;
+
+  if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+
+  const account = await prisma.emailAccount.update({
+    where: { id },
+    data: {
+      ...(isActive !== undefined && { isActive }),
+      ...(isDefault !== undefined && { isDefault }),
+      ...(dailyLimit !== undefined && { dailyLimit }),
+    },
+  });
+
+  return NextResponse.json({ ...account, smtpPass: "••••••" });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -29,4 +64,36 @@ export async function DELETE(request: NextRequest) {
 
   await prisma.emailAccount.delete({ where: { id } });
   return NextResponse.json({ deleted: true });
+}
+
+// Helper to get decrypted password for sending emails
+export async function getEmailCredentials(accountId: string) {
+  const account = await prisma.emailAccount.findUnique({ where: { id: accountId } });
+  if (!account || !account.smtpPass) return null;
+
+  return {
+    email: account.email,
+    host: account.smtpHost!,
+    port: account.smtpPort!,
+    user: account.smtpUser || account.email,
+    pass: decrypt(account.smtpPass),
+  };
+}
+
+function getDefaultHost(provider: string): string {
+  const hosts: Record<string, string> = {
+    gmail: "smtp.gmail.com",
+    outlook: "smtp-mail.outlook.com",
+    yahoo: "smtp.mail.yahoo.com",
+  };
+  return hosts[provider?.toLowerCase()] || "smtp.gmail.com";
+}
+
+function getDefaultPort(provider: string): number {
+  const ports: Record<string, number> = {
+    gmail: 587,
+    outlook: 587,
+    yahoo: 587,
+  };
+  return ports[provider?.toLowerCase()] || 587;
 }

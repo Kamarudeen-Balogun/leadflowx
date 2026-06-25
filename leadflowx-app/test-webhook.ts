@@ -11,7 +11,7 @@ const testLeads = [
   {
     // Lead 1: Kamarudeen Balogun - CodeFlowX (Real portfolio data)
     name: "Kamarudeen Balogun",
-    email: `kamarudeen.${Date.now()}@codeflowx.dev`,
+    email: `balogunkamarudeen.a@gmail.com`,
     company: "CodeFlowX",
     phone: "+1 (555) 123-4567",
     title: "Full-Stack Developer & AI Engineer",

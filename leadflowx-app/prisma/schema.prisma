@@ -45,6 +45,8 @@ model Lead {
   aiProcessing     Boolean       @default(false)
   earnings         Float?
   closedAt         DateTime?
+  unsubscribed     Boolean       @default(false)
+  unsubscribedAt   DateTime?
   lastActive       DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -221,18 +223,33 @@ model SequenceEmail {
 }
 
 model EmailAccount {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  provider    String   @default("smtp")
-  smtpHost    String?
-  smtpPort    Int?
-  smtpUser    String?
-  smtpPass    String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id              String   @id @default(cuid())
+  email           String   @unique
+  provider        String   @default("smtp")
+  smtpHost        String?
+  smtpPort        Int?
+  smtpUser        String?
+  smtpPass        String?  // Encrypted before storing
+  isActive        Boolean  @default(true)
+  isDefault       Boolean  @default(false)
+  dailyLimit      Int      @default(500)
+  emailsSentToday Int      @default(0)
+  lastResetAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@map("email_accounts")
+}
+
+model Unsubscribe {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  leadId      String?
+  reason      String?
+  unsubscribedAt DateTime @default(now())
+
+  @@index([email])
+  @@map("unsubscribes")
 }
 
 model AppSettings {
