@@ -1,19 +1,94 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
+import { Toast } from "@/components/ui/Toast";
+
+interface Settings {
+  name: string;
+  role: string;
+  email: string;
+  company: string;
+  autoEnrich: boolean;
+  autoOutreach: boolean;
+  intentThreshold: number;
+  pushNotifications: boolean;
+  darkMode: boolean;
+  modalApiKey: string;
+  anthropicApiKey: string;
+  webhookUrl: string;
+}
+
+const defaultSettings: Settings = {
+  name: "",
+  role: "",
+  email: "",
+  company: "",
+  autoEnrich: true,
+  autoOutreach: false,
+  intentThreshold: 80,
+  pushNotifications: true,
+  darkMode: true,
+  modalApiKey: "",
+  anthropicApiKey: "",
+  webhookUrl: "",
+};
 
 export default function SettingsPage() {
-  const [notifications, setNotifications] = useState(true);
-  const [autoEnrich, setAutoEnrich] = useState(true);
-  const [autoOutreach, setAutoOutreach] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
-  const [intentThreshold, setIntentThreshold] = useState(80);
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [showToast, setShowToast] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data: Record<string, string>) => {
+        setSettings((prev) => {
+          const merged = { ...prev };
+          for (const key of Object.keys(merged) as (keyof Settings)[]) {
+            if (key in data) {
+              (merged as any)[key] = data[key];
+            }
+          }
+          return merged;
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
+    setSettings((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      setShowToast(true);
+    } catch {
+      // silently fail — toast only on success
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-in">
+      {showToast && (
+        <Toast
+          message="Settings saved successfully"
+          icon="check_circle"
+          variant="success"
+          onClose={() => setShowToast(false)}
+        />
+      )}
+
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">Settings</h1>
         <p className="text-text-secondary text-sm mt-1">Configure your LeadFlowX workspace</p>
@@ -31,7 +106,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Name</label>
               <input
                 type="text"
-                defaultValue="Alex Mercer"
+                value={settings.name}
+                onChange={(e) => update("name", e.target.value)}
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
             </div>
@@ -39,7 +115,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Role</label>
               <input
                 type="text"
-                defaultValue="Director of Sales"
+                value={settings.role}
+                onChange={(e) => update("role", e.target.value)}
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
             </div>
@@ -47,7 +124,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Email</label>
               <input
                 type="email"
-                defaultValue="alex@leadflowx.io"
+                value={settings.email}
+                onChange={(e) => update("email", e.target.value)}
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
             </div>
@@ -55,7 +133,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Company</label>
               <input
                 type="text"
-                defaultValue="LeadFlowX"
+                value={settings.company}
+                onChange={(e) => update("company", e.target.value)}
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
             </div>
@@ -74,14 +153,14 @@ export default function SettingsPage() {
                 <p className="text-sm font-medium">Auto-Enrichment</p>
                 <p className="text-xs text-text-secondary">Automatically enrich new leads when they enter the pipeline</p>
               </div>
-              <Toggle enabled={autoEnrich} onChange={setAutoEnrich} />
+              <Toggle enabled={settings.autoEnrich} onChange={(v) => update("autoEnrich", v)} />
             </div>
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium">Auto-Outreach Drafts</p>
                 <p className="text-xs text-text-secondary">Generate outreach drafts for high-intent leads automatically</p>
               </div>
-              <Toggle enabled={autoOutreach} onChange={setAutoOutreach} />
+              <Toggle enabled={settings.autoOutreach} onChange={(v) => update("autoOutreach", v)} />
             </div>
             <div>
               <div className="flex items-center justify-between mb-2">
@@ -89,14 +168,14 @@ export default function SettingsPage() {
                   <p className="text-sm font-medium">Intent Score Threshold</p>
                   <p className="text-xs text-text-secondary">Minimum score to flag as high-intent</p>
                 </div>
-                <span className="text-sm font-bold text-secondary-light">{intentThreshold}</span>
+                <span className="text-sm font-bold text-secondary-light">{settings.intentThreshold}</span>
               </div>
               <input
                 type="range"
                 min={50}
                 max={95}
-                value={intentThreshold}
-                onChange={(e) => setIntentThreshold(Number(e.target.value))}
+                value={settings.intentThreshold}
+                onChange={(e) => update("intentThreshold", Number(e.target.value))}
                 className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
               />
             </div>
@@ -115,7 +194,7 @@ export default function SettingsPage() {
                 <p className="text-sm font-medium">Push Notifications</p>
                 <p className="text-xs text-text-secondary">Receive alerts for high-intent leads and agent actions</p>
               </div>
-              <Toggle enabled={notifications} onChange={setNotifications} />
+              <Toggle enabled={settings.pushNotifications} onChange={(v) => update("pushNotifications", v)} />
             </div>
           </div>
         </GlassCard>
@@ -131,7 +210,7 @@ export default function SettingsPage() {
               <p className="text-sm font-medium">Dark Mode</p>
               <p className="text-xs text-text-secondary">Use dark theme across the interface</p>
             </div>
-            <Toggle enabled={darkMode} onChange={setDarkMode} />
+            <Toggle enabled={settings.darkMode} onChange={(v) => update("darkMode", v)} />
           </div>
         </GlassCard>
 
@@ -146,6 +225,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Modal API Key</label>
               <input
                 type="password"
+                value={settings.modalApiKey}
+                onChange={(e) => update("modalApiKey", e.target.value)}
                 placeholder="sk-modal-••••••••••••"
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
@@ -154,6 +235,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Anthropic API Key</label>
               <input
                 type="password"
+                value={settings.anthropicApiKey}
+                onChange={(e) => update("anthropicApiKey", e.target.value)}
                 placeholder="sk-ant-••••••••••••"
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
@@ -162,6 +245,8 @@ export default function SettingsPage() {
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Webhook URL</label>
               <input
                 type="url"
+                value={settings.webhookUrl}
+                onChange={(e) => update("webhookUrl", e.target.value)}
                 placeholder="https://api.leadflowx.io/webhooks/inbound"
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
               />
@@ -171,7 +256,9 @@ export default function SettingsPage() {
 
         <div className="flex justify-end gap-3">
           <Button variant="secondary">Cancel</Button>
-          <Button variant="primary">Save Changes</Button>
+          <Button variant="primary" onClick={handleSave}>
+            {saving ? "Saving..." : "Save Changes"}
+          </Button>
         </div>
       </div>
     </div>

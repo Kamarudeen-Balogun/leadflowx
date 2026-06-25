@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { triggerAgentsForLead } from "@/app/api/agents/run/route";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -44,6 +45,11 @@ export async function POST(request: NextRequest) {
       leadId: lead.id,
     },
   });
+
+  // Auto-run agents if configured
+  triggerAgentsForLead(lead.id).catch((err) =>
+    console.error(`[Leads] Auto-run trigger failed:`, err.message)
+  );
 
   return NextResponse.json(serializeLead(lead), { status: 201 });
 }

@@ -43,6 +43,8 @@ model Lead {
   outreachBody     String?
   outreachConfidence Int?
   aiProcessing     Boolean       @default(false)
+  earnings         Float?
+  closedAt         DateTime?
   lastActive       DateTime?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -128,6 +130,8 @@ enum PipelineStage {
   AI_QUALIFYING
   HIGH_INTENT
   READY_FOR_HUMAN
+  CLOSED_WON
+  CLOSED_LOST
 }
 
 enum AgentType {
@@ -141,4 +145,101 @@ enum ActionStatus {
   RUNNING
   COMPLETED
   FAILED
+}
+
+model DuplicateLead {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  title       String?
+  company     String?
+  location    String?
+  linkedin    String?
+  source      String   @default("UNKNOWN")
+  campaignId  String?
+  rawData     String?
+  matchedLeadId String?
+  createdAt   DateTime @default(now())
+
+  @@index([email])
+  @@index([createdAt])
+  @@map("duplicate_leads")
+}
+
+model AgentConfig {
+  id          String   @id @default(cuid())
+  agentType   String   @unique
+  enabled     Boolean  @default(false)
+  autoRun     Boolean  @default(false)
+  lastRunAt   DateTime?
+  runCount    Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@map("agent_configs")
+}
+
+model EmailSequence {
+  id              String   @id @default(cuid())
+  leadId          String
+  status          String   @default("draft")
+  templateStyle   String   @default("professional")
+  intervalValue   Int      @default(2)
+  intervalUnit    String   @default("days")
+  emailAccountId  String?
+  senderName      String?
+  senderTitle     String?
+  senderCompany   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  emails SequenceEmail[]
+
+  @@index([leadId])
+  @@index([status])
+  @@map("email_sequences")
+}
+
+model SequenceEmail {
+  id          String    @id @default(cuid())
+  sequenceId  String
+  step        Int
+  subject     String
+  body        String
+  htmlBody    String?
+  status      String    @default("draft")
+  intervalValue Int?
+  intervalUnit  String?
+  scheduledAt DateTime?
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  sequence EmailSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+
+  @@index([sequenceId])
+  @@map("sequence_emails")
+}
+
+model EmailAccount {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  provider    String   @default("smtp")
+  smtpHost    String?
+  smtpPort    Int?
+  smtpUser    String?
+  smtpPass    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("email_accounts")
+}
+
+model AppSettings {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  updatedAt   DateTime @updatedAt
+
+  @@map("app_settings")
 }

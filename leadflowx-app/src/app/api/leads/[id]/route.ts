@@ -67,6 +67,31 @@ export async function PUT(
   return NextResponse.json(serializeLead(lead));
 }
 
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+
+  try {
+    const lead = await prisma.lead.findUnique({ where: { id } });
+    if (!lead) {
+      return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+    }
+
+    // Delete email sequences first (cascades to sequence_emails)
+    await prisma.emailSequence.deleteMany({ where: { leadId: id } });
+
+    // Delete the lead (cascades to events and agent_actions via onDelete: Cascade)
+    await prisma.lead.delete({ where: { id } });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete lead:", error);
+    return NextResponse.json({ error: "Failed to delete lead" }, { status: 500 });
+  }
+}
+
 function serializeLead(lead: any) {
   return {
     ...lead,

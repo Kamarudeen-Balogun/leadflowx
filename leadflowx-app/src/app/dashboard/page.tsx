@@ -1,16 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { recentActions, getKPIs } from "@/lib/mock-data";
 
-const kpis = [
-  { label: "Active Leads", trend: "+12%", icon: "group", iconBg: "bg-primary/15 text-primary-light" },
-  { label: "AI Enrichment Rate", trend: "+3.2%", icon: "auto_awesome", iconBg: "bg-secondary/15 text-secondary-light", aiGlow: true },
-  { label: "High-Intent Prospects", trend: "+8", icon: "trending_up", iconBg: "bg-tertiary/15 text-tertiary-light" },
-];
+interface Lead {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  title?: string;
+  company?: string;
+  location?: string;
+  linkedin?: string;
+  source: string;
+  pipelineStage: string;
+  intentScore: number;
+  aiContextSummary?: string;
+  aiSignals: any[];
+  aiProcessing: boolean;
+  lastActive?: string;
+  createdAt: string;
+}
 
 const chartData = [
   { day: "Jun 1", pipeline: 30, actions: 20 },
@@ -28,10 +40,25 @@ const chartData = [
   { day: "Jun 25", pipeline: 80, actions: 70 },
 ];
 
-function getStatusColor(status: string): "green" | "blue" | "gray" {
-  if (status === "Complete") return "green";
-  if (status === "Pending Review") return "blue";
-  return "gray";
+function formatSource(source: string): string {
+  return source.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatStage(stage: string): string {
+  return stage.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function getStageColor(stage: string): "green" | "blue" | "purple" | "gray" {
+  switch (stage) {
+    case "READY_FOR_HUMAN":
+      return "green";
+    case "HIGH_INTENT":
+      return "blue";
+    case "AI_QUALIFYING":
+      return "purple";
+    default:
+      return "gray";
+  }
 }
 
 function InteractiveChart() {
@@ -135,8 +162,70 @@ function InteractiveChart() {
 }
 
 export default function DashboardPage() {
-  const { activeLeads, highIntent, enrichmentRate } = getKPIs();
-  const values = [activeLeads, enrichmentRate, highIntent];
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchLeads() {
+      try {
+        const res = await fetch("/api/leads");
+        if (res.ok) {
+          const data = await res.json();
+          setLeads(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch leads:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchLeads();
+  }, []);
+
+  const activeLeads = leads.length;
+  const enrichedCount = leads.filter((l) => l.aiContextSummary).length;
+  const enrichmentRate = activeLeads > 0 ? Math.round((enrichedCount / activeLeads) * 100) : 0;
+  const highIntent = leads.filter((l) => l.intentScore >= 80).length;
+
+  const kpis = [
+    {
+      label: "Active Leads",
+      value: activeLeads.toLocaleString(),
+      trend: "+12%",
+      icon: "group",
+      iconBg: "bg-primary/15 text-primary-light",
+      aiGlow: false,
+    },
+    {
+      label: "AI Enrichment Rate",
+      value: `${enrichmentRate}%`,
+      trend: "+3.2%",
+      icon: "auto_awesome",
+      iconBg: "bg-secondary/15 text-secondary-light",
+      aiGlow: true,
+    },
+    {
+      label: "High-Intent Prospects",
+      value: highIntent.toLocaleString(),
+      trend: "+8",
+      icon: "trending_up",
+      iconBg: "bg-tertiary/15 text-tertiary-light",
+      aiGlow: false,
+    },
+  ];
+
+  const recentLeads = leads.slice(0, 10);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[60vh]">
+        <div className="flex flex-col items-center gap-4 animate-fade-in">
+          <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-text-secondary text-sm">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
@@ -153,7 +242,7 @@ export default function DashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {kpis.map((kpi, i) => (
+        {kpis.map((kpi) => (
           <GlassCard key={kpi.label} className={`${kpi.aiGlow ? "glow-border" : ""} hover:border-primary/20 transition-all duration-200`}>
             <div className="flex items-start justify-between">
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
@@ -165,9 +254,7 @@ export default function DashboardPage() {
               </span>
             </div>
             <p className="text-text-secondary text-xs uppercase tracking-wider font-semibold mt-4">{kpi.label}</p>
-            <p className="text-metric font-bold tracking-tight mt-1">
-              {kpi.label === "AI Enrichment Rate" ? `${values[i]}%` : values[i].toLocaleString()}
-            </p>
+            <p className="text-metric font-bold tracking-tight mt-1">{kpi.value}</p>
             {kpi.label === "High-Intent Prospects" && (
               <div className="mt-3">
                 <div className="flex justify-between text-xs text-text-secondary mb-1">
@@ -184,60 +271,76 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Interactive Pipeline Chart */}
-      <GlassCard>
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-headline-md font-semibold">Pipeline Value & AI Actions</h2>
-            <p className="text-text-secondary text-xs mt-0.5">Hover to inspect — Last 30 days</p>
-          </div>
-          <div className="flex items-center gap-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-0.5 bg-primary rounded-full" />
-              <span className="text-text-secondary">Pipeline Value</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-0.5 bg-secondary rounded-full" />
-              <span className="text-text-secondary">AI Actions</span>
-            </div>
-          </div>
-        </div>
-        <InteractiveChart />
-      </GlassCard>
+      {leads.length === 0 && (
+        <GlassCard className="flex flex-col items-center justify-center py-16 text-center">
+          <span className="material-symbols-outlined text-6xl text-text-secondary mb-4">inbox</span>
+          <p className="text-headline-md font-semibold">No leads yet</p>
+          <p className="text-text-secondary text-sm mt-2">Send leads via webhook or Make.com to see them here</p>
+        </GlassCard>
+      )}
 
-      {/* Recent Actions Table */}
-      <GlassCard>
-        <h2 className="text-headline-md font-semibold mb-4">Recent Autonomous Actions</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border-subtle">
-                {["Lead Name", "Company", "AI Action", "Time", "Status"].map((h) => (
-                  <th key={h} className="text-left py-3 px-2 text-xs uppercase tracking-wider text-text-secondary font-semibold">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {recentActions.map((row) => (
-                <tr key={row.id} className="border-b border-border-subtle/50 hover:bg-surface-container-high/30 transition-colors">
-                  <td className="py-3 px-2">
-                    <Link href={`/leads/${row.leadId}`} className="flex items-center gap-3 hover:text-primary transition-colors group">
-                      <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors">
-                        {row.leadName.split(" ").map((n) => n[0]).join("")}
-                      </div>
-                      <span className="font-medium">{row.leadName}</span>
-                    </Link>
-                  </td>
-                  <td className="py-3 px-2 text-text-secondary">{row.company}</td>
-                  <td className="py-3 px-2"><StatusBadge label={row.action} color="purple" /></td>
-                  <td className="py-3 px-2 text-text-secondary text-xs">{row.time}</td>
-                  <td className="py-3 px-2"><StatusBadge label={row.status} color={getStatusColor(row.status)} /></td>
+      {leads.length > 0 && (
+        <>
+        {/* Interactive Pipeline Chart */}
+        <GlassCard>
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-headline-md font-semibold">Pipeline Value & AI Actions</h2>
+              <p className="text-text-secondary text-xs mt-0.5">Hover to inspect — Last 30 days</p>
+            </div>
+            <div className="flex items-center gap-4 text-xs">
+              <div className="flex items-center gap-1.5">
+                <div className="w-3 h-0.5 bg-primary rounded-full" />
+                <span className="text-text-secondary">Pipeline Value</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-3 h-0.5 bg-secondary rounded-full" />
+                <span className="text-text-secondary">AI Actions</span>
+              </div>
+            </div>
+          </div>
+          <InteractiveChart />
+        </GlassCard>
+
+        {/* Recent Actions Table */}
+        <GlassCard>
+          <h2 className="text-headline-md font-semibold mb-4">Recent Autonomous Actions</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border-subtle">
+                  {["Lead Name", "Company", "Source", "Pipeline Stage", "Intent Score"].map((h) => (
+                    <th key={h} className="text-left py-3 px-2 text-xs uppercase tracking-wider text-text-secondary font-semibold">{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </GlassCard>
+              </thead>
+              <tbody>
+                {recentLeads.map((lead) => (
+                  <tr key={lead.id} className="border-b border-border-subtle/50 hover:bg-surface-container-high/30 transition-colors">
+                    <td className="py-3 px-2">
+                      <Link href={`/leads/${lead.id}`} className="flex items-center gap-3 hover:text-primary transition-colors group">
+                        <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors">
+                          {lead.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                        </div>
+                        <span className="font-medium">{lead.name}</span>
+                      </Link>
+                    </td>
+                    <td className="py-3 px-2 text-text-secondary">{lead.company || "—"}</td>
+                    <td className="py-3 px-2"><StatusBadge label={formatSource(lead.source)} color="purple" /></td>
+                    <td className="py-3 px-2"><StatusBadge label={formatStage(lead.pipelineStage)} color={getStageColor(lead.pipelineStage)} /></td>
+                    <td className="py-3 px-2">
+                      <span className={`font-semibold ${lead.intentScore >= 80 ? "text-tertiary-light" : lead.intentScore >= 50 ? "text-primary-light" : "text-text-secondary"}`}>
+                        {lead.intentScore}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </GlassCard>
+        </>
+      )}
     </div>
   );
 }

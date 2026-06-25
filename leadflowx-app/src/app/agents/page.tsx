@@ -1,139 +1,139 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
+import { Toast } from "@/components/ui/Toast";
 
-interface AgentData {
-  name: string;
-  description: string;
-  icon: string;
-  active: boolean;
-  bgIcon: string;
-  throughput?: string;
-  throughputPct?: number;
-  lastResult?: { title: string; detail: string };
+interface AgentConfig {
+  agentType: string;
+  enabled: boolean;
+  lastRunAt: string | null;
+  runCount: number;
 }
 
-const agents: AgentData[] = [
-  {
+interface RunResult {
+  agent: string;
+  processed: number;
+  results: Array<{ leadId: string; name: string; status?: string; score?: number; confidence?: number; error?: string }>;
+}
+
+const agentMeta: Record<string, { name: string; icon: string; description: string; bgIcon: string }> = {
+  WEB_SCRAPER: {
     name: "Web Scraper Agent",
-    description: "Enriches leads via Modal. Scrapes company websites, LinkedIn profiles, and tech stack data.",
     icon: "travel_explore",
-    active: true,
+    description: "Enriches leads by analyzing their profile, company context, and buying signals. Processes leads in AI Qualifying stage.",
     bgIcon: "travel_explore",
-    throughput: "45/min",
-    throughputPct: 75,
   },
-  {
+  INTENT_SCORER: {
     name: "Intent Scorer",
-    description: "Runs on Claude 3.5 Sonnet. Analyzes enriched profiles to calculate dynamic intent scores.",
     icon: "psychology",
-    active: true,
+    description: "Scores enriched leads from 0-100 based on context and signals. Moves high-intent leads (80+) forward in the pipeline.",
     bgIcon: "analytics",
-    throughput: "32/min",
-    throughputPct: 60,
-    lastResult: {
-      title: "Acme Corp — Signal detected",
-      detail: "High Intent — Recent PR mentions expansion",
-    },
   },
-  {
+  OUTREACH_DRAFTER: {
     name: "Outreach Drafter",
-    description: "Generates hyper-personalized initial contact emails based on enriched lead context.",
     icon: "edit_note",
-    active: false,
+    description: "Generates personalized outreach emails for high-intent leads using AI. Drafts are stored for human review before sending.",
     bgIcon: "mail",
   },
-];
-
-function AgentCard({ agent }: { agent: AgentData }) {
-  const [enabled, setEnabled] = useState(agent.active);
-
-  return (
-    <GlassCard className={`relative overflow-hidden ${!enabled ? "opacity-70" : ""}`}>
-      {/* Background decorative icon */}
-      <span className="material-symbols-outlined absolute -right-4 -bottom-4 text-[120px] text-surface-container-high/50 pointer-events-none select-none">
-        {agent.bgIcon}
-      </span>
-
-      <div className="relative">
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${
-              enabled ? "bg-secondary/15 text-secondary-light" : "bg-surface-container-highest text-text-secondary"
-            }`}>
-              <span className="material-symbols-outlined text-xl">{agent.icon}</span>
-            </div>
-            <div>
-              <h3 className="text-base font-semibold">{agent.name}</h3>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <span
-                  className={`w-2 h-2 rounded-full ${
-                    enabled
-                      ? "bg-tertiary shadow-[0_0_8px_rgba(16,185,129,0.6)]"
-                      : "bg-text-secondary"
-                  }`}
-                />
-                <span className="text-xs text-text-secondary">
-                  {enabled ? "Active" : "Paused"}
-                </span>
-              </div>
-            </div>
-          </div>
-          <Toggle enabled={enabled} onChange={setEnabled} />
-        </div>
-
-        <p className="text-sm text-text-secondary leading-relaxed mb-4">
-          {agent.description}
-        </p>
-
-        {enabled && agent.throughput && (
-          <div className="mb-4">
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-text-secondary">Throughput</span>
-              <span className="font-semibold text-secondary-light">{agent.throughput}</span>
-            </div>
-            <div className="h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-secondary to-primary rounded-full transition-all"
-                style={{ width: `${agent.throughputPct}%` }}
-              />
-            </div>
-          </div>
-        )}
-
-        {enabled && agent.lastResult && (
-          <div className="bg-surface-container/50 rounded-lg p-3 mb-4 border-l-2 border-secondary/40">
-            <p className="text-xs font-semibold text-secondary-light">{agent.lastResult.title}</p>
-            <p className="text-xs text-text-secondary mt-0.5">{agent.lastResult.detail}</p>
-          </div>
-        )}
-
-        {!enabled && (
-          <div className="bg-surface-container/30 rounded-lg p-3 mb-4 text-center">
-            <p className="text-xs text-text-secondary">Awaiting user configuration</p>
-          </div>
-        )}
-
-        <Button variant="secondary" size="sm" className="w-full justify-center">
-          <span className="material-symbols-outlined text-base">edit</span>
-          Edit Logic
-        </Button>
-      </div>
-    </GlassCard>
-  );
-}
+};
 
 export default function AgentsPage() {
+  const [configs, setConfigs] = useState<AgentConfig[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState<Record<string, boolean>>({});
+  const [lastResults, setLastResults] = useState<Record<string, RunResult>>({});
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
+
+  const fetchConfigs = useCallback(async () => {
+    try {
+      const res = await fetch("/api/agents/config");
+      const data = await res.json();
+      setConfigs(data);
+    } catch (err) {
+      console.error("Failed to fetch agent configs:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchConfigs(); }, [fetchConfigs]);
+
+  const handleToggle = async (agentType: string, enabled: boolean) => {
+    await fetch("/api/agents/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ agentType, enabled }),
+    });
+
+    setConfigs((prev) =>
+      prev.map((c) => (c.agentType === agentType ? { ...c, enabled } : c))
+    );
+
+    setToast({
+      message: `${agentMeta[agentType].name} ${enabled ? "activated" : "paused"}`,
+      icon: enabled ? "play_circle" : "pause_circle",
+      variant: enabled ? "ai" : "info",
+    });
+
+    if (enabled) {
+      handleRun(agentType);
+    }
+  };
+
+  const handleRun = async (agentType: string) => {
+    setRunning((prev) => ({ ...prev, [agentType]: true }));
+
+    try {
+      const res = await fetch("/api/agents/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentType }),
+      });
+
+      const result: RunResult = await res.json();
+      setLastResults((prev) => ({ ...prev, [agentType]: result }));
+
+      if (res.ok) {
+        setToast({
+          message: `${agentMeta[agentType].name}: ${result.processed} lead${result.processed !== 1 ? "s" : ""} processed`,
+          icon: "check_circle",
+          variant: "success",
+        });
+        fetchConfigs();
+      } else {
+        setToast({
+          message: `Error: ${(result as any).error || "Agent run failed"}`,
+          icon: "error",
+          variant: "info",
+        });
+      }
+    } catch (err: any) {
+      setToast({ message: `Error: ${err.message}`, icon: "error", variant: "info" });
+    } finally {
+      setRunning((prev) => ({ ...prev, [agentType]: false }));
+    }
+  };
+
+  const getConfig = (agentType: string) => configs.find((c) => c.agentType === agentType);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[50vh]">
+        <span className="material-symbols-outlined text-4xl text-secondary animate-spin-slow">autorenew</span>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto animate-fade-in">
+      {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
+
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">AI Agent Workflows</h1>
-        <p className="text-text-secondary text-sm mt-1">
-          Manage and monitor autonomous lead generation systems
-        </p>
+        <p className="text-text-secondary text-sm mt-1">Manage and monitor autonomous lead processing agents</p>
       </div>
 
       {/* System Health */}
@@ -144,7 +144,7 @@ export default function AgentsPage() {
           </div>
           <div>
             <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">System Health</p>
-            <p className="text-2xl font-bold">99.8% <span className="text-sm font-normal text-text-secondary">Uptime</span></p>
+            <p className="text-2xl font-bold">Active</p>
           </div>
         </GlassCard>
         <GlassCard className="flex items-center gap-4">
@@ -152,18 +152,108 @@ export default function AgentsPage() {
             <span className="material-symbols-outlined text-secondary-light">task_alt</span>
           </div>
           <div>
-            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Active Tasks</p>
-            <p className="text-2xl font-bold">142 <span className="text-sm font-normal text-text-secondary">Ops/min</span></p>
+            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Total Runs</p>
+            <p className="text-2xl font-bold">{configs.reduce((sum, c) => sum + c.runCount, 0)}</p>
           </div>
         </GlassCard>
       </div>
 
       {/* Agent Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {agents.map((agent) => (
-          <AgentCard key={agent.name} agent={agent} />
-        ))}
+        {Object.entries(agentMeta).map(([agentType, meta]) => {
+          const config = getConfig(agentType);
+          const enabled = config?.enabled ?? false;
+          const isRunning = running[agentType];
+          const result = lastResults[agentType];
+
+          return (
+            <GlassCard key={agentType} className={`relative overflow-hidden ${!enabled ? "opacity-70" : ""}`}>
+              <span className="material-symbols-outlined absolute -right-4 -bottom-4 text-[120px] text-surface-container-high/50 pointer-events-none select-none">
+                {meta.bgIcon}
+              </span>
+
+              <div className="relative">
+                <div className="flex items-start justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${enabled ? "bg-secondary/15 text-secondary-light" : "bg-surface-container-highest text-text-secondary"}`}>
+                      <span className={`material-symbols-outlined text-xl ${isRunning ? "animate-spin-slow" : ""}`}>
+                        {isRunning ? "autorenew" : meta.icon}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-base font-semibold">{meta.name}</h3>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`w-2 h-2 rounded-full ${enabled ? "bg-tertiary shadow-[0_0_8px_rgba(16,185,129,0.6)]" : "bg-text-secondary"}`} />
+                        <span className="text-xs text-text-secondary">{enabled ? "Active" : "Paused"}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <Toggle enabled={enabled} onChange={(val) => handleToggle(agentType, val)} />
+                </div>
+
+                <p className="text-sm text-text-secondary leading-relaxed mb-4">{meta.description}</p>
+
+                {config && (
+                  <div className="grid grid-cols-2 gap-3 mb-4">
+                    <div className="bg-surface-container/50 rounded-lg p-2.5">
+                      <p className="text-xs text-text-secondary">Total Runs</p>
+                      <p className="text-lg font-bold">{config.runCount}</p>
+                    </div>
+                    <div className="bg-surface-container/50 rounded-lg p-2.5">
+                      <p className="text-xs text-text-secondary">Last Run</p>
+                      <p className="text-sm font-medium mt-0.5">
+                        {config.lastRunAt ? formatTimeAgo(config.lastRunAt) : "Never"}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {result && (
+                  <div className="bg-surface-container/50 rounded-lg p-3 mb-4 border-l-2 border-secondary/40">
+                    <p className="text-xs font-semibold text-secondary-light mb-1">
+                      Last run: {result.processed} processed
+                    </p>
+                    {result.results.slice(0, 3).map((r, i) => (
+                      <div key={i} className="flex items-center justify-between text-xs py-0.5">
+                        <span className="text-text-secondary truncate">{r.name}</span>
+                        <span className={`font-semibold ${r.error ? "text-red-400" : r.score ? "text-tertiary" : r.confidence ? "text-secondary-light" : "text-tertiary"}`}>
+                          {r.error ? "Failed" : r.score ? `${r.score}/100` : r.confidence ? `${r.confidence}%` : "Done"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1 justify-center"
+                    onClick={() => handleRun(agentType)}
+                    disabled={!enabled || isRunning}
+                  >
+                    <span className={`material-symbols-outlined text-base ${isRunning ? "animate-spin" : ""}`}>
+                      {isRunning ? "autorenew" : "play_arrow"}
+                    </span>
+                    {isRunning ? "Running..." : "Run Now"}
+                  </Button>
+                </div>
+              </div>
+            </GlassCard>
+          );
+        })}
       </div>
     </div>
   );
+}
+
+function formatTimeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
 }

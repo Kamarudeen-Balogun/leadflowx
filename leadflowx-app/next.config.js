@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  allowedDevOrigins: ["*.ngrok-free.dev"],
+  allowedDevOrigins: ["chip-chaplain-tapeless.ngrok-free.dev"],
 };
 module.exports = nextConfig;

@@ -7,6 +7,8 @@ const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "Pipeline", href: "/pipeline", icon: "view_kanban" },
   { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE" },
+  { label: "Duplicates", href: "/duplicates", icon: "content_copy" },
+  { label: "Email Setup", href: "/email-setup", icon: "mail" },
   { label: "Settings", href: "/settings", icon: "settings" },
 ];
 

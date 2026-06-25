@@ -1,31 +1,263 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Toast } from "@/components/ui/Toast";
-import { leads } from "@/lib/mock-data";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
+
+interface LeadData {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  title: string | null;
+  company: string | null;
+  location: string | null;
+  linkedin: string | null;
+  source: string;
+  pipelineStage: string;
+  intentScore: number;
+  aiContextSummary: string | null;
+  aiSignals: string[];
+  outreachSubject: string | null;
+  outreachBody: string | null;
+  outreachConfidence: number | null;
+  aiProcessing: boolean;
+  lastActive: string | null;
+  createdAt: string;
+  techStack: string[];
+  organization: {
+    id: string;
+    name: string;
+    industry: string | null;
+    companySize: string | null;
+    revenue: string | null;
+    techStack: string;
+  } | null;
+  events: any[];
+  agentActions: any[];
+}
+
+interface SequenceEmail {
+  id: string;
+  stepNumber: number;
+  subject: string;
+  body: string;
+  status: "draft" | "scheduled" | "ready" | "sent" | "cancelled";
+  scheduledDate: string;
+}
+
+interface SequenceData {
+  id: string;
+  status: "draft" | "active" | "completed" | "cancelled";
+  templateStyle: string | null;
+  intervalValue: number | null;
+  intervalUnit: string | null;
+  senderName: string | null;
+  senderTitle: string | null;
+  senderCompany: string | null;
+  emailAccountId: string | null;
+  emails: SequenceEmail[];
+}
+
+interface EmailAccount {
+  id: string;
+  email: string;
+  provider: string;
+}
+
+const TEMPLATE_STYLES = [
+  { name: "Professional", value: "professional", color: "#3B82F6" },
+  { name: "Minimal", value: "minimal", color: "#6B7280" },
+  { name: "Bold", value: "bold", color: "#EF4444" },
+  { name: "Elegant", value: "elegant", color: "#8B5CF6" },
+  { name: "Friendly", value: "friendly", color: "#F59E0B" },
+] as const;
+
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+function formatLastActive(dateStr: string | null): string {
+  if (!dateStr) return "Never";
+  const date = new Date(dateStr);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return date.toLocaleDateString();
+}
 
 export default function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolved = React.use(params);
-  const lead = leads.find((l) => l.id === resolved.id);
+  const router = useRouter();
+  const [lead, setLead] = useState<LeadData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({ title: lead?.title ?? "", phone: lead?.phone ?? "", email: lead?.email ?? "" });
+  const [editData, setEditData] = useState({ title: "", phone: "", email: "" });
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
   const [approved, setApproved] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmSend, setConfirmSend] = useState(false);
+  const [showCloseModal, setShowCloseModal] = useState(false);
+  const [closeOutcome, setCloseOutcome] = useState<"won" | "lost" | null>(null);
+  const [closeEarnings, setCloseEarnings] = useState<string>("");
+  const [isClosing, setIsClosing] = useState(false);
+  const [leadClosed, setLeadClosed] = useState(false);
+  const [closedOutcome, setClosedOutcome] = useState<"won" | "lost" | null>(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [sequence, setSequence] = useState<SequenceData | null>(null);
+  const [sequenceLoading, setSequenceLoading] = useState(false);
 
-  if (!lead) {
+  // Sequence builder state
+  const [builderStyle, setBuilderStyle] = useState<string>("professional");
+  const [builderIntervalValue, setBuilderIntervalValue] = useState<number>(1);
+  const [builderIntervalUnit, setBuilderIntervalUnit] = useState<string>("days");
+  const [builderEmailAccountId, setBuilderEmailAccountId] = useState<string>("");
+  const [builderSenderName, setBuilderSenderName] = useState<string>("");
+  const [builderSenderTitle, setBuilderSenderTitle] = useState<string>("");
+  const [builderSenderCompany, setBuilderSenderCompany] = useState<string>("");
+  const [emailAccounts, setEmailAccounts] = useState<EmailAccount[]>([]);
+  const [emailAccountsLoading, setEmailAccountsLoading] = useState(false);
+
+  // Sequence draft editing state
+  const [editingEmailId, setEditingEmailId] = useState<string | null>(null);
+  const [editSubject, setEditSubject] = useState<string>("");
+  const [editBody, setEditBody] = useState<string>("");
+  const [savingEmailId, setSavingEmailId] = useState<string | null>(null);
+  const [showActivateModal, setShowActivateModal] = useState(false);
+  const [showCancelSequenceModal, setShowCancelSequenceModal] = useState(false);
+  const [showPreviewEmail, setShowPreviewEmail] = useState<number | null>(null);
+
+  const fetchLead = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/leads/${resolved.id}`);
+      if (res.status === 404) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      if (!res.ok) throw new Error("Failed to fetch lead");
+      const data = await res.json();
+      setLead(data);
+      setEditData({
+        title: data.title ?? "",
+        phone: data.phone ?? "",
+        email: data.email ?? "",
+      });
+    } catch {
+      setNotFound(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [resolved.id]);
+
+  useEffect(() => {
+    fetchLead();
+  }, [fetchLead]);
+
+  const fetchSequence = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`);
+      if (res.ok) {
+        const data = await res.json();
+        const raw = Array.isArray(data) ? data : (data.emails || []);
+        if (raw.length > 0) {
+          const emails = raw.map((e: any) => ({
+            id: e.id,
+            stepNumber: e.step ?? e.stepNumber,
+            subject: e.subject,
+            body: e.body,
+            status: e.status,
+            scheduledDate: e.scheduledAt ?? e.scheduledDate,
+          }));
+          setSequence({
+            id: data.id ?? "sequence",
+            status: data.status ?? "active",
+            templateStyle: data.templateStyle ?? null,
+            intervalValue: data.intervalValue ?? null,
+            intervalUnit: data.intervalUnit ?? null,
+            senderName: data.senderName ?? null,
+            senderTitle: data.senderTitle ?? null,
+            senderCompany: data.senderCompany ?? null,
+            emailAccountId: data.emailAccountId ?? null,
+            emails,
+          });
+        }
+      }
+    } catch {
+      // No sequence yet
+    }
+  }, [resolved.id]);
+
+  const fetchEmailAccounts = useCallback(async () => {
+    try {
+      setEmailAccountsLoading(true);
+      const res = await fetch("/api/email-accounts");
+      if (res.ok) {
+        const data = await res.json();
+        const accounts: EmailAccount[] = Array.isArray(data) ? data : (data.accounts || []);
+        setEmailAccounts(accounts);
+        setBuilderEmailAccountId((prev) => prev || (accounts.length > 0 ? accounts[0].id : ""));
+      }
+    } catch {
+      // No email accounts available
+    } finally {
+      setEmailAccountsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSequence();
+  }, [fetchSequence]);
+
+  useEffect(() => {
+    fetchEmailAccounts();
+  }, [fetchEmailAccounts]);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto flex items-center justify-center py-32 animate-fade-in">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-text-secondary text-sm">Loading lead...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || !lead) {
     return (
       <div className="max-w-7xl mx-auto text-center py-20 animate-fade-in">
         <span className="material-symbols-outlined text-6xl text-text-secondary/30 mb-4 block">search_off</span>
         <h1 className="text-headline-lg font-bold mb-2">Lead Not Found</h1>
         <p className="text-text-secondary mb-4">This lead doesn&apos;t exist or has been removed.</p>
-        <Link href="/pipeline" className="text-primary hover:text-primary-light transition-colors">← Back to Pipeline</Link>
+        <Link href="/pipeline" className="text-primary hover:text-primary-light transition-colors">&larr; Back to Pipeline</Link>
       </div>
     );
   }
+
+  const initials = getInitials(lead.name);
+  const org = lead.organization;
 
   const handleSaveEdit = () => {
     setIsEditing(false);
@@ -34,7 +266,202 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
   const handleApproveDraft = () => {
     setApproved(true);
-    setToast({ message: "AI draft approved — sending to " + lead.email, icon: "send", variant: "ai" });
+    setToast({ message: "AI draft approved \u2014 sending to " + lead.email, icon: "send", variant: "ai" });
+  };
+
+  const handleSendEmail = () => {
+    setConfirmSend(true);
+  };
+
+  const confirmSendEmail = () => {
+    setConfirmSend(false);
+    setToast({ message: "Email sent to " + lead.email, icon: "send", variant: "ai" });
+  };
+
+  const handleDiscard = () => {
+    setConfirmDiscard(true);
+  };
+
+  const confirmDiscardDraft = () => {
+    setConfirmDiscard(false);
+    setToast({ message: "Outreach draft discarded", icon: "delete", variant: "info" });
+  };
+
+  const handleCloseLead = async () => {
+    if (!closeOutcome) return;
+    setIsClosing(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/close`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outcome: closeOutcome,
+          earnings: closeOutcome === "won" ? Number(closeEarnings) || 0 : 0,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to close lead");
+      setLeadClosed(true);
+      setClosedOutcome(closeOutcome);
+      setShowCloseModal(false);
+      setCloseOutcome(null);
+      setCloseEarnings("");
+      setToast({ message: `Lead closed as ${closeOutcome}`, icon: "check_circle", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to close lead", icon: "error", variant: "info" });
+    } finally {
+      setIsClosing(false);
+    }
+  };
+
+  const handleDeleteLead = async () => {
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete lead");
+      setShowDeleteModal(false);
+      setToast({ message: "Lead deleted successfully", icon: "delete", variant: "success" });
+      setTimeout(() => router.push("/pipeline"), 800);
+    } catch {
+      setToast({ message: "Failed to delete lead", icon: "error", variant: "info" });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const openDeleteModal = () => {
+    setDeleteStep(1);
+    setDeleteConfirmText("");
+    setShowDeleteModal(true);
+  };
+
+  const handleGenerateSequence = async () => {
+    setSequenceLoading(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          templateStyle: builderStyle,
+          intervalValue: builderIntervalValue,
+          intervalUnit: builderIntervalUnit,
+          emailAccountId: builderEmailAccountId,
+          senderName: builderSenderName || undefined,
+          senderTitle: builderSenderTitle || undefined,
+          senderCompany: builderSenderCompany || undefined,
+          useAI: true,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to generate sequence");
+      await fetchSequence();
+      setToast({ message: "3-email sequence generated with AI", icon: "auto_awesome", variant: "ai" });
+    } catch {
+      setToast({ message: "Failed to generate sequence", icon: "error", variant: "info" });
+    } finally {
+      setSequenceLoading(false);
+    }
+  };
+
+  const handleSaveEmail = async (emailId: string) => {
+    setSavingEmailId(emailId);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailId, updates: { subject: editSubject, body: editBody } }),
+      });
+      if (!res.ok) throw new Error("Failed to save email");
+      await fetchSequence();
+      setEditingEmailId(null);
+      setToast({ message: "Email saved", icon: "check_circle", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to save email", icon: "error", variant: "info" });
+    } finally {
+      setSavingEmailId(null);
+    }
+  };
+
+  const handleRegenerateSequence = async () => {
+    setSequenceLoading(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "regenerate" }),
+      });
+      if (!res.ok) throw new Error("Failed to regenerate sequence");
+      await fetchSequence();
+      setToast({ message: "Sequence regenerated with AI", icon: "auto_awesome", variant: "ai" });
+    } catch {
+      setToast({ message: "Failed to regenerate sequence", icon: "error", variant: "info" });
+    } finally {
+      setSequenceLoading(false);
+    }
+  };
+
+  const handleActivateSequence = async () => {
+    setShowActivateModal(false);
+    setSequenceLoading(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "activate" }),
+      });
+      if (!res.ok) throw new Error("Failed to activate sequence");
+      await fetchSequence();
+      setToast({ message: "Sequence activated", icon: "schedule_send", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to activate sequence", icon: "error", variant: "info" });
+    } finally {
+      setSequenceLoading(false);
+    }
+  };
+
+  const handleSendSequenceEmail = async (emailId: string) => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailId, action: "send" }),
+      });
+      if (!res.ok) throw new Error("Failed to send email");
+      await fetchSequence();
+      setToast({ message: "Email sent successfully", icon: "send", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to send email", icon: "error", variant: "info" });
+    }
+  };
+
+  const handleCancelSequence = async () => {
+    setShowCancelSequenceModal(false);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "cancel" }),
+      });
+      if (!res.ok) throw new Error("Failed to cancel sequence");
+      await fetchSequence();
+      setToast({ message: "Email sequence cancelled", icon: "cancel", variant: "info" });
+    } catch {
+      setToast({ message: "Failed to cancel sequence", icon: "error", variant: "info" });
+    }
+  };
+
+  const startEditingEmail = (email: SequenceEmail) => {
+    setEditingEmailId(email.id);
+    setEditSubject(email.subject);
+    setEditBody(email.body);
+  };
+
+  const intervalLabel = (value: number | null, unit: string | null) => {
+    if (!value || !unit) return "";
+    const singular = value === 1;
+    if (singular) {
+      const s = unit.endsWith("s") ? unit.slice(0, -1) : unit;
+      return `${value} ${s}`;
+    }
+    return `${value} ${unit}`;
   };
 
   const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all";
@@ -42,6 +469,161 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="max-w-7xl mx-auto flex flex-col gap-8 animate-fade-in">
       {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
+
+      <ConfirmModal
+        isOpen={confirmSend}
+        title="Send Email"
+        message={`Send this outreach email to ${lead.email}? This action will be logged.`}
+        confirmLabel="Send Email"
+        variant="info"
+        onConfirm={confirmSendEmail}
+        onCancel={() => setConfirmSend(false)}
+      />
+
+      <ConfirmModal
+        isOpen={confirmDiscard}
+        title="Discard Draft"
+        message="Are you sure you want to discard this AI-generated outreach draft? This action cannot be undone."
+        confirmLabel="Discard"
+        variant="danger"
+        onConfirm={confirmDiscardDraft}
+        onCancel={() => setConfirmDiscard(false)}
+      />
+
+      {showCloseModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !isClosing && setShowCloseModal(false)} />
+          <div className="relative glass-card w-full max-w-md p-6 mx-4 border-border-subtle shadow-2xl animate-scale-in">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center shrink-0 text-amber-400">
+                <span className="material-symbols-outlined">flag</span>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-base font-semibold mb-1">Close Lead</h3>
+                <p className="text-sm text-text-secondary mb-4">Mark this lead as won or lost to close it out.</p>
+                <div className="flex flex-col gap-3">
+                  <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Outcome</span>
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setCloseOutcome("won")}
+                      className={`flex-1 py-2.5 rounded-lg font-semibold text-sm transition-all cursor-pointer ${
+                        closeOutcome === "won"
+                          ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                          : "bg-bg-deep text-text-secondary border border-border-subtle hover:border-text-secondary"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm mr-1.5 align-middle">emoji_events</span>
+                      Won
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCloseOutcome("lost")}
+                      className={`flex-1 py-2.5 rounded-lg font-semibold text-sm transition-all cursor-pointer ${
+                        closeOutcome === "lost"
+                          ? "bg-red-500/20 text-red-400 border border-red-500/40"
+                          : "bg-bg-deep text-text-secondary border border-border-subtle hover:border-text-secondary"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm mr-1.5 align-middle">cancel</span>
+                      Lost
+                    </button>
+                  </div>
+                  {closeOutcome === "won" && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Earnings (USD)</span>
+                      <input
+                        type="number"
+                        value={closeEarnings}
+                        onChange={(e) => setCloseEarnings(e.target.value)}
+                        placeholder="0"
+                        min="0"
+                        className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <Button variant="secondary" size="sm" onClick={() => { setShowCloseModal(false); setCloseOutcome(null); setCloseEarnings(""); }} disabled={isClosing}>Cancel</Button>
+              <Button variant="primary" size="sm" onClick={handleCloseLead} disabled={!closeOutcome || isClosing}>
+                {isClosing ? "Closing..." : "Confirm"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Lead — Two-Step Confirmation Modal */}
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !isDeleting && setShowDeleteModal(false)} />
+          <div className="relative glass-card w-full max-w-md p-6 mx-4 border-border-subtle shadow-2xl animate-scale-in">
+            <div className="flex items-start gap-4">
+              <div className="w-10 h-10 rounded-lg bg-red-500/15 flex items-center justify-center shrink-0 text-red-400">
+                <span className="material-symbols-outlined">delete</span>
+              </div>
+              <div className="flex-1">
+                {deleteStep === 1 ? (
+                  <>
+                    <h3 className="text-base font-semibold mb-1">Delete Lead</h3>
+                    <p className="text-sm text-text-secondary">Are you sure you want to delete <span className="text-text-primary font-medium">{lead.name}</span>? This will remove all associated data including events, actions, and email sequences.</p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-base font-semibold mb-1 text-red-400">Final Confirmation</h3>
+                    <p className="text-sm text-text-secondary mb-3">This action cannot be undone. Type <span className="font-mono font-bold text-red-400">DELETE</span> to confirm:</p>
+                    <input
+                      type="text"
+                      value={deleteConfirmText}
+                      onChange={(e) => setDeleteConfirmText(e.target.value)}
+                      placeholder="Type DELETE to confirm"
+                      autoFocus
+                      className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30 transition-all font-mono"
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 mt-6">
+              <Button variant="secondary" size="sm" onClick={() => setShowDeleteModal(false)} disabled={isDeleting}>Cancel</Button>
+              {deleteStep === 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setDeleteStep(2)}
+                  className="inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50"
+                >
+                  Yes, Delete
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleDeleteLead}
+                  disabled={deleteConfirmText !== "DELETE" || isDeleting}
+                  className={`inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] px-3 py-1.5 text-xs border ${
+                    deleteConfirmText === "DELETE" && !isDeleting
+                      ? "bg-red-500 text-white border-red-500 hover:bg-red-600 cursor-pointer"
+                      : "bg-red-500/10 text-red-400/40 border-red-500/20 cursor-not-allowed"
+                  }`}
+                >
+                  {isDeleting ? (
+                    <>
+                      <div className="w-3 h-3 border border-white/50 border-t-white rounded-full animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-sm">delete_forever</span>
+                      Confirm Delete
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Back Navigation & Actions */}
       <div className="flex justify-between items-center">
@@ -71,16 +653,52 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <span className="material-symbols-outlined text-sm">{approved ? "check_circle" : "robot_2"}</span>
                 {approved ? "Draft Approved" : "Approve AI Draft"}
               </Button>
+              <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} disabled={leadClosed}>
+                <span className="material-symbols-outlined text-sm">{leadClosed ? "check_circle" : "close"}</span>
+                {leadClosed ? "Closed" : "Close Lead"}
+              </Button>
+              <button
+                type="button"
+                onClick={openDeleteModal}
+                className="inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50"
+              >
+                <span className="material-symbols-outlined text-sm">delete</span>
+                Delete Lead
+              </button>
             </>
           )}
         </div>
       </div>
 
+      {/* Closed Lead Banner */}
+      {leadClosed && (
+        <div className={`rounded-xl p-4 flex items-center gap-3 border ${
+          closedOutcome === "won"
+            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+            : "bg-red-500/10 border-red-500/30 text-red-400"
+        }`}>
+          <span className="material-symbols-outlined text-2xl">
+            {closedOutcome === "won" ? "emoji_events" : "cancel"}
+          </span>
+          <div className="flex-1">
+            <p className="font-semibold text-sm">
+              Lead Closed — {closedOutcome === "won" ? "Won" : "Lost"}
+            </p>
+            <p className="text-xs opacity-80">
+              {closedOutcome === "won"
+                ? `Earnings: $${Number(closeEarnings || 0).toLocaleString()} USD`
+                : "This lead was marked as lost."}
+            </p>
+          </div>
+          <span className="material-symbols-outlined text-lg opacity-50">check_circle</span>
+        </div>
+      )}
+
       {/* Profile Header */}
       <div className="glass-card rounded-xl p-5 flex flex-col sm:flex-row items-center sm:items-start gap-6 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
         <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-3xl font-bold shrink-0 relative z-10 border-2 border-border-subtle">
-          {lead.initials}
+          {initials}
         </div>
         <div className="flex-1 flex flex-col items-center sm:items-start text-center sm:text-left z-10 w-full">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
@@ -100,12 +718,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   className="bg-transparent border-b border-primary-container text-text-primary focus:outline-none w-48" />
               ) : lead.title}
             </span>
-            <span className="hidden sm:inline text-border-subtle">•</span>
+            <span className="hidden sm:inline text-border-subtle">&bull;</span>
             <span className="flex items-center justify-center sm:justify-start gap-1.5 text-text-primary font-medium">
               <span className="material-symbols-outlined text-sm">apartment</span>
               {lead.company}
             </span>
-            <span className="hidden sm:inline text-border-subtle">•</span>
+            <span className="hidden sm:inline text-border-subtle">&bull;</span>
             <span className="flex items-center justify-center sm:justify-start gap-1.5">
               <span className="material-symbols-outlined text-sm">location_on</span>
               {lead.location}
@@ -118,7 +736,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </div>
             <div className="flex-1 flex flex-col border-l border-border-subtle pl-4">
               <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold mb-1">Last Active</span>
-              <span className="text-sm text-text-primary">{lead.lastActive}</span>
+              <span className="text-sm text-text-primary">{formatLastActive(lead.lastActive)}</span>
             </div>
           </div>
         </div>
@@ -154,7 +772,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   {isEditing ? (
                     <input value={editData.phone} onChange={(e) => setEditData({ ...editData, phone: e.target.value })} className={inputClass + " border-none p-0 bg-transparent"} />
                   ) : (
-                    <span className="text-sm text-text-primary">{lead.phone}</span>
+                    <span className="text-sm text-text-primary">{lead.phone || "\u2014"}</span>
                   )}
                   <button className="text-text-secondary hover:text-primary transition-colors cursor-pointer">
                     <span className="material-symbols-outlined text-sm">content_copy</span>
@@ -164,7 +782,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <div className="flex flex-col gap-1">
                 <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Social</span>
                 <div className="flex gap-2 mt-1">
-                  <a className="p-2 rounded-lg bg-bg-deep border border-border-subtle text-text-secondary hover:text-primary hover:border-primary transition-all" href="#">
+                  <a className="p-2 rounded-lg bg-bg-deep border border-border-subtle text-text-secondary hover:text-primary hover:border-primary transition-all" href={lead.linkedin ? `https://${lead.linkedin}` : "#"}>
                     <span className="material-symbols-outlined">link</span>
                   </a>
                   <a className="p-2 rounded-lg bg-bg-deep border border-border-subtle text-text-secondary hover:text-primary hover:border-primary transition-all" href="#">
@@ -183,10 +801,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </h3>
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: "Company", value: lead.company },
-                { label: "Industry", value: lead.industry },
-                { label: "Company Size", value: lead.companySize },
-                { label: "Revenue", value: lead.revenue },
+                { label: "Company", value: lead.company || "\u2014" },
+                { label: "Industry", value: org?.industry || "\u2014" },
+                { label: "Company Size", value: org?.companySize || "\u2014" },
+                { label: "Revenue", value: org?.revenue || "\u2014" },
               ].map((item) => (
                 <div key={item.label} className="flex flex-col gap-1">
                   <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">{item.label}</span>
@@ -194,14 +812,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
               ))}
             </div>
-            <div className="mt-6 pt-4 border-t border-border-subtle">
-              <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold block mb-3">Tech Stack (Identified)</span>
-              <div className="flex flex-wrap gap-2">
-                {lead.techStack.map((tech) => (
-                  <span key={tech} className="px-2 py-1 rounded bg-bg-deep border border-border-subtle text-text-primary text-xs font-medium">{tech}</span>
-                ))}
+            {lead.techStack && lead.techStack.length > 0 && (
+              <div className="mt-6 pt-4 border-t border-border-subtle">
+                <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold block mb-3">Tech Stack (Identified)</span>
+                <div className="flex flex-wrap gap-2">
+                  {lead.techStack.map((tech: string) => (
+                    <span key={tech} className="px-2 py-1 rounded bg-bg-deep border border-border-subtle text-text-primary text-xs font-medium">{tech}</span>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -224,9 +844,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <p className="text-base text-text-primary leading-relaxed bg-bg-deep/40 p-4 rounded-lg border border-secondary/20 backdrop-blur-sm">
                   {lead.aiContextSummary}
                 </p>
-                {lead.aiSignals && (
+                {lead.aiSignals && lead.aiSignals.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-4">
-                    {lead.aiSignals.map((signal) => (
+                    {lead.aiSignals.map((signal: string) => (
                       <StatusBadge key={signal} label={signal} color="purple" />
                     ))}
                   </div>
@@ -279,11 +899,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <div className="p-4 border-t border-border-subtle bg-bg-deep/30 rounded-b-xl flex justify-between items-center">
                   <div className="flex items-center gap-2 text-text-secondary text-xs">
                     <span className="material-symbols-outlined text-sm text-secondary">psychiatry</span>
-                    Agent drafted • {lead.outreachConfidence}% Confidence
+                    Agent drafted {lead.outreachConfidence != null ? `\u2022 ${lead.outreachConfidence}% Confidence` : ""}
                   </div>
                   <div className="flex gap-3">
-                    <Button variant="secondary" size="sm">Discard</Button>
-                    <Button variant="ai" size="sm" onClick={() => setToast({ message: "Email sent to " + lead.email, icon: "send", variant: "ai" })}>
+                    <Button variant="secondary" size="sm" onClick={handleDiscard}>Discard</Button>
+                    <Button variant="ai" size="sm" onClick={handleSendEmail}>
                       <span className="material-symbols-outlined text-sm">send</span>
                       Send Email
                     </Button>
@@ -299,6 +919,340 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               </div>
             )}
           </div>
+
+          {/* Email Sequence */}
+          <div className="glass-card rounded-xl p-5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary">schedule_send</span>
+                Email Sequence
+              </h3>
+              {sequence && sequence.status === "active" && (
+                <Button variant="secondary" size="sm" onClick={() => setShowCancelSequenceModal(true)}>
+                  <span className="material-symbols-outlined text-sm">cancel</span>
+                  Cancel Sequence
+                </Button>
+              )}
+            </div>
+
+            {/* ---- No sequence: Builder Form ---- */}
+            {!sequence ? (
+              <div className="flex flex-col gap-5">
+                {/* Template Style Picker */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Template Style</label>
+                  <div className="grid grid-cols-5 gap-2">
+                    {TEMPLATE_STYLES.map((style) => (
+                      <button
+                        key={style.value}
+                        type="button"
+                        onClick={() => setBuilderStyle(style.value)}
+                        className={`flex flex-col items-center gap-1.5 p-2.5 rounded-lg border transition-all cursor-pointer ${
+                          builderStyle === style.value
+                            ? "border-primary bg-primary/10 ring-1 ring-primary/30"
+                            : "border-border-subtle bg-bg-deep hover:border-text-secondary"
+                        }`}
+                      >
+                        <div className="w-6 h-6 rounded-full border border-border-subtle" style={{ backgroundColor: style.color }} />
+                        <span className="text-[10px] font-semibold text-text-secondary truncate w-full text-center">{style.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Interval Config */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Interval Between Emails</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      value={builderIntervalValue}
+                      onChange={(e) => setBuilderIntervalValue(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-24 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                    />
+                    <select
+                      value={builderIntervalUnit}
+                      onChange={(e) => setBuilderIntervalUnit(e.target.value)}
+                      className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                    >
+                      <option value="minutes">Minutes</option>
+                      <option value="hours">Hours</option>
+                      <option value="days">Days</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Email Account Dropdown */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Email Account</label>
+                  <select
+                    value={builderEmailAccountId}
+                    onChange={(e) => setBuilderEmailAccountId(e.target.value)}
+                    disabled={emailAccountsLoading}
+                    className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all disabled:opacity-50"
+                  >
+                    {emailAccountsLoading ? (
+                      <option>Loading accounts...</option>
+                    ) : emailAccounts.length === 0 ? (
+                      <option value="">No accounts available</option>
+                    ) : (
+                      <>
+                        <option value="">Select an account</option>
+                        {emailAccounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>{acc.email} ({acc.provider})</option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                </div>
+
+                {/* Sender Info */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Sender Information</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      placeholder="Sender name"
+                      value={builderSenderName}
+                      onChange={(e) => setBuilderSenderName(e.target.value)}
+                      className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Title"
+                      value={builderSenderTitle}
+                      onChange={(e) => setBuilderSenderTitle(e.target.value)}
+                      className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Company"
+                      value={builderSenderCompany}
+                      onChange={(e) => setBuilderSenderCompany(e.target.value)}
+                      className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                    />
+                  </div>
+                </div>
+
+                {/* Generate Button */}
+                <Button variant="ai" size="sm" onClick={handleGenerateSequence} disabled={sequenceLoading} className="self-start">
+                  <span className="material-symbols-outlined text-sm">auto_awesome</span>
+                  {sequenceLoading ? "Generating..." : "Generate with AI"}
+                </Button>
+              </div>
+            ) : sequence.status === "draft" ? (
+              /* ---- Draft: Preview & Edit Page ---- */
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center gap-2 mb-1">
+                  <StatusBadge label="Draft" color="gray" />
+                  {sequence.templateStyle && (
+                    <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded capitalize">{sequence.templateStyle}</span>
+                  )}
+                  {sequence.intervalValue && sequence.intervalUnit && (
+                    <span className="text-xs text-text-secondary">
+                      {intervalLabel(sequence.intervalValue, sequence.intervalUnit)} apart
+                    </span>
+                  )}
+                </div>
+
+                {/* Email list */}
+                <div className="flex flex-col gap-3">
+                  {sequence.emails.map((email) => (
+                    <div key={email.id} className="bg-bg-deep rounded-lg border border-border-subtle p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-xs font-semibold text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded">
+                          Step {email.stepNumber}
+                        </span>
+                        <StatusBadge
+                          label={email.status.charAt(0).toUpperCase() + email.status.slice(1)}
+                          color={email.status === "sent" ? "green" : email.status === "ready" ? "blue" : "gray"}
+                        />
+                      </div>
+
+                      {editingEmailId === email.id ? (
+                        /* Editing mode */
+                        <div className="flex flex-col gap-3">
+                          <div className="flex flex-col gap-1">
+                            <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Subject</label>
+                            <input
+                              type="text"
+                              value={editSubject}
+                              onChange={(e) => setEditSubject(e.target.value)}
+                              className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Body</label>
+                            <textarea
+                              value={editBody}
+                              onChange={(e) => setEditBody(e.target.value)}
+                              rows={6}
+                              className="w-full min-h-[120px] bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all resize-none"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <Button variant="primary" size="sm" onClick={() => handleSaveEmail(email.id)} disabled={savingEmailId === email.id}>
+                              <span className="material-symbols-outlined text-sm">save</span>
+                              {savingEmailId === email.id ? "Saving..." : "Save"}
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => setEditingEmailId(null)}>Cancel</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        /* View mode */
+                        <div className="flex flex-col gap-1">
+                          <p className="text-sm font-medium text-text-primary">{email.subject}</p>
+                          <p className="text-xs text-text-secondary line-clamp-3">{email.body}</p>
+                          <div className="flex gap-2 mt-2">
+                            <Button variant="secondary" size="sm" onClick={() => startEditingEmail(email)}>
+                              <span className="material-symbols-outlined text-sm">edit</span>
+                              Edit
+                            </Button>
+                            <Button variant="secondary" size="sm" onClick={() => setShowPreviewEmail(email.stepNumber)}>
+                              <span className="material-symbols-outlined text-sm">visibility</span>
+                              Preview
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Template Style Preview */}
+                {showPreviewEmail !== null && sequence.emails.find((e) => e.stepNumber === showPreviewEmail) && (
+                  <div className="bg-bg-deep rounded-lg border border-border-subtle p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h4 className="text-sm font-semibold text-text-primary">Style Preview &mdash; Email {showPreviewEmail}</h4>
+                      <button onClick={() => setShowPreviewEmail(null)} className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
+                        <span className="material-symbols-outlined text-sm">close</span>
+                      </button>
+                    </div>
+                    <div
+                      className="rounded-lg border border-border-subtle bg-white p-4 overflow-auto max-h-[400px]"
+                      dangerouslySetInnerHTML={{
+                        __html: (() => {
+                          const email = sequence.emails.find((e) => e.stepNumber === showPreviewEmail);
+                          if (!email) return "";
+                          const style = sequence.templateStyle || "professional";
+                          const styleColors: Record<string, { accent: string; bg: string; font: string }> = {
+                            professional: { accent: "#3B82F6", bg: "#F8FAFC", font: "Georgia, serif" },
+                            minimal: { accent: "#6B7280", bg: "#FFFFFF", font: "system-ui, sans-serif" },
+                            bold: { accent: "#EF4444", bg: "#FEF2F2", font: "Impact, sans-serif" },
+                            elegant: { accent: "#8B5CF6", bg: "#FAF5FF", font: "Garamond, serif" },
+                            friendly: { accent: "#F59E0B", bg: "#FFFBEB", font: "Comic Sans MS, cursive" },
+                          };
+                          const c = styleColors[style] || styleColors.professional;
+                          return `<div style="font-family:${c.font};background:${c.bg};padding:24px;border-left:4px solid ${c.accent};border-radius:8px;"><h2 style="color:${c.accent};margin:0 0 12px;">${email.subject}</h2><div style="white-space:pre-wrap;color:#333;line-height:1.6;">${email.body}</div></div>`;
+                        })(),
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Action buttons */}
+                <div className="flex gap-3 pt-2">
+                  <Button variant="ai" size="sm" onClick={handleRegenerateSequence} disabled={sequenceLoading}>
+                    <span className="material-symbols-outlined text-sm">auto_awesome</span>
+                    {sequenceLoading ? "Regenerating..." : "Regenerate with AI"}
+                  </Button>
+                  <Button variant="primary" size="sm" onClick={() => setShowActivateModal(true)}>
+                    <span className="material-symbols-outlined text-sm">play_arrow</span>
+                    Activate Sequence
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              /* ---- Active: Timeline View ---- */
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-2 mb-1">
+                  <StatusBadge
+                    label={sequence.status === "active" ? "Active" : sequence.status === "completed" ? "Completed" : "Cancelled"}
+                    color={sequence.status === "active" ? "green" : sequence.status === "completed" ? "blue" : "gray"}
+                  />
+                  {sequence.intervalValue && sequence.intervalUnit && (
+                    <span className="text-xs text-text-secondary">
+                      {intervalLabel(sequence.intervalValue, sequence.intervalUnit)} apart
+                    </span>
+                  )}
+                </div>
+
+                {sequence.emails.map((email, idx) => (
+                  <React.Fragment key={email.id}>
+                    {/* Interval indicator */}
+                    {idx > 0 && sequence.intervalValue && sequence.intervalUnit && (
+                      <div className="flex items-center gap-2 pl-4 text-text-secondary">
+                        <div className="w-px h-4 bg-border-subtle" />
+                        <span className="material-symbols-outlined text-xs">schedule</span>
+                        <span className="text-xs">{intervalLabel(sequence.intervalValue, sequence.intervalUnit)} later</span>
+                      </div>
+                    )}
+                    <div className="bg-bg-deep rounded-lg border border-border-subtle p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-xs font-semibold text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded">
+                              Step {email.stepNumber}
+                            </span>
+                            <StatusBadge
+                              label={
+                                email.status === "draft" ? "Draft"
+                                : email.status === "scheduled" ? "Scheduled"
+                                : email.status === "ready" ? "Ready"
+                                : email.status === "sent" ? "Sent"
+                                : email.status === "cancelled" ? "Cancelled"
+                                : email.status
+                              }
+                              color={
+                                email.status === "sent" ? "green"
+                                : email.status === "ready" ? "blue"
+                                : email.status === "scheduled" ? "purple"
+                                : email.status === "cancelled" ? "red"
+                                : "gray"
+                              }
+                            />
+                          </div>
+                          <p className="text-sm font-medium text-text-primary truncate">{email.subject}</p>
+                          <p className="text-xs text-text-secondary mt-1">
+                            {new Date(email.scheduledDate).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
+                          </p>
+                        </div>
+                        {email.status === "ready" && (
+                          <Button variant="primary" size="sm" onClick={() => handleSendSequenceEmail(email.id)}>
+                            <span className="material-symbols-outlined text-sm">send</span>
+                            Send Now
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </React.Fragment>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Activate Sequence Confirmation Modal */}
+          <ConfirmModal
+            isOpen={showActivateModal}
+            title="Activate Sequence"
+            message="This will schedule all emails in the sequence for delivery. Once activated, emails will be sent according to the configured intervals. Are you sure?"
+            confirmLabel="Activate"
+            variant="info"
+            onConfirm={handleActivateSequence}
+            onCancel={() => setShowActivateModal(false)}
+          />
+
+          {/* Cancel Sequence Confirmation Modal */}
+          <ConfirmModal
+            isOpen={showCancelSequenceModal}
+            title="Cancel Sequence"
+            message="This will cancel all remaining emails in the sequence. This action cannot be undone."
+            confirmLabel="Cancel Sequence"
+            variant="danger"
+            onConfirm={handleCancelSequence}
+            onCancel={() => setShowCancelSequenceModal(false)}
+          />
         </div>
       </div>
     </div>

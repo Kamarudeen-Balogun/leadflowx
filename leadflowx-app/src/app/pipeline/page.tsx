@@ -1,17 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
-import { leads, type Lead, type PipelineStage } from "@/lib/mock-data";
+
+type PipelineStage = "INBOUND" | "AI_QUALIFYING" | "HIGH_INTENT" | "READY_FOR_HUMAN";
+
+interface Lead {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  title: string;
+  company: string;
+  location: string;
+  linkedin: string;
+  source: string;
+  pipelineStage: PipelineStage;
+  intentScore: number;
+  aiContextSummary?: string;
+  aiSignals: string[];
+  outreachSubject?: string;
+  outreachBody?: string;
+  outreachConfidence?: number;
+  aiProcessing: boolean;
+  lastActive: string;
+  createdAt: string;
+}
 
 const columns: { title: string; stage: PipelineStage; color: string }[] = [
-  { title: "Inbound", stage: "inbound", color: "border-t-primary" },
-  { title: "AI Qualifying", stage: "ai_qualifying", color: "border-t-secondary" },
-  { title: "High Intent", stage: "high_intent", color: "border-t-tertiary" },
-  { title: "Ready for Human", stage: "ready_for_human", color: "border-t-tertiary-light" },
+  { title: "Inbound", stage: "INBOUND", color: "border-t-primary" },
+  { title: "AI Qualifying", stage: "AI_QUALIFYING", color: "border-t-secondary" },
+  { title: "High Intent", stage: "HIGH_INTENT", color: "border-t-tertiary" },
+  { title: "Ready for Human", stage: "READY_FOR_HUMAN", color: "border-t-tertiary-light" },
 ];
+
+function getInitials(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
 
 function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
@@ -24,7 +56,7 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-sm font-bold">
-              {lead.initials}
+              {getInitials(lead.name)}
             </div>
             <div>
               <h2 className="text-lg font-semibold">Engage — {lead.name}</h2>
@@ -96,7 +128,7 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
               </div>
               <span>65%</span>
             </div>
-            <p className="text-xs text-secondary-light mt-2">{lead.aiInsight || "Processing..."}</p>
+            <p className="text-xs text-secondary-light mt-2">{lead.aiContextSummary || "Processing..."}</p>
           </div>
         </div>
       </Link>
@@ -109,7 +141,7 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
         <div className="flex items-start justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors">
-              {lead.initials}
+              {getInitials(lead.name)}
             </div>
             <div>
               <p className="text-sm font-semibold leading-tight group-hover:text-primary transition-colors">{lead.name}</p>
@@ -122,12 +154,12 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
             </span>
           )}
         </div>
-        {lead.source && !lead.aiInsight && (
+        {lead.source && !lead.aiContextSummary && (
           <p className="text-xs text-text-secondary mb-2">via {lead.source}</p>
         )}
-        {lead.aiInsight && (
+        {lead.aiContextSummary && (
           <p className="text-xs text-secondary-light/80 mt-2 leading-relaxed border-l-2 border-secondary/30 pl-2">
-            {lead.aiInsight}
+            {lead.aiContextSummary}
           </p>
         )}
       </Link>
@@ -144,7 +176,42 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
 }
 
 export default function PipelinePage() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
   const [engagingLead, setEngagingLead] = useState<Lead | null>(null);
+
+  useEffect(() => {
+    async function fetchLeads() {
+      try {
+        const res = await fetch("/api/leads");
+        if (!res.ok) throw new Error(`Failed to fetch leads: ${res.status}`);
+        const data: Lead[] = await res.json();
+        setLeads(data);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchLeads();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="max-w-full mx-auto animate-fade-in">
+        <div className="mb-6">
+          <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
+          <p className="text-text-secondary text-sm mt-1">Autonomous lead flow across stages</p>
+        </div>
+        <div className="flex items-center justify-center min-h-[calc(100vh-200px)]">
+          <div className="flex flex-col items-center gap-3">
+            <span className="material-symbols-outlined text-4xl text-secondary animate-spin-slow">progress_activity</span>
+            <p className="text-sm text-text-secondary">Loading pipeline...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-full mx-auto animate-fade-in">
@@ -167,9 +234,13 @@ export default function PipelinePage() {
                 </div>
               </div>
               <div className="space-y-3 flex-1">
-                {colLeads.map((lead) => (
-                  <PipelineCard key={lead.id} lead={lead} onEngage={setEngagingLead} />
-                ))}
+                {colLeads.length > 0 ? (
+                  colLeads.map((lead) => (
+                    <PipelineCard key={lead.id} lead={lead} onEngage={setEngagingLead} />
+                  ))
+                ) : (
+                  <p className="text-xs text-text-secondary text-center py-8">No leads</p>
+                )}
               </div>
             </div>
           );

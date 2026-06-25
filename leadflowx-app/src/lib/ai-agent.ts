@@ -7,7 +7,7 @@ interface ChatMessage {
   content: string;
 }
 
-async function callAI(messages: ChatMessage[]): Promise<string> {
+export async function callAI(messages: ChatMessage[]): Promise<string> {
   if (!AWS_BASE_URL || !AWS_API_KEY) {
     throw new Error("AI provider not configured. Set AWS_BASE_URL and AWS_API_KEY in .env");
   }
