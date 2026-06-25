@@ -38,6 +38,7 @@ async function testConnection() {
       headers: {
         'Authorization': `Bearer ${MAKE_MCP_TOKEN}`,
         'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
@@ -64,7 +65,22 @@ async function testConnection() {
       process.exit(1);
     }
 
-    const data = await response.json();
+    const responseText = await response.text();
+    
+    // Parse SSE format: "event: message\ndata: {...}\n\n"
+    let data: any;
+    try {
+      // Try direct JSON first
+      data = JSON.parse(responseText);
+    } catch {
+      // Parse SSE format
+      const dataMatch = responseText.match(/data:\s*(\{[\s\S]*?\})\s*(?:\n\n|$)/);
+      if (dataMatch) {
+        data = JSON.parse(dataMatch[1]);
+      } else {
+        throw new Error(`Unexpected response format: ${responseText.slice(0, 200)}`);
+      }
+    }
 
     if (data.error) {
       console.error(`❌ MCP Error: ${data.error.message}`);
@@ -90,6 +106,7 @@ async function testConnection() {
         headers: {
           'Authorization': `Bearer ${MAKE_MCP_TOKEN}`,
           'Content-Type': 'application/json',
+          'Accept': 'application/json, text/event-stream',
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
@@ -103,9 +120,19 @@ async function testConnection() {
       });
 
       if (scenarioResponse.ok) {
-        const scenarioData = await scenarioResponse.json();
-        const scenarios = scenarioData.result?.content || [];
-        console.log(`📊 Found ${scenarios.length} scenarios\n`);
+        const scenarioText = await scenarioResponse.text();
+        let scenarioData: any;
+        try {
+          scenarioData = JSON.parse(scenarioText);
+        } catch {
+          const dataMatch = scenarioText.match(/data:\s*(\{[\s\S]*?\})\s*(?:\n\n|$)/);
+          if (dataMatch) {
+            scenarioData = JSON.parse(dataMatch[1]);
+          }
+        }
+        
+        const scenarios = scenarioData?.result?.content || [];
+        console.log(` Found ${scenarios.length} scenarios\n`);
 
         scenarios.slice(0, 5).forEach((scenario: any, index: number) => {
           console.log(`  ${index + 1}. ${scenario.name || 'Unnamed'}`);
