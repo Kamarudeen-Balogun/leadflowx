@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+
+export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  const stage = searchParams.get("stage");
+  const limit = parseInt(searchParams.get("limit") || "50");
+
+  const where = stage
+    ? { pipelineStage: stage.toUpperCase().replace("AI_QUALIFYING", "AI_QUALIFYING") as any }
+    : {};
+
+  const leads = await prisma.lead.findMany({
+    where,
+    take: limit,
+    orderBy: { createdAt: "desc" },
+    include: { organization: true },
+  });
+
+  return NextResponse.json(leads.map(serializeLead));
+}
+
+export async function POST(request: NextRequest) {
+  const body = await request.json();
+
+  const lead = await prisma.lead.create({
+    data: {
+      name: body.name,
+      email: body.email,
+      phone: body.phone,
+      title: body.title,
+      company: body.company,
+      location: body.location,
+      linkedin: body.linkedin,
+      source: body.source || "website",
+      pipelineStage: body.pipelineStage || "INBOUND",
+    },
+  });
+
+  await prisma.event.create({
+    data: {
+      type: "LEAD_CREATED",
+      title: `New lead created: ${lead.name}`,
+      leadId: lead.id,
+    },
+  });
+
+  return NextResponse.json(serializeLead(lead), { status: 201 });
+}
+
+function serializeLead(lead: any) {
+  return {
+    ...lead,
+    aiSignals: safeJsonParse(lead.aiSignals, []),
+    techStack: lead.organization?.techStack
+      ? safeJsonParse(lead.organization.techStack, [])
+      : [],
+  };
+}
+
+function safeJsonParse(str: string | null | undefined, fallback: any) {
+  if (!str) return fallback;
+  try { return JSON.parse(str); } catch { return fallback; }
+}

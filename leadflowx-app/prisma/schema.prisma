@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  domain      String?
+  industry    String?
+  companySize String?
+  revenue     String?
+  techStack   String   @default("[]")
+  location    String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads Lead[]
+
+  @@map("organizations")
+}
+
+model Lead {
+  id               String        @id @default(cuid())
+  name             String
+  email            String        @unique
+  phone            String?
+  title            String?
+  company          String?
+  location         String?
+  linkedin         String?
+  source           LeadSource    @default(WEB_FORM)
+  pipelineStage    PipelineStage @default(INBOUND)
+  intentScore      Int           @default(0)
+  aiContextSummary String?
+  aiSignals        String        @default("[]")
+  outreachSubject  String?
+  outreachBody     String?
+  outreachConfidence Int?
+  aiProcessing     Boolean       @default(false)
+  lastActive       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
+  campaignId String?
+  campaign   Campaign?   @relation(fields: [campaignId], references: [id])
+
+  events       Event[]
+  agentActions AgentAction[]
+
+  @@index([source])
+  @@index([pipelineStage])
+  @@index([campaignId])
+  @@map("leads")
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   @default("general")
+  channel     String?
+  status      String   @default("active")
+  leadCount   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads Lead[]
+
+  @@map("campaigns")
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  data      String?
+  createdAt DateTime @default(now())
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@map("events")
+}
+
+model AgentAction {
+  id          String       @id @default(cuid())
+  agentType   AgentType
+  action      String
+  status      ActionStatus @default(PENDING)
+  input       String?
+  output      String?
+  startedAt   DateTime     @default(now())
+  completedAt DateTime?
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([agentType])
+  @@index([status])
+  @@map("agent_actions")
+}
+
+enum LeadSource {
+  WEB_FORM
+  CAMPAIGN
+  LINKEDIN
+  REFERRAL
+  CONFERENCE
+  COLD_OUTREACH
+  WEBHOOK
+  MAKE_COM
+  API
+  OTHER
+}
+
+enum PipelineStage {
+  INBOUND
+  AI_QUALIFYING
+  HIGH_INTENT
+  READY_FOR_HUMAN
+}
+
+enum AgentType {
+  WEB_SCRAPER
+  INTENT_SCORER
+  OUTREACH_DRAFTER
+}
+
+enum ActionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}

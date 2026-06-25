@@ -1,0 +1,34 @@
+import { ButtonHTMLAttributes, ReactNode } from "react";
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  children: ReactNode;
+  variant?: "primary" | "secondary" | "ai";
+  size?: "sm" | "md";
+}
+
+export function Button({
+  children,
+  variant = "primary",
+  size = "md",
+  className = "",
+  ...props
+}: ButtonProps) {
+  const variants = {
+    primary: "bg-primary hover:bg-primary/90 text-white shadow-sm hover:shadow-md hover:shadow-primary/20",
+    secondary: "bg-transparent border border-border-subtle text-text-secondary hover:text-text-primary hover:border-text-secondary hover:bg-surface-container-high/50",
+    ai: "bg-gradient-to-r from-primary to-secondary hover:opacity-90 text-white shadow-sm hover:shadow-lg hover:shadow-secondary/20",
+  };
+  const sizes = {
+    sm: "px-3 py-1.5 text-xs",
+    md: "px-4 py-2 text-sm",
+  };
+
+  return (
+    <button
+      className={`inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer ${variants[variant]} ${sizes[size]} ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}

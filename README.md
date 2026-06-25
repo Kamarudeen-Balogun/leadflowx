@@ -1,0 +1,108 @@
+# LeadFlowX
+
+B2B CRM with built-in AI agents that ingest, enrich, score, and route leads. Built for the IBM AI Builders Challenge.
+
+Sales teams spend hours researching prospects instead of selling. LeadFlowX puts AI agents directly into the data layer. When a lead enters the system, agents automatically build a context profile, assign an intent score, and draft personalized outreach. Humans only touch leads that are ready to close.
+
+## What it does
+
+- Captures leads from web forms, campaigns, LinkedIn, referrals, webhooks, and Make.com
+- AI agents analyze each lead and build a context profile
+- Assigns an intent score (0 to 100) and moves leads through the pipeline
+- Drafts personalized outreach emails for high-intent leads
+- SDRs review and send with one click
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
+| Database | SQLite (dev), PostgreSQL (prod) via Prisma ORM |
+| AI | Any OpenAI-compatible endpoint (AWS Bedrock, proxies, etc.) |
+| Automation | Make.com scenarios |
+| UI | Dark glassmorphism, Inter font, Material Symbols |
+
+## Project structure
+
+```
+leadflowx-app/             The Next.js application
+├── src/app/               Pages and API routes
+├── src/components/        Shared UI components
+├── src/lib/               Prisma client, AI agent service, mock data
+├── prisma/                Database schema and seed script
+└── docs/                  Make.com workflow guide
+
+stitch_comprehensive_ui_design_system/   HTML design references
+```
+
+## Setup
+
+```bash
+cd leadflowx-app
+
+npm install
+cp .env.example .env
+# Add your AI provider credentials to .env
+
+npx prisma generate
+npx prisma db push
+npm run db:seed
+
+npm run dev
+```
+
+Open http://localhost:3000.
+
+## Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | SQLite for dev, PostgreSQL for prod |
+| `AWS_MODEL` | AI model name |
+| `AWS_API_KEY` | AI provider API key |
+| `AWS_BASE_URL` | Chat completions endpoint |
+| `MAKE_WEBHOOK_SECRET` | Verifies Make.com webhooks |
+
+## Commands
+
+```bash
+npm run dev          # Dev server
+npm run build        # Production build
+npm run db:seed      # Re-seed database
+npm run db:studio    # Prisma Studio (database browser)
+```
+
+## Lead sources
+
+Each lead carries a source tag so you can track and test each channel:
+
+| Source | Where it comes from |
+|---|---|
+| `WEB_FORM` | Website contact or demo form |
+| `CAMPAIGN` | Email or marketing campaign |
+| `LINKEDIN` | LinkedIn ads or organic |
+| `REFERRAL` | Existing customer referral |
+| `CONFERENCE` | Trade show or event |
+| `COLD_OUTREACH` | Outbound prospecting |
+| `WEBHOOK` | Generic webhook |
+| `MAKE_COM` | Make.com scenario |
+
+## Automation
+
+The Make.com setup is in `leadflowx-app/docs/MAKE_COM_WORKFLOW_GUIDE.md`. Five scenarios cover the complete pipeline:
+
+1. Lead capture from forms, ads, email, and webhooks
+2. AI enrichment via `/api/agents/enrich`
+3. Intent scoring via `/api/agents/score`
+4. Outreach drafting via `/api/agents/draft`
+5. Team notifications (Slack, email, SMS)
+
+The guide includes exact Make.com module configs, curl test commands for each endpoint, and ngrok setup for local testing.
+
+## CI/CD
+
+GitHub Actions pipeline in `.github/workflows/ci.yml` runs type checking and build verification on every push and pull request to `main`.
+
+## License
+
+Private. IBM AI Builders Challenge submission.

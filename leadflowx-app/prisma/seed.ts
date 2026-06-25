@@ -1,0 +1,340 @@
+import { PrismaClient, PipelineStage, LeadSource } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+const seedLeads = [
+  {
+    id: "david-chen",
+    name: "David Chen",
+    email: "david.chen@stripe.com",
+    phone: "+1 (415) 555-0142",
+    title: "VP of Engineering",
+    company: "Stripe",
+    location: "San Francisco, CA",
+    linkedin: "linkedin.com/in/davidchen",
+    source: "LINKEDIN" as LeadSource,
+    pipelineStage: "HIGH_INTENT" as PipelineStage,
+    intentScore: 94,
+    aiContextSummary: "David recently posted on LinkedIn about scaling PostgreSQL at Stripe's infrastructure level. His team is actively evaluating database orchestration tools. Combined with Stripe's recent Series funding and engineering hiring spree, there is a high probability of converting to our enterprise tier.",
+    aiSignals: JSON.stringify(["Scaling Signal", "Enterprise Tier", "Active Buyer"]),
+    outreachSubject: "Thoughts on scaling PostgreSQL at Stripe?",
+    outreachBody: "Hi David,\n\nI came across your recent post about PostgreSQL scaling challenges at Stripe. It resonated with what we're seeing across several high-growth fintech companies.\n\nWe've built an orchestration layer that helps engineering teams manage database scaling without the operational overhead — specifically designed for teams running Postgres at your scale.\n\nWould you be open to a 15-minute call to explore if this aligns with your roadmap?\n\nBest,\nAlex Mercer",
+    outreachConfidence: 95,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 2 * 60 * 60 * 1000),
+  },
+  {
+    id: "sarah-jenkins",
+    name: "Sarah Jenkins",
+    email: "sarah.j@vercel.com",
+    phone: "+1 (415) 555-0198",
+    title: "Head of Infrastructure",
+    company: "Vercel",
+    location: "Remote",
+    linkedin: "linkedin.com/in/sarahjenkins",
+    source: "WEB_FORM" as LeadSource,
+    pipelineStage: "HIGH_INTENT" as PipelineStage,
+    intentScore: 98,
+    aiContextSummary: "Sarah has been actively engaging with content about edge computing and serverless infrastructure. Vercel's recent expansion into backend services suggests they need robust lead management tooling for their enterprise sales motion.",
+    aiSignals: JSON.stringify(["Infrastructure Scaling", "Enterprise Expansion", "Content Engagement"]),
+    outreachSubject: "Scaling Vercel's enterprise pipeline",
+    outreachBody: "Hi Sarah,\n\nI noticed your recent talks on infrastructure scaling and Vercel's push into enterprise. It got me thinking about how teams like yours manage the sales pipeline alongside the deployment pipeline.\n\nLeadFlowX automates the enrichment and qualification of inbound enterprise leads — so your SDRs can focus on relationships, not research.\n\nWould love to show you what we've built. Got 15 minutes this week?\n\nBest,\nAlex Mercer",
+    outreachConfidence: 92,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 30 * 60 * 1000),
+  },
+  {
+    id: "michael-chang",
+    name: "Michael Chang",
+    email: "m.chang@datasync.io",
+    phone: "+1 (650) 555-0177",
+    title: "Director of Revenue Ops",
+    company: "DataSync Inc.",
+    location: "Palo Alto, CA",
+    linkedin: "linkedin.com/in/michaelchang",
+    source: "CAMPAIGN" as LeadSource,
+    pipelineStage: "AI_QUALIFYING" as PipelineStage,
+    intentScore: 78,
+    aiContextSummary: "Attended our webinar on AI-driven CRM. Currently evaluating tools.",
+    aiProcessing: true,
+    lastActive: new Date(Date.now() - 1 * 60 * 60 * 1000),
+  },
+  {
+    id: "elena-rostova",
+    name: "Elena Rostova",
+    email: "elena@globaldynamics.com",
+    phone: "+1 (212) 555-0134",
+    title: "CTO",
+    company: "Global Dynamics",
+    location: "New York, NY",
+    linkedin: "linkedin.com/in/elenarostova",
+    source: "CONFERENCE" as LeadSource,
+    pipelineStage: "AI_QUALIFYING" as PipelineStage,
+    intentScore: 65,
+    aiProcessing: true,
+    lastActive: new Date(Date.now() - 3 * 60 * 60 * 1000),
+  },
+  {
+    id: "james-okafor",
+    name: "James Okafor",
+    email: "james@meridianlabs.co",
+    phone: "+1 (310) 555-0156",
+    title: "VP Sales",
+    company: "Meridian Labs",
+    location: "Los Angeles, CA",
+    linkedin: "linkedin.com/in/jamesokafor",
+    source: "REFERRAL" as LeadSource,
+    pipelineStage: "READY_FOR_HUMAN" as PipelineStage,
+    intentScore: 82,
+    aiContextSummary: "James was referred by our existing customer at Genomics Inc. Meridian Labs is scaling their sales team from 5 to 15 SDRs and needs automated lead enrichment to maintain quality at scale.",
+    aiSignals: JSON.stringify(["Referral Lead", "Team Scaling", "Mid-Market Fit"]),
+    outreachSubject: "Intro from the Genomics team",
+    outreachBody: "Hi James,\n\nYour colleague at Genomics mentioned you're scaling the sales team at Meridian Labs. Congratulations on the growth!\n\nThey mentioned the biggest challenge is keeping lead quality high while onboarding new reps. LeadFlowX was built for exactly this — autonomous enrichment so every rep starts with full context.\n\nWould love to walk you through a quick demo. How does Thursday look?\n\nBest,\nAlex Mercer",
+    outreachConfidence: 88,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 4 * 60 * 60 * 1000),
+  },
+  {
+    id: "priya-sharma",
+    name: "Priya Sharma",
+    email: "priya@nexusai.dev",
+    phone: "+1 (628) 555-0189",
+    title: "Head of Growth",
+    company: "Nexus AI",
+    location: "Seattle, WA",
+    linkedin: "linkedin.com/in/priyasharma",
+    source: "WEB_FORM" as LeadSource,
+    pipelineStage: "INBOUND" as PipelineStage,
+    intentScore: 71,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 5 * 60 * 60 * 1000),
+  },
+  {
+    id: "alex-thompson",
+    name: "Alex Thompson",
+    email: "alex.t@acmecorp.com",
+    phone: "+1 (555) 123-4567",
+    title: "Marketing Director",
+    company: "Acme Corp",
+    location: "Chicago, IL",
+    linkedin: "linkedin.com/in/alexthompson",
+    source: "WEB_FORM" as LeadSource,
+    pipelineStage: "INBOUND" as PipelineStage,
+    intentScore: 45,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 24 * 60 * 60 * 1000),
+  },
+  {
+    id: "maria-garcia",
+    name: "Maria Garcia",
+    email: "maria@brightpath.io",
+    phone: "+1 (305) 555-0145",
+    title: "CEO",
+    company: "BrightPath",
+    location: "Miami, FL",
+    linkedin: "linkedin.com/in/mariagarcia",
+    source: "LINKEDIN" as LeadSource,
+    pipelineStage: "INBOUND" as PipelineStage,
+    intentScore: 58,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 6 * 60 * 60 * 1000),
+  },
+  {
+    id: "tom-wilson",
+    name: "Tom Wilson",
+    email: "tom@cloudsync.dev",
+    phone: "+1 (408) 555-0167",
+    title: "Head of Partnerships",
+    company: "CloudSync",
+    location: "San Jose, CA",
+    linkedin: "linkedin.com/in/tomwilson",
+    source: "REFERRAL" as LeadSource,
+    pipelineStage: "READY_FOR_HUMAN" as PipelineStage,
+    intentScore: 88,
+    aiContextSummary: "Tom is exploring partnership opportunities for CloudSync's infrastructure platform. Their product complements ours and could open enterprise channels.",
+    aiSignals: JSON.stringify(["Partnership Opportunity", "Stack Integration", "Enterprise Channel"]),
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 2 * 60 * 60 * 1000),
+  },
+  {
+    id: "nina-patel",
+    name: "Nina Patel",
+    email: "nina@dataforge.io",
+    phone: "+1 (512) 555-0123",
+    title: "Product Manager",
+    company: "DataForge",
+    location: "Austin, TX",
+    linkedin: "linkedin.com/in/ninapatel",
+    source: "WEB_FORM" as LeadSource,
+    pipelineStage: "INBOUND" as PipelineStage,
+    intentScore: 52,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 8 * 60 * 60 * 1000),
+  },
+  {
+    id: "ryan-cooper",
+    name: "Ryan Cooper",
+    email: "ryan@elevateai.com",
+    phone: "+1 (720) 555-0198",
+    title: "Sales Director",
+    company: "Elevate AI",
+    location: "Denver, CO",
+    linkedin: "linkedin.com/in/ryancooper",
+    source: "COLD_OUTREACH" as LeadSource,
+    pipelineStage: "INBOUND" as PipelineStage,
+    intentScore: 67,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 12 * 60 * 60 * 1000),
+  },
+  {
+    id: "david-park",
+    name: "David Park",
+    email: "d.park@stripe.com",
+    phone: "+1 (415) 555-0201",
+    title: "Engineering Manager",
+    company: "Stripe",
+    location: "San Francisco, CA",
+    linkedin: "linkedin.com/in/davidpark",
+    source: "WEB_FORM" as LeadSource,
+    pipelineStage: "HIGH_INTENT" as PipelineStage,
+    intentScore: 91,
+    aiContextSummary: "David has visited our pricing page multiple times and downloaded our enterprise integration guide. His team at Stripe is evaluating CRM solutions.",
+    aiSignals: JSON.stringify(["Repeat Visitor", "Pricing Interest", "Integration Research"]),
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 45 * 60 * 1000),
+  },
+  {
+    id: "lisa-monroe",
+    name: "Lisa Monroe",
+    email: "lisa@figma.com",
+    phone: "+1 (415) 555-0234",
+    title: "VP Product",
+    company: "Figma",
+    location: "San Francisco, CA",
+    linkedin: "linkedin.com/in/lisamonroe",
+    source: "CAMPAIGN" as LeadSource,
+    pipelineStage: "HIGH_INTENT" as PipelineStage,
+    intentScore: 87,
+    aiContextSummary: "Lisa downloaded our enterprise CRM migration guide and attended last week's webinar. Figma is growing their enterprise sales team.",
+    aiSignals: JSON.stringify(["Content Engaged", "Enterprise Growth", "Webinar Attendee"]),
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 60 * 60 * 1000),
+  },
+  {
+    id: "carlos-ruiz",
+    name: "Carlos Ruiz",
+    email: "carlos@notion.so",
+    phone: "+1 (415) 555-0267",
+    title: "Head of Sales",
+    company: "Notion",
+    location: "San Francisco, CA",
+    linkedin: "linkedin.com/in/carlosruiz",
+    source: "CONFERENCE" as LeadSource,
+    pipelineStage: "HIGH_INTENT" as PipelineStage,
+    intentScore: 84,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 3 * 60 * 60 * 1000),
+  },
+  {
+    id: "globex-corp",
+    name: "Globex Corp",
+    email: "procurement@globex.com",
+    phone: "+1 (800) 555-0100",
+    title: "Procurement Manager",
+    company: "Globex Corp",
+    location: "Springfield, IL",
+    linkedin: "linkedin.com/company/globex",
+    source: "WEBHOOK" as LeadSource,
+    pipelineStage: "READY_FOR_HUMAN" as PipelineStage,
+    intentScore: 95,
+    aiContextSummary: "Globex Corp submitted an RFP response indicating strong interest in our enterprise tier. Multi-year deal opportunity.",
+    aiSignals: JSON.stringify(["RFP Response", "Budget Allocated", "Enterprise Deal"]),
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 60 * 60 * 1000),
+  },
+  {
+    id: "initech-llc",
+    name: "Initech LLC",
+    email: "it@initech.com",
+    phone: "+1 (512) 555-0200",
+    title: "IT Director",
+    company: "Initech LLC",
+    location: "Austin, TX",
+    linkedin: "linkedin.com/company/initech",
+    source: "WEB_FORM" as LeadSource,
+    pipelineStage: "READY_FOR_HUMAN" as PipelineStage,
+    intentScore: 92,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 2 * 60 * 60 * 1000),
+  },
+  {
+    id: "umbrella-inc",
+    name: "Umbrella Inc",
+    email: "ops@umbrella.co",
+    phone: "+1 (305) 555-0300",
+    title: "Head of Operations",
+    company: "Umbrella Inc",
+    location: "Miami, FL",
+    linkedin: "linkedin.com/company/umbrella",
+    source: "REFERRAL" as LeadSource,
+    pipelineStage: "READY_FOR_HUMAN" as PipelineStage,
+    intentScore: 89,
+    aiProcessing: false,
+    lastActive: new Date(Date.now() - 4 * 60 * 60 * 1000),
+  },
+];
+
+const seedOrgs = [
+  { id: "temp-stripe", name: "Stripe", industry: "Fintech", companySize: "5,000-10,000", revenue: "$1B+", techStack: JSON.stringify(["PostgreSQL", "React", "AWS", "Kubernetes", "TypeScript", "Docker"]) },
+  { id: "temp-vercel", name: "Vercel", industry: "Developer Tools", companySize: "500-1,000", revenue: "$100M-$500M", techStack: JSON.stringify(["Node.js", "Next.js", "AWS", "Terraform", "Go"]) },
+  { id: "temp-figma", name: "Figma", industry: "Design Tools", companySize: "500-1,000", revenue: "$100M-$500M", techStack: JSON.stringify(["TypeScript", "C++", "AWS", "PostgreSQL"]) },
+  { id: "temp-notion", name: "Notion", industry: "Productivity Software", companySize: "500-1,000", revenue: "$100M-$500M", techStack: JSON.stringify(["React", "Node.js", "AWS", "PostgreSQL", "Redis"]) },
+];
+
+async function main() {
+  console.log("Seeding database...");
+
+  await prisma.agentAction.deleteMany();
+  await prisma.event.deleteMany();
+  await prisma.lead.deleteMany();
+  await prisma.organization.deleteMany();
+
+  for (const org of seedOrgs) {
+    await prisma.organization.create({ data: org });
+  }
+
+  for (const lead of seedLeads) {
+    const orgMatch = seedOrgs.find((o) => o.name === lead.company);
+    await prisma.lead.create({
+      data: {
+        ...lead,
+        organizationId: orgMatch?.id || null,
+      },
+    });
+  }
+
+  // Seed some events
+  const recentLeads = await prisma.lead.findMany({ take: 5, orderBy: { createdAt: "desc" } });
+  const actionTypes = ["ENRICHMENT_COMPLETE", "INTENT_SCORED", "EMAIL_DRAFTED", "LINKEDIN_SCRAPED"];
+  for (const lead of recentLeads) {
+    const action = actionTypes[Math.floor(Math.random() * actionTypes.length)];
+    await prisma.event.create({
+      data: {
+        type: action,
+        title: `${action.replace(/_/g, " ")} for ${lead.name}`,
+        leadId: lead.id,
+      },
+    });
+  }
+
+  console.log(`Seeded ${seedLeads.length} leads, ${seedOrgs.length} organizations`);
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

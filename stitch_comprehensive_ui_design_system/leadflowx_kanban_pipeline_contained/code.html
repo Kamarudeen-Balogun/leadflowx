@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Pipeline | LeadFlowX</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-tint": "#adc6ff",
+                    "surface-card": "rgba(30, 41, 59, 0.7)",
+                    "tertiary-fixed-dim": "#4edea3",
+                    "inverse-primary": "#005ac2",
+                    "on-primary-fixed": "#001a42",
+                    "primary": "#adc6ff",
+                    "on-surface-variant": "#c2c6d6",
+                    "on-secondary-container": "#c4abff",
+                    "secondary": "#d0bcff",
+                    "surface-dim": "#0b1326",
+                    "on-secondary-fixed-variant": "#5516be",
+                    "tertiary-fixed": "#6ffbbe",
+                    "on-primary": "#002e6a",
+                    "inverse-on-surface": "#283044",
+                    "surface-container": "#171f33",
+                    "on-secondary": "#3c0091",
+                    "tertiary-container": "#00a572",
+                    "on-surface": "#dae2fd",
+                    "primary-fixed-dim": "#adc6ff",
+                    "text-primary": "#F8FAFC",
+                    "ai-glow": "rgba(139, 92, 246, 0.3)",
+                    "on-tertiary-fixed": "#002113",
+                    "surface-container-highest": "#2d3449",
+                    "on-primary-container": "#00285d",
+                    "background": "#0b1326",
+                    "surface-bright": "#31394d",
+                    "secondary-fixed": "#e9ddff",
+                    "surface-container-high": "#222a3d",
+                    "primary-fixed": "#d8e2ff",
+                    "text-secondary": "#94A3B8",
+                    "primary-container": "#4d8eff",
+                    "on-background": "#dae2fd",
+                    "on-tertiary-container": "#00311f",
+                    "on-primary-fixed-variant": "#004395",
+                    "bg-deep": "#0F172A",
+                    "secondary-container": "#571bc1",
+                    "error-container": "#93000a",
+                    "inverse-surface": "#dae2fd",
+                    "surface": "#0b1326",
+                    "outline": "#8c909f",
+                    "tertiary": "#4edea3",
+                    "on-tertiary-fixed-variant": "#005236",
+                    "surface-container-lowest": "#060e20",
+                    "on-secondary-fixed": "#23005c",
+                    "border-subtle": "#1E293B",
+                    "surface-container-low": "#131b2e",
+                    "error": "#ffb4ab",
+                    "surface-variant": "#2d3449",
+                    "outline-variant": "#424754",
+                    "secondary-fixed-dim": "#d0bcff",
+                    "on-tertiary": "#003824",
+                    "on-error-container": "#ffdad6",
+                    "on-error": "#690005",
+                    "neon-purple": "#8B5CF6"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "spacing": {
+                    "sidebar-width": "260px",
+                    "stack-gap": "0.75rem",
+                    "gutter-grid": "1.5rem",
+                    "card-padding": "1.25rem",
+                    "container-margin": "2rem"
+            },
+            "fontFamily": {
+                    "metric-display": ["Inter"],
+                    "headline-xl": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "label-sm": ["Inter"],
+                    "body-md": ["Inter"],
+                    "label-md": ["Inter"],
+                    "headline-md": ["Inter"]
+            },
+            "fontSize": {
+                    "metric-display": ["36px", { "lineHeight": "1", "letterSpacing": "-0.03em", "fontWeight": "700" }],
+                    "headline-xl": ["32px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+                    "body-lg": ["16px", { "lineHeight": "1.6", "fontWeight": "400" }],
+                    "headline-lg": ["24px", { "lineHeight": "1.3", "fontWeight": "600" }],
+                    "label-sm": ["11px", { "lineHeight": "1", "fontWeight": "500" }],
+                    "body-md": ["14px", { "lineHeight": "1.5", "fontWeight": "400" }],
+                    "label-md": ["12px", { "lineHeight": "1", "letterSpacing": "0.05em", "fontWeight": "600" }],
+                    "headline-md": ["20px", { "lineHeight": "1.4", "fontWeight": "600" }]
+            },
+            "animation": {
+                'shimmer': 'shimmer 2s infinite',
+                'spin-slow': 'spin 3s linear infinite',
+                'pulse-glow': 'pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite'
+            },
+            "keyframes": {
+                shimmer: {
+                    '0%': { transform: 'translateX(-100%)' },
+                    '100%': { transform: 'translateX(100%)' }
+                },
+                'pulse-glow': {
+                    '0%, 100%': { boxShadow: '0 0 15px rgba(139, 92, 246, 0.3)' },
+                    '50%': { boxShadow: '0 0 25px rgba(139, 92, 246, 0.6)' }
+                }
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #2d3449; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #424754; }
+        
+        .glass-card {
+            background: rgba(30, 41, 59, 0.4);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .glow-border {
+            box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.5), 0 0 15px rgba(139, 92, 246, 0.3);
+        }
+    </style>
+</head>
+<body class="bg-bg-deep text-on-surface font-sans antialiased flex h-screen overflow-hidden">
+<!-- SideNavBar (Shared Component) -->
+<aside class="flex flex-col h-full fixed left-0 top-0 py-6 px-4 w-sidebar-width bg-surface-container/70 backdrop-blur-xl border-r border-border-subtle z-50">
+<div class="flex items-center gap-3 mb-8 px-2">
+<img class="w-10 h-10 rounded-lg object-cover" data-alt="A sleek, minimalist geometric logo representing a fluid data stream. Rendered in bright electric blue and deep purple, high tech aesthetic, set against a dark void background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRaYS5dHT6aBgv5gKQP26qWjb-qJnXcg7Nf0Dt6_uiI0E4qmzbyV2RhuOER_U5AexVwiHqxaM4LmhklghqjTsb6YI4sao5x2wRTJZiYEaoK1JbcMD1NWTWMokbCX7FMOTGfZn8NTYQoRBKRPwEx--WiZyLps4YTPTNUFwzo34blRMrylJsQ1Tro5I0n8hSbZEfTLSzEqACibrMDHlHlVzthkgOblpxj9R-10Bh08UpSozHPL9VPjMcUpJSk7gMlcv7AX45rzjH5fQ"/>
+<div>
+<h1 class="font-headline-lg text-headline-lg font-bold text-primary tracking-tight">LeadFlowX</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant">AI-Powered CRM</p>
+</div>
+</div>
+<nav class="flex flex-col gap-2">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-label-md text-label-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-primary font-bold bg-surface-container-highest/30 border border-primary/20 transition-all shadow-[0_0_10px_rgba(173,198,255,0.05)]" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">view_kanban</span>
+<span class="font-label-md text-label-md">Pipeline</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors duration-200" href="#">
+<span class="material-symbols-outlined">smart_toy</span>
+<span class="font-label-md text-label-md">AI Agents</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container-highest/50 transition-colors duration-200 mt-auto" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span class="font-label-md text-label-md">Settings</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content Area -->
+<div class="flex-1 ml-[260px] flex flex-col h-full bg-bg-deep relative max-w-[calc(100vw-260px)] overflow-x-hidden">
+<!-- Subtle atmospheric background elements -->
+<div class="absolute top-[-10%] left-[20%] w-[40vw] h-[40vw] bg-primary/5 rounded-full blur-[120px] pointer-events-none"></div>
+<div class="absolute bottom-[-10%] right-[-10%] w-[30vw] h-[30vw] bg-secondary/5 rounded-full blur-[100px] pointer-events-none"></div>
+<!-- TopNavBar (Shared Component) -->
+<header class="flex justify-between items-center w-full h-16 px-8 sticky top-0 z-40 backdrop-blur-md bg-surface/30 border-b border-border-subtle flex-shrink-0">
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-on-surface-variant">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-on-surface font-body-md text-body-md w-64 placeholder-on-surface-variant/50 outline-none" placeholder="Search pipeline..." type="text"/>
+</div>
+<div class="flex items-center gap-6">
+<button class="bg-primary-container text-on-primary-container px-4 py-2 rounded-lg font-label-md text-label-md font-bold hover:bg-primary-fixed transition-colors shadow-[0_0_15px_rgba(77,142,255,0.15)]">
+                    New Lead
+                </button>
+<button class="text-on-surface-variant hover:text-primary transition-all focus:ring-2 focus:ring-primary-container rounded-full p-1">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<img class="w-8 h-8 rounded-full border border-border-subtle object-cover" data-alt="A small, professional avatar of a user in a futuristic interface. Sharp lighting, dark background, corporate professional attire." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBry5GPeYX1nnJtVeCWYs5oxk2aYAMuPJltABrW3vt2l42BL1k46bvn-QgXhF95pAJtt-EZfZK1ElygbzukSbqaqNfDREL4OmjDHYFEGUxvu6LpSURqyoF2jCy3ELu81nf8bHZQvqO2RUBnA-tUo_o8yFs4D8oY7aEoGBr_WzB9Q_4O0i3QWXCtXmnZXvP01qgQKRFKyXj9zTkAyWZhKPthS_U4ZLphr2qIy7xocO0X-7vSsk-nUh_VMV4SOQcG3GpcCMzIbbWzVOo"/>
+</div>
+</header>
+<!-- Kanban Canvas -->
+<main class="flex-1 w-full overflow-hidden p-container-margin pt-6">
+<div class="flex gap-gutter-grid h-full items-start w-full">
+<!-- COLUMN: Inbound -->
+<div class="flex-1 min-w-0 flex flex-col h-full">
+<div class="flex justify-between items-center mb-4 px-2 border-b border-border-subtle pb-3">
+<h2 class="font-headline-md text-headline-md text-text-primary tracking-tight truncate">Inbound</h2>
+<span class="bg-surface-container text-on-surface-variant font-label-sm text-label-sm px-2 py-0.5 rounded-full border border-outline-variant/30 ml-2">12</span>
+</div>
+<div class="flex flex-col gap-stack-gap overflow-y-auto pb-8 pr-2 custom-scrollbar flex-1">
+<!-- Basic Card -->
+<div class="glass-card rounded-xl p-card-padding hover:border-outline-variant transition-all cursor-grab relative group">
+<div class="w-1 h-8 bg-inverse-primary absolute left-0 top-6 rounded-r"></div>
+<div class="flex justify-between items-start mb-2 pl-3">
+<h3 class="font-headline-md text-headline-md text-text-primary truncate">Acme Corp</h3>
+<span class="material-symbols-outlined text-outline-variant opacity-0 group-hover:opacity-100 transition-opacity">more_horiz</span>
+</div>
+<p class="font-body-md text-body-md text-text-secondary pl-3 mb-4 line-clamp-2">Initial contact via website pricing form. Requesting enterprise tier details.</p>
+<div class="flex items-center gap-4 pl-3 flex-wrap">
+<div class="flex items-center gap-1.5 text-outline">
+<span class="material-symbols-outlined text-[16px]">schedule</span>
+<span class="font-label-sm text-label-sm">2h ago</span>
+</div>
+<div class="flex items-center gap-1.5 text-outline">
+<span class="material-symbols-outlined text-[16px]">mail</span>
+<span class="font-label-sm text-label-sm">Web Form</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- COLUMN: AI Qualifying -->
+<div class="flex-1 min-w-0 flex flex-col h-full">
+<div class="flex justify-between items-center mb-4 px-2 border-b border-border-subtle pb-3">
+<h2 class="font-headline-md text-headline-md text-secondary tracking-tight flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-[20px] animate-spin-slow shrink-0">autorenew</span>
+<span class="truncate">AI Qualifying</span>
+</h2>
+<span class="bg-secondary/10 text-secondary font-label-sm text-label-sm px-2 py-0.5 rounded-full border border-secondary/30 ml-2">3</span>
+</div>
+<div class="flex flex-col gap-stack-gap overflow-y-auto pb-8 pr-2 custom-scrollbar flex-1">
+<!-- Active AI Processing Card -->
+<div class="glass-card rounded-xl p-card-padding border-secondary/30 animate-pulse-glow relative overflow-hidden group">
+<div class="absolute inset-0 bg-gradient-to-r from-transparent via-secondary/5 to-transparent animate-shimmer pointer-events-none"></div>
+<div class="w-1 h-8 bg-secondary absolute left-0 top-6 rounded-r shadow-[0_0_8px_rgba(139,92,246,0.8)]"></div>
+<div class="flex justify-between items-start mb-3 pl-3 relative z-10">
+<h3 class="font-headline-md text-headline-md text-text-primary truncate">TechNova Solutions</h3>
+</div>
+<div class="bg-bg-deep/50 rounded-lg p-3 relative z-10 border border-secondary/20">
+<p class="font-body-md text-body-md text-secondary flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-[16px] animate-pulse shrink-0">smart_toy</span>
+<span class="truncate">Scraping financial data...</span>
+</p>
+<div class="w-full bg-surface-container-high h-1.5 rounded-full mt-3 overflow-hidden relative">
+<div class="bg-neon-purple h-full rounded-full w-[65%] shadow-[0_0_10px_rgba(139,92,246,0.8)] relative">
+<div class="absolute inset-0 bg-white/20 animate-shimmer"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- COLUMN: High Intent -->
+<div class="flex-1 min-w-0 flex flex-col h-full">
+<div class="flex justify-between items-center mb-4 px-2 border-b border-border-subtle pb-3">
+<h2 class="font-headline-md text-headline-md text-text-primary tracking-tight truncate">High Intent</h2>
+<span class="bg-tertiary-container/20 text-tertiary-fixed font-label-sm text-label-sm px-2 py-0.5 rounded-full border border-tertiary-fixed/30 ml-2">5</span>
+</div>
+<div class="flex flex-col gap-stack-gap overflow-y-auto pb-8 pr-2 custom-scrollbar flex-1">
+<!-- Highlighted High Intent Card -->
+<div class="glass-card rounded-xl p-card-padding relative overflow-hidden group hover:border-tertiary-fixed/40 transition-colors glow-border">
+<div class="absolute top-0 right-0 w-32 h-32 bg-tertiary-container/10 rounded-full blur-[40px] pointer-events-none"></div>
+<div class="flex justify-between items-start mb-4 relative z-10">
+<div class="flex items-center gap-3 overflow-hidden">
+<img class="w-10 h-10 rounded-full border border-border-subtle object-cover shadow-sm shrink-0" data-alt="A professional headshot of a woman named Sarah Jenkins. She looks confident, wearing smart business attire. High contrast, studio lighting, dark corporate background suitable for a sleek UI." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDDs5uri4lZoJnYstUMGRj21DfW7AnOyWDLAn-Wz_P77jbssjKkG_CD8lCQ3yDZEkNwormug2A959PpJSvFYlTZkVWwMBifTR96mc3ZiFScRRA9-sxBHTPlDxJU1TsTUpFm6qchqDdbLP3lGrhCfalBlxKRpOJxhg_efgQccYRMVKwLwC5ZNG38rECqrF5rF_kOHX72Ocu0YVjBrURX-O5ffmTs0YZ-cxgps2Av3aWFSG1qZsXknvFixSqOaGcMJNKL8q3dXS0qqb0"/>
+<div class="min-w-0">
+<h3 class="font-headline-md text-headline-md text-text-primary leading-tight truncate">Sarah Jenkins</h3>
+<p class="font-body-md text-body-md text-text-secondary truncate">Vercel</p>
+</div>
+</div>
+</div>
+<!-- Intent Badge -->
+<div class="bg-[#00311f]/80 backdrop-blur-sm border border-tertiary-fixed text-tertiary-fixed font-label-md text-label-md px-3 py-1.5 rounded-lg flex items-center justify-between shadow-[0_0_15px_rgba(111,251,190,0.2)] mb-4 relative z-10">
+<span class="flex items-center gap-1.5 uppercase tracking-wider truncate mr-2">
+<span class="material-symbols-outlined text-[16px] shrink-0">local_fire_department</span>
+<span class="truncate">Intent Score</span>
+</span>
+<span class="font-metric-display text-[20px] text-tertiary-fixed shrink-0">98/100</span>
+</div>
+<div class="bg-surface-container-low/80 backdrop-blur border border-border-subtle rounded-lg p-3 mb-4 relative z-10">
+<p class="font-label-sm text-label-sm text-secondary mb-1 flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">auto_awesome</span>
+                                AI INSIGHT
+                            </p>
+<p class="font-body-md text-body-md text-on-surface line-clamp-3">Strong buying signals detected in recent pricing page interactions and email responses. Decision maker identified.</p>
+</div>
+<div class="flex gap-2 relative z-10">
+<button class="flex-1 bg-surface-bright/50 hover:bg-surface-variant border border-border-subtle text-on-surface font-label-md text-label-md py-2 rounded-lg transition-colors truncate px-1">Review</button>
+<button class="flex-1 bg-primary-container text-on-primary-container font-label-md text-label-md py-2 rounded-lg hover:bg-primary-fixed transition-colors shadow-[0_0_15px_rgba(77,142,255,0.2)] truncate px-1">Engage</button>
+</div>
+</div>
+</div>
+</div>
+<!-- COLUMN: Ready for Human -->
+<div class="flex-1 min-w-0 flex flex-col h-full opacity-80 hover:opacity-100 transition-opacity">
+<div class="flex justify-between items-center mb-4 px-2 border-b border-border-subtle pb-3">
+<h2 class="font-headline-md text-headline-md text-text-primary tracking-tight truncate">Ready for Human</h2>
+<span class="bg-surface-container text-on-surface-variant font-label-sm text-label-sm px-2 py-0.5 rounded-full border border-outline-variant/30 ml-2">8</span>
+</div>
+<div class="flex flex-col gap-stack-gap overflow-y-auto pb-8 pr-2 custom-scrollbar flex-1">
+<div class="glass-card rounded-xl p-card-padding relative">
+<div class="w-1 h-8 bg-outline absolute left-0 top-6 rounded-r"></div>
+<div class="flex justify-between items-start mb-2 pl-3">
+<h3 class="font-headline-md text-headline-md text-text-primary truncate">Globex Corp</h3>
+</div>
+<p class="font-body-md text-body-md text-text-secondary pl-3 mb-4 line-clamp-2">Awaiting SDR assignment. Preliminary qualification complete.</p>
+<div class="pl-3">
+<button class="text-primary font-label-md text-label-md hover:underline flex items-center gap-1">
+                                Assign Owner <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

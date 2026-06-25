@@ -1,0 +1,179 @@
+"use client";
+
+import { useState } from "react";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { Button } from "@/components/ui/Button";
+import { Toggle } from "@/components/ui/Toggle";
+
+export default function SettingsPage() {
+  const [notifications, setNotifications] = useState(true);
+  const [autoEnrich, setAutoEnrich] = useState(true);
+  const [autoOutreach, setAutoOutreach] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
+  const [intentThreshold, setIntentThreshold] = useState(80);
+
+  return (
+    <div className="max-w-4xl mx-auto animate-fade-in">
+      <div className="mb-6">
+        <h1 className="text-headline-xl font-bold tracking-tight">Settings</h1>
+        <p className="text-text-secondary text-sm mt-1">Configure your LeadFlowX workspace</p>
+      </div>
+
+      <div className="space-y-6">
+        {/* Profile */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">person</span>
+            Profile
+          </h2>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Name</label>
+              <input
+                type="text"
+                defaultValue="Alex Mercer"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Role</label>
+              <input
+                type="text"
+                defaultValue="Director of Sales"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Email</label>
+              <input
+                type="email"
+                defaultValue="alex@leadflowx.io"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Company</label>
+              <input
+                type="text"
+                defaultValue="LeadFlowX"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* AI Agent Settings */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-secondary-light text-lg">psychology</span>
+            AI Agent Configuration
+          </h2>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Auto-Enrichment</p>
+                <p className="text-xs text-text-secondary">Automatically enrich new leads when they enter the pipeline</p>
+              </div>
+              <Toggle enabled={autoEnrich} onChange={setAutoEnrich} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Auto-Outreach Drafts</p>
+                <p className="text-xs text-text-secondary">Generate outreach drafts for high-intent leads automatically</p>
+              </div>
+              <Toggle enabled={autoOutreach} onChange={setAutoOutreach} />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <p className="text-sm font-medium">Intent Score Threshold</p>
+                  <p className="text-xs text-text-secondary">Minimum score to flag as high-intent</p>
+                </div>
+                <span className="text-sm font-bold text-secondary-light">{intentThreshold}</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={95}
+                value={intentThreshold}
+                onChange={(e) => setIntentThreshold(Number(e.target.value))}
+                className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
+              />
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* Notifications */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">notifications</span>
+            Notifications
+          </h2>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Push Notifications</p>
+                <p className="text-xs text-text-secondary">Receive alerts for high-intent leads and agent actions</p>
+              </div>
+              <Toggle enabled={notifications} onChange={setNotifications} />
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* Appearance */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">palette</span>
+            Appearance
+          </h2>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">Dark Mode</p>
+              <p className="text-xs text-text-secondary">Use dark theme across the interface</p>
+            </div>
+            <Toggle enabled={darkMode} onChange={setDarkMode} />
+          </div>
+        </GlassCard>
+
+        {/* API Keys */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">key</span>
+            API Keys & Integrations
+          </h2>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Modal API Key</label>
+              <input
+                type="password"
+                placeholder="sk-modal-••••••••••••"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Anthropic API Key</label>
+              <input
+                type="password"
+                placeholder="sk-ant-••••••••••••"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Webhook URL</label>
+              <input
+                type="url"
+                placeholder="https://api.leadflowx.io/webhooks/inbound"
+                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              />
+            </div>
+          </div>
+        </GlassCard>
+
+        <div className="flex justify-end gap-3">
+          <Button variant="secondary">Cancel</Button>
+          <Button variant="primary">Save Changes</Button>
+        </div>
+      </div>
+    </div>
+  );
+}

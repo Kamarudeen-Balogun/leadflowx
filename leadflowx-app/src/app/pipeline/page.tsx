@@ -1,0 +1,184 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/Button";
+import { Toast } from "@/components/ui/Toast";
+import { leads, type Lead, type PipelineStage } from "@/lib/mock-data";
+
+const columns: { title: string; stage: PipelineStage; color: string }[] = [
+  { title: "Inbound", stage: "inbound", color: "border-t-primary" },
+  { title: "AI Qualifying", stage: "ai_qualifying", color: "border-t-secondary" },
+  { title: "High Intent", stage: "high_intent", color: "border-t-tertiary" },
+  { title: "Ready for Human", stage: "ready_for_human", color: "border-t-tertiary-light" },
+];
+
+function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => { setToast(null); onClose(); }} />}
+      <div className="relative glass-card w-full max-w-lg p-6 mx-4 border-border-subtle shadow-2xl animate-scale-in">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-sm font-bold">
+              {lead.initials}
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold">Engage — {lead.name}</h2>
+              <p className="text-xs text-text-secondary">{lead.company} • Intent: {lead.intentScore}/100</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        {lead.outreachSubject && lead.outreachBody ? (
+          <>
+            <div className="bg-bg-deep rounded-lg p-4 border border-border-subtle mb-4">
+              <p className="text-xs text-text-secondary mb-1 font-semibold">Subject:</p>
+              <p className="text-sm font-medium mb-3">{lead.outreachSubject}</p>
+              <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-line">{lead.outreachBody}</p>
+            </div>
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs text-text-secondary flex items-center gap-1">
+                <span className="material-symbols-outlined text-sm text-secondary">psychiatry</span>
+                Agent drafted • {lead.outreachConfidence}% Confidence
+              </span>
+            </div>
+            <div className="flex gap-3">
+              <Button variant="secondary" onClick={onClose}>Cancel</Button>
+              <Link href={`/leads/${lead.id}#outreach`} className="flex-1">
+                <Button variant="secondary" className="w-full justify-center">
+                  <span className="material-symbols-outlined text-base">edit</span>
+                  Edit Draft
+                </Button>
+              </Link>
+              <Button variant="ai" className="flex-1 justify-center"
+                onClick={() => setToast({ message: `Email sent to ${lead.email}`, icon: "send", variant: "ai" })}>
+                <span className="material-symbols-outlined text-base">send</span>
+                Send Now
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="text-center py-6">
+            <span className="material-symbols-outlined text-4xl text-secondary/40 mb-3 block animate-spin-slow">psychology</span>
+            <p className="text-sm text-text-secondary mb-4">No outreach draft ready yet. AI agents are still enriching this lead.</p>
+            <Link href={`/leads/${lead.id}`}>
+              <Button variant="primary">View Lead Details</Button>
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) => void }) {
+  if (lead.aiProcessing) {
+    return (
+      <Link href={`/leads/${lead.id}`}>
+        <div className="glass-card p-4 relative overflow-hidden glow-border cursor-pointer hover:brightness-110 transition-all">
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-secondary/10 to-transparent animate-shimmer" />
+          <div className="relative">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="material-symbols-outlined text-secondary text-lg animate-spin-slow">auto_awesome</span>
+              <span className="text-sm font-semibold">{lead.name}</span>
+            </div>
+            <p className="text-xs text-text-secondary mb-2">{lead.company}</p>
+            <div className="flex items-center gap-2 text-xs text-text-secondary">
+              <div className="w-full bg-surface-container-highest rounded-full h-1.5">
+                <div className="bg-gradient-to-r from-secondary to-primary h-full rounded-full w-[65%] transition-all" />
+              </div>
+              <span>65%</span>
+            </div>
+            <p className="text-xs text-secondary-light mt-2">{lead.aiInsight || "Processing..."}</p>
+          </div>
+        </div>
+      </Link>
+    );
+  }
+
+  return (
+    <div className="glass-card p-4 hover:bg-surface-container-high/50 transition-all group">
+      <Link href={`/leads/${lead.id}`} className="block">
+        <div className="flex items-start justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors">
+              {lead.initials}
+            </div>
+            <div>
+              <p className="text-sm font-semibold leading-tight group-hover:text-primary transition-colors">{lead.name}</p>
+              <p className="text-xs text-text-secondary">{lead.company}</p>
+            </div>
+          </div>
+          {lead.intentScore > 0 && (
+            <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary-light">
+              {lead.intentScore}/100
+            </span>
+          )}
+        </div>
+        {lead.source && !lead.aiInsight && (
+          <p className="text-xs text-text-secondary mb-2">via {lead.source}</p>
+        )}
+        {lead.aiInsight && (
+          <p className="text-xs text-secondary-light/80 mt-2 leading-relaxed border-l-2 border-secondary/30 pl-2">
+            {lead.aiInsight}
+          </p>
+        )}
+      </Link>
+      {lead.intentScore >= 90 && (
+        <div className="flex gap-2 mt-3">
+          <Link href={`/leads/${lead.id}`}>
+            <Button variant="secondary" size="sm">Review</Button>
+          </Link>
+          <Button variant="ai" size="sm" onClick={() => onEngage(lead)}>Engage</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function PipelinePage() {
+  const [engagingLead, setEngagingLead] = useState<Lead | null>(null);
+
+  return (
+    <div className="max-w-full mx-auto animate-fade-in">
+      <div className="mb-6">
+        <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
+        <p className="text-text-secondary text-sm mt-1">Autonomous lead flow across stages</p>
+      </div>
+
+      <div className="grid grid-cols-4 gap-4 min-h-[calc(100vh-200px)]">
+        {columns.map((col) => {
+          const colLeads = leads.filter((l) => l.pipelineStage === col.stage);
+          return (
+            <div key={col.stage} className="flex flex-col">
+              <div className={`border-t-2 ${col.color} rounded-t-lg mb-3 pt-3 px-1`}>
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-semibold uppercase tracking-wider">{col.title}</h2>
+                  <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded-full">
+                    {colLeads.length}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-3 flex-1">
+                {colLeads.map((lead) => (
+                  <PipelineCard key={lead.id} lead={lead} onEngage={setEngagingLead} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {engagingLead && (
+        <EngageModal lead={engagingLead} onClose={() => setEngagingLead(null)} />
+      )}
+    </div>
+  );
+}

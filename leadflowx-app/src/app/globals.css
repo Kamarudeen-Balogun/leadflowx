@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-deep: #0F172A;
+  --color-surface-dim: #0b1326;
+  --color-surface-container: #171f33;
+  --color-surface-container-high: #222a3d;
+  --color-surface-container-highest: #2d3449;
+  --color-surface-card: rgba(30, 41, 59, 0.7);
+  --color-border-subtle: #1E293B;
+  --color-text-primary: #F8FAFC;
+  --color-text-secondary: #94A3B8;
+  --color-primary: #3B82F6;
+  --color-primary-light: #adc6ff;
+  --color-primary-container: #4d8eff;
+  --color-secondary: #8B5CF6;
+  --color-secondary-light: #d0bcff;
+  --color-secondary-container: #571bc1;
+  --color-tertiary: #10B981;
+  --color-tertiary-light: #4edea3;
+  --color-tertiary-container: #00a572;
+  --color-error: #ffb4ab;
+  --color-ai-glow: rgba(139, 92, 246, 0.3);
+  --color-ai-glow-strong: rgba(139, 92, 246, 0.5);
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --text-metric: 36px;
+  --text-headline-xl: 32px;
+  --text-headline-lg: 24px;
+  --text-headline-md: 20px;
+  --text-body-lg: 16px;
+  --text-body-md: 14px;
+  --text-label-md: 12px;
+  --text-label-sm: 11px;
+
+  --spacing-sidebar: 260px;
+  --spacing-grid-gutter: 1.5rem;
+  --spacing-card-pad: 1.25rem;
+  --spacing-stack-gap: 0.75rem;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    font-family: var(--font-sans);
+    background: var(--color-bg-deep);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-surface-container-highest);
+    border-radius: 9999px;
+  }
+  /* Global click feedback for interactive elements */
+  button, a, [role="button"] {
+    transition: all 0.15s ease;
+  }
+  button:active, [role="button"]:active {
+    transform: scale(0.97);
+  }
+}
+
+@layer components {
+  .glass-card {
+    background: rgba(30, 41, 59, 0.7);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.5rem;
+    transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .glass-card:hover {
+    border-color: rgba(139, 92, 246, 0.15);
+  }
+  .ai-insight-card {
+    background: rgba(139, 92, 246, 0.05);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--color-secondary);
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+    border-radius: 0.5rem;
+  }
+  .glow-border {
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.2), 0 0 20px rgba(139, 92, 246, 0.1);
+  }
+  .ai-text-glow {
+    text-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+  }
+  /* Heavy glass for overlays */
+  .glass-overlay {
+    background: rgba(11, 19, 38, 0.97);
+    backdrop-filter: blur(32px) saturate(1.4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
+  }
+}
+
+@layer utilities {
+  .animate-shimmer {
+    animation: shimmer 2s infinite;
+  }
+  .animate-spin-slow {
+    animation: spin 3s linear infinite;
+  }
+  .animate-fade-in {
+    animation: fadeIn 0.4s ease-out;
+  }
+  .animate-slide-up {
+    animation: slideUp 0.3s ease-out;
+  }
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out;
+  }
+  .animate-toast {
+    animation: toastIn 0.3s ease-out, toastOut 0.3s ease-in 2.7s forwards;
+  }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toastOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-8px) scale(0.95); }
+}
