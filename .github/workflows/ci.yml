@@ -41,6 +41,33 @@ jobs:
           AWS_API_KEY: test-key
           AWS_BASE_URL: https://test.example.com/v1
 
+  deploy-modal:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/preview' || github.ref == 'refs/heads/production'
+    defaults:
+      run:
+        working-directory: leadflowx-app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Modal CLI
+        run: pip install modal
+
+      - name: Deploy Modal Crawler
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: |
+          cd modal
+          modal deploy crawler.py
+
   deploy-preview:
     needs: build
     runs-on: ubuntu-latest
