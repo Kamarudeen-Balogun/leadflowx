@@ -27,6 +27,10 @@ const typeIcons: Record<string, string> = {
   high_intent: "trending_up",
   system: "settings_suggest",
   error: "error",
+  reply_positive: "thumb_up",
+  reply_negative: "thumb_down",
+  reply_questions: "help",
+  reply_received: "mail",
 };
 
 const typeColors: Record<string, string> = {
@@ -37,6 +41,10 @@ const typeColors: Record<string, string> = {
   outreach: "bg-primary/15 text-primary-light",
   system: "bg-surface-container-highest text-text-secondary",
   error: "bg-red-500/15 text-red-400",
+  reply_positive: "bg-green-500/15 text-green-400",
+  reply_negative: "bg-red-500/15 text-red-400",
+  reply_questions: "bg-blue-500/15 text-blue-400",
+  reply_received: "bg-surface-container-highest text-text-secondary",
 };
 
 function timeAgo(dateStr: string): string {
