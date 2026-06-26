@@ -11,7 +11,7 @@ const PUBLIC_PATHS = [
   '/api/unsubscribe',   // Unsubscribe links must work without auth
 ];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Skip auth for public paths

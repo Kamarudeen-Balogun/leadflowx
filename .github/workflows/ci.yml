@@ -40,6 +40,9 @@ jobs:
           AWS_MODEL: test-model
           AWS_API_KEY: test-key
           AWS_BASE_URL: https://test.example.com/v1
+          ENCRYPTION_KEY: test-encryption-key-32-characters!!
+          API_SECRET: test-api-secret-32-characters!!
+          NEXT_PUBLIC_API_SECRET: test-api-secret-32-characters!!
 
   deploy-modal:
     runs-on: ubuntu-latest
