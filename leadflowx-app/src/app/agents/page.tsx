@@ -50,10 +50,19 @@ export default function AgentsPage() {
   const fetchConfigs = useCallback(async () => {
     try {
       const res = await fetch("/api/agents/config");
+      if (!res.ok) {
+        throw new Error(`Failed to fetch: ${res.status}`);
+      }
       const data = await res.json();
-      setConfigs(data);
+      if (Array.isArray(data)) {
+        setConfigs(data);
+      } else {
+        console.error("Unexpected response format:", data);
+        setConfigs([]);
+      }
     } catch (err) {
       console.error("Failed to fetch agent configs:", err);
+      setConfigs([]);
     } finally {
       setLoading(false);
     }
@@ -153,7 +162,7 @@ export default function AgentsPage() {
           </div>
           <div>
             <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Total Runs</p>
-            <p className="text-2xl font-bold">{configs.reduce((sum, c) => sum + c.runCount, 0)}</p>
+            <p className="text-2xl font-bold">{(configs || []).reduce((sum, c) => sum + c.runCount, 0)}</p>
           </div>
         </GlassCard>
       </div>

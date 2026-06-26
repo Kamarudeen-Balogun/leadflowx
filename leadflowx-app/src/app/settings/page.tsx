@@ -43,6 +43,7 @@ const defaultSettings: Settings = {
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState("Settings saved successfully");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -78,14 +79,20 @@ export default function SettingsPage() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await fetch("/api/settings", {
+      const res = await fetch("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
+      if (!res.ok) {
+        throw new Error(`Save failed: ${res.status}`);
+      }
+      setToastMessage("Settings saved successfully");
       setShowToast(true);
-    } catch {
-      // silently fail — toast only on success
+    } catch (err) {
+      console.error("Failed to save settings:", err);
+      setToastMessage("Failed to save settings");
+      setShowToast(true);
     } finally {
       setSaving(false);
     }
@@ -95,9 +102,9 @@ export default function SettingsPage() {
     <div className="max-w-4xl mx-auto animate-fade-in">
       {showToast && (
         <Toast
-          message="Settings saved successfully"
-          icon="check_circle"
-          variant="success"
+          message={toastMessage}
+          icon={toastMessage.includes("Failed") ? "error" : "check_circle"}
+          variant={toastMessage.includes("Failed") ? "info" : "success"}
           onClose={() => setShowToast(false)}
         />
       )}

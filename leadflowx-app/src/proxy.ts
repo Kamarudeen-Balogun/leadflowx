@@ -26,11 +26,20 @@ export function proxy(request: NextRequest) {
 
   // If no API_SECRET is configured, allow all requests (dev mode warning)
   if (!API_SECRET) {
-    console.warn('️  API_SECRET not set — all API routes are unprotected. Set API_SECRET in .env for production.');
+    console.warn('⚠️  API_SECRET not set — all API routes are unprotected. Set API_SECRET in .env for production.');
     return NextResponse.next();
   }
 
-  // Check for API key in header
+  // Allow same-origin requests (browser requests from the app itself)
+  const origin = request.headers.get('origin');
+  const referer = request.headers.get('referer');
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+  if (origin === appUrl || referer?.startsWith(appUrl)) {
+    return NextResponse.next();
+  }
+
+  // Check for API key in header (for external/API clients)
   const authHeader = request.headers.get('x-api-key');
   const authQuery = request.nextUrl.searchParams.get('api_key');
 
