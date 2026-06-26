@@ -16,8 +16,6 @@ interface Settings {
   intentThreshold: number;
   pushNotifications: boolean;
   darkMode: boolean;
-  modalApiKey: string;
-  anthropicApiKey: string;
   webhookUrl: string;
   highIntentTarget: number;
   enrichmentRateTarget: number;
@@ -38,8 +36,6 @@ const defaultSettings: Settings = {
   intentThreshold: 80,
   pushNotifications: true,
   darkMode: true,
-  modalApiKey: "",
-  anthropicApiKey: "",
   webhookUrl: "",
   highIntentTarget: 10,
   enrichmentRateTarget: 80,
@@ -337,46 +333,6 @@ export default function SettingsPage() {
               <p className="text-xs text-text-secondary">Use dark theme across the interface</p>
             </div>
             <Toggle enabled={settings.darkMode} onChange={(v) => update("darkMode", v)} />
-          </div>
-        </GlassCard>
-
-        {/* API Keys */}
-        <GlassCard>
-          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary text-lg">key</span>
-            API Keys & Integrations
-          </h2>
-          <div className="space-y-4">
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Modal API Key</label>
-              <input
-                type="password"
-                value={settings.modalApiKey}
-                onChange={(e) => update("modalApiKey", e.target.value)}
-                placeholder="sk-modal-••••••••••••"
-                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Anthropic API Key</label>
-              <input
-                type="password"
-                value={settings.anthropicApiKey}
-                onChange={(e) => update("anthropicApiKey", e.target.value)}
-                placeholder="sk-ant-••••••••••••"
-                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Webhook URL</label>
-              <input
-                type="url"
-                value={settings.webhookUrl}
-                onChange={(e) => update("webhookUrl", e.target.value)}
-                placeholder="https://api.leadflowx.io/webhooks/inbound"
-                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              />
-            </div>
           </div>
         </GlassCard>
 
