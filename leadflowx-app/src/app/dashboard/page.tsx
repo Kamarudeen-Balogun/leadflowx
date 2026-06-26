@@ -5,6 +5,7 @@ import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { QueueControl } from "@/components/ui/QueueControl";
+import { ShimmerStat } from "@/components/ui/ShimmerCard";
 
 interface Lead {
   id: string;
@@ -288,11 +289,23 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[60vh]">
-        <div className="flex flex-col items-center gap-4 animate-fade-in">
-          <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          <p className="text-text-secondary text-sm">Loading dashboard...</p>
+      <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-headline-xl font-bold tracking-tight">Command Dashboard</h1>
+            <p className="text-text-secondary text-sm mt-1">Autonomous lead intelligence overview</p>
+          </div>
         </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <ShimmerStat />
+          <ShimmerStat />
+          <ShimmerStat />
+        </div>
+        <GlassCard>
+          <div className="h-64 flex items-center justify-center">
+            <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        </GlassCard>
       </div>
     );
   }
