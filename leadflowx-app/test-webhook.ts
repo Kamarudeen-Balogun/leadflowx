@@ -1,30 +1,162 @@
-// LeadFlowX Webhook Test Script
+// LeadFlowX Webhook Test Suite
 // Run: npx tsx test-webhook.ts
-//
-// Sends test leads to Make.com webhook with REAL data for testing AI enrichment.
-// Edit the leads below to test different sources and scenarios.
+// Run specific: npx tsx test-webhook.ts make
+//               npx tsx test-webhook.ts local
+//               npx tsx test-webhook.ts merge
+//               npx tsx test-webhook.ts all
 
+const APP_URL = "http://localhost:3000";
 const MAKE_WEBHOOK = "https://hook.eu1.make.com/3daw7xm70mnnk09xfg5bhuvny4nn9t93";
 
-// Real test leads with actual data for AI enrichment testing
-const testLeads = [
-  {
-    // Lead 1: Kamarudeen Balogun - CodeFlowX (Real portfolio data)
+// ─── Test Data ──────────────────────────────────────────────────────────────
+
+const leads = {
+  // Standard web form lead
+  webForm: {
+    name: "Sarah Johnson",
+    email: "sarah@acmecorp.com",
+    company: "Acme Corp",
+    title: "VP of Engineering",
+    phone: "+1-555-0123",
+    source: "WEB_FORM",
+    companyWebsite: "acmecorp.com",
+    linkedin: "linkedin.com/in/sarahjohnson",
+    location: "New York, NY",
+    industry: "SaaS",
+    companySize: "50-200",
+  },
+
+  // Facebook Ads format (full_name, job_title, city/state)
+  facebookAds: {
+    source: "FACEBOOK_ADS",
+    full_name: "Mike Chen",
+    email: "mike@techstart.io",
+    job_title: "CTO",
+    company: "TechStart",
+    city: "San Francisco",
+    state: "CA",
+    website: "techstart.io",
+  },
+
+  // Google Ads format (First_Name/Last_Name split)
+  googleAds: {
+    source: "GOOGLE_ADS",
+    First_Name: "Emily",
+    Last_Name: "Rodriguez",
+    email: "emily@brightedge.com",
+    Phone: "+1-555-0456",
+    Company: "BrightEdge Solutions",
+    job_title: "Head of Marketing",
+    website: "brightedge.com",
+  },
+
+  // LinkedIn Ads format
+  linkedinAds: {
+    source: "LINKEDIN_ADS",
+    first_name: "David",
+    last_name: "Kim",
+    email: "david.kim@nexgen.ai",
+    phone: "+1-555-0789",
+    company: "NexGen AI",
+    job_title: "CEO",
+    linkedin_url: "linkedin.com/in/davidkim-ceo",
+    website: "nexgen.ai",
+  },
+
+  // Chat Widget format
+  chatWidget: {
+    source: "CHAT_WIDGET",
+    visitor_name: "Lisa Wang",
+    email: "lisa@designhub.co",
+    company: "DesignHub",
+    message: "Hi, I'm interested in your enterprise plan. Can we schedule a demo?",
+    page_url: "https://leadflowx.com/pricing",
+  },
+
+  // Inbound Email format
+  emailInbound: {
+    source: "EMAIL_INBOUND",
+    sender_name: "Robert Taylor",
+    sender_email: "robert@scaleforce.com",
+    subject: "Interested in LeadFlowX for our sales team",
+    body: "We're a 200-person sales org looking for AI-powered CRM. Can you send pricing?",
+    from: '"Robert Taylor" <robert@scaleforce.com>',
+  },
+
+  // LinkedIn Organic
+  linkedinOrganic: {
+    source: "LINKEDIN_ORGANIC",
+    name: "Anna Kowalski",
+    email: "anna.k@innovate.io",
+    headline: "Director of Growth",
+    company: "Innovate.io",
+    location: "London, UK",
+    profile_url: "linkedin.com/in/annakowalski",
+  },
+
+  // Make.com format (canonical, already normalized)
+  makeCom: {
+    source: "MAKE_COM",
+    name: "Carlos Rivera",
+    email: "carlos@globalventures.com",
+    company: "Global Ventures",
+    title: "Managing Partner",
+    phone: "+1-555-0321",
+    linkedin: "linkedin.com/in/carlosrivera",
+    location: "Miami, FL",
+    companyWebsite: "globalventures.com",
+    industry: "Venture Capital",
+    companySize: "10-50",
+  },
+};
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+async function sendTest(label: string, url: string, data: any) {
+  console.log(`\n  → ${label}`);
+  console.log(`    POST ${url}`);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    const body = await res.text();
+    const status = res.ok ? "OK" : "FAIL";
+    console.log(`    [${status}] ${res.status} — ${body.slice(0, 150)}`);
+    return res.ok;
+  } catch (err: any) {
+    console.log(`    [ERROR] ${err.message}`);
+    return false;
+  }
+}
+
+function divider() {
+  console.log("\n" + "─".repeat(60));
+}
+
+// ─── Test Suites ────────────────────────────────────────────────────────────
+
+async function testMakeCom() {
+  divider();
+  console.log("  Make.com Webhook Test");
+  divider();
+  console.log(`  Target: ${MAKE_WEBHOOK}`);
+
+  await sendTest("Lead 1: Kamarudeen Balogun (CodeFlowX)", MAKE_WEBHOOK, {
     name: "Kamarudeen Balogun",
-    email: `balogunkamarudeen.a@gmail.com`,
+    email: "balogunkamarudeen.a@gmail.com",
     company: "CodeFlowX",
     phone: "+1 (555) 123-4567",
     title: "Full-Stack Developer & AI Engineer",
     source: "WEB_FORM",
     linkedin: "linkedin.com/in/kamarudeen-balogun",
     location: "Remote",
-    website: "https://www.codeflowx.dev/",
-    bio: "Full-stack developer specializing in AI-powered applications. Built LeadFlowX for IBM AI Builders Challenge. Expertise in Next.js, React, TypeScript, Python, and AI/ML integration.",
-    techStack: ["Next.js", "React", "TypeScript", "Python", "AI/ML", "Node.js", "PostgreSQL"],
-    recentActivity: "Building LeadFlowX - autonomous AI-powered B2B CRM for IBM AI Builders Challenge",
-  },
-  {
-    // Lead 2: Sarah Chen - Vercel (Real company data)
+    companyWebsite: "https://www.codeflowx.dev/",
+    bio: "Full-stack developer specializing in AI-powered applications. Built LeadFlowX for IBM AI Builders Challenge.",
+  });
+
+  await sendTest("Lead 2: Sarah Chen (Vercel)", MAKE_WEBHOOK, {
     name: "Sarah Chen",
     email: `sarah.chen.${Date.now()}@vercel.com`,
     company: "Vercel",
@@ -33,13 +165,11 @@ const testLeads = [
     source: "LINKEDIN",
     linkedin: "linkedin.com/in/sarahchen-vercel",
     location: "San Francisco, CA",
-    website: "https://vercel.com",
-    bio: "Leading infrastructure team at Vercel. Previously at Google Cloud. Expert in edge computing, serverless architecture, and developer tools.",
-    techStack: ["Node.js", "Next.js", "AWS", "Terraform", "Go", "Kubernetes"],
-    recentActivity: "Speaking at Next.js Conf about edge computing and serverless infrastructure",
-  },
-  {
-    // Lead 3: Marcus Johnson - Stripe (Real company data)
+    companyWebsite: "https://vercel.com",
+    bio: "Leading infrastructure team at Vercel. Previously at Google Cloud.",
+  });
+
+  await sendTest("Lead 3: Marcus Johnson (Stripe)", MAKE_WEBHOOK, {
     name: "Marcus Johnson",
     email: `marcus.j.${Date.now()}@stripe.com`,
     company: "Stripe",
@@ -49,85 +179,116 @@ const testLeads = [
     campaignId: "camp-fintech-2025",
     linkedin: "linkedin.com/in/marcusjohnson-stripe",
     location: "San Francisco, CA",
-    website: "https://stripe.com",
-    bio: "VP of Engineering at Stripe, leading payments infrastructure. Previously at Square and Amazon. Passionate about scalable systems and developer experience.",
-    techStack: ["Ruby", "React", "AWS", "PostgreSQL", "Kafka", "Kubernetes"],
-    recentActivity: "Hiring senior engineers for payments infrastructure team",
-  },
-  {
-    // Lead 4: Priya Patel - Figma (Real company data)
-    name: "Priya Patel",
-    email: `priya.patel.${Date.now()}@figma.com`,
-    company: "Figma",
-    phone: "+1 (415) 555-0267",
-    title: "Director of Product",
-    source: "CONFERENCE",
-    linkedin: "linkedin.com/in/priyapatel-figma",
-    location: "San Francisco, CA",
-    website: "https://figma.com",
-    bio: "Director of Product at Figma, leading design collaboration features. Previously at Adobe and Sketch. Advocate for design systems and developer-designer collaboration.",
-    techStack: ["TypeScript", "C++", "WebGL", "React", "Node.js"],
-    recentActivity: "Launching new AI-powered design features at Config 2025",
-  },
-  {
-    // Lead 5: James Okafor - Meridian Labs (Test data for referral source)
-    name: "James Okafor",
-    email: `james.okafor.${Date.now()}@meridianlabs.co`,
-    company: "Meridian Labs",
-    phone: "+1 (310) 555-0156",
-    title: "VP of Sales",
-    source: "REFERRAL",
-    linkedin: "linkedin.com/in/jamesokafor",
-    location: "Los Angeles, CA",
-    website: "https://meridianlabs.co",
-    bio: "VP of Sales at Meridian Labs, a biotech startup. Previously at Salesforce and HubSpot. Expert in B2B sales and CRM optimization.",
-    techStack: ["Salesforce", "HubSpot", "Slack", "Notion"],
-    recentActivity: "Scaling sales team from 5 to 15 SDRs, evaluating CRM solutions",
-  },
-];
+    companyWebsite: "https://stripe.com",
+  });
 
-async function main() {
-  console.log("\n  LeadFlowX Make.com Webhook Test");
-  console.log(`  Sending ${testLeads.length} leads with REAL data for AI testing\n`);
-  console.log("=".repeat(60));
-
-  for (let i = 0; i < testLeads.length; i++) {
-    const lead = testLeads[i];
-    console.log(`\n  [${i + 1}/${testLeads.length}] ${lead.name} (${lead.company})`);
-    console.log(`    Source: ${lead.source}`);
-    console.log(`    Title: ${lead.title}`);
-    console.log(`    Location: ${lead.location}`);
-    if (lead.campaignId) console.log(`    Campaign: ${lead.campaignId}`);
-
-    try {
-      const res = await fetch(MAKE_WEBHOOK, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(lead),
-      });
-
-      const body = await res.text();
-      console.log(`    Status: ${res.status} ${res.statusText}`);
-      if (body) console.log(`    Response: ${body.slice(0, 200)}`);
-      console.log(`    ${res.ok ? "✓ OK" : " FAIL"}`);
-    } catch (err: any) {
-      console.log(`    ✗ ERROR: ${err.message}`);
-    }
-
-    if (i < testLeads.length - 1) {
-      console.log("    Waiting 2s...");
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-  }
-
-  console.log(`\n${"=".repeat(60)}`);
-  console.log("  Done. Check your Make.com scenario for incoming data.");
+  divider();
+  console.log("  Done. Check Make.com scenario for incoming data.");
   console.log("  Remember: click 'Run once' in Make.com to re-arm the webhook.");
-  console.log("\n  Next steps:");
-  console.log("  1. Go to /agents and enable Web Scraper with Auto Run");
-  console.log("  2. Watch leads get enriched with real AI analysis");
-  console.log("  3. Check /pipeline to see leads move through stages");
-  console.log(`${"=".repeat(60)}\n`);
+  divider();
 }
 
-main();
+async function testLocal() {
+  divider();
+  console.log("  Local LeadFlowX Webhook Tests (all sources)");
+  divider();
+
+  const tests: [string, Record<string, any>][] = [
+    ["Web Form", leads.webForm],
+    ["Facebook Ads", leads.facebookAds],
+    ["Google Ads", leads.googleAds],
+    ["LinkedIn Ads", leads.linkedinAds],
+    ["Chat Widget", leads.chatWidget],
+    ["Inbound Email", leads.emailInbound],
+    ["LinkedIn Organic", leads.linkedinOrganic],
+    ["Make.com", leads.makeCom],
+  ];
+
+  for (const [label, data] of tests) {
+    await sendTest(label, `${APP_URL}/api/webhooks/lead`, data);
+  }
+
+  divider();
+  console.log("  Done. Check leads at:");
+  console.log(`  GET ${APP_URL}/api/leads`);
+  console.log(`  GET ${APP_URL}/api/sources`);
+  divider();
+}
+
+async function testMerge() {
+  divider();
+  console.log("  Cross-Source Merge Test");
+  divider();
+  console.log("  Sending same email from 3 different sources...");
+
+  const email = `merge.test.${Date.now()}@testcorp.com`;
+
+  // Source 1: Web form creates the lead
+  await sendTest("1. Web Form (creates lead)", `${APP_URL}/api/webhooks/lead`, {
+    name: "Test User",
+    email,
+    company: "TestCorp",
+    title: "Developer",
+    source: "WEB_FORM",
+  });
+
+  // Source 2: Facebook Ads should merge (fills empty fields)
+  await sendTest("2. Facebook Ads (merges, adds phone/city)", `${APP_URL}/api/webhooks/lead`, {
+    source: "FACEBOOK_ADS",
+    full_name: "Test User",
+    email,
+    phone: "+1-555-9999",
+    city: "Austin",
+    state: "TX",
+  });
+
+  // Source 3: LinkedIn Ads should merge (adds linkedin, upgrades title)
+  await sendTest("3. LinkedIn Ads (merges, adds linkedin)", `${APP_URL}/api/webhooks/lead`, {
+    source: "LINKEDIN_ADS",
+    first_name: "Test",
+    last_name: "User",
+    email,
+    job_title: "Senior Developer",
+    linkedin_url: "linkedin.com/in/testuser",
+  });
+
+  divider();
+  console.log("  Expected: 1 create + 2 merges");
+  console.log(`  Verify: GET ${APP_URL}/api/leads (search for ${email})`);
+  divider();
+}
+
+async function testAll() {
+  await testLocal();
+  await testMerge();
+  await testMakeCom();
+}
+
+// ─── Main ───────────────────────────────────────────────────────────────────
+
+const mode = process.argv[2] || "all";
+
+console.log("\n  LeadFlowX Webhook Test Suite");
+console.log(`  Mode: ${mode}\n`);
+
+switch (mode) {
+  case "make":
+    testMakeCom();
+    break;
+  case "local":
+    testLocal();
+    break;
+  case "merge":
+    testMerge();
+    break;
+  case "all":
+    testAll();
+    break;
+  default:
+    console.log("  Usage: npx tsx test-webhook.ts [make|local|merge|all]");
+    console.log("    make   — Send to Make.com webhook");
+    console.log("    local  — Test all sources against local app");
+    console.log("    merge  — Test cross-source lead merging");
+    console.log("    all    — Run everything");
+    process.exit(1);
+}

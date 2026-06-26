@@ -47,9 +47,18 @@ export default function SettingsPage() {
       .then((data: Record<string, string>) => {
         setSettings((prev) => {
           const merged = { ...prev };
+          const boolKeys: (keyof Settings)[] = ["autoEnrich", "autoOutreach", "pushNotifications", "darkMode"];
+          const numKeys: (keyof Settings)[] = ["intentThreshold"];
           for (const key of Object.keys(merged) as (keyof Settings)[]) {
             if (key in data) {
-              (merged as any)[key] = data[key];
+              const val = data[key as string];
+              if (boolKeys.includes(key)) {
+                (merged as any)[key] = val === "true";
+              } else if (numKeys.includes(key)) {
+                (merged as any)[key] = Number(val) || prev[key];
+              } else {
+                (merged as any)[key] = val;
+              }
             }
           }
           return merged;
