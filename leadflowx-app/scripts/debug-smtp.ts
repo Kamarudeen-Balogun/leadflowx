@@ -22,7 +22,7 @@ async function debugSmtp() {
   console.log(`Default: ${account.isDefault}`);
 
   // Show password info (not the actual password)
-  const decryptedPass = decrypt(account.smtpPass);
+  const decryptedPass = account.smtpPass ? decrypt(account.smtpPass) : "(not set)";
   console.log(`\nPassword length: ${decryptedPass.length}`);
   console.log(`Password has spaces: ${decryptedPass.includes(' ')}`);
   console.log(`Password preview: ${decryptedPass.slice(0, 4)}...${decryptedPass.slice(-4)}`);

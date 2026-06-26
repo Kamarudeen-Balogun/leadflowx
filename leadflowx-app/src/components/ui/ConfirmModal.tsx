@@ -9,6 +9,7 @@ interface ConfirmModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   variant?: "danger" | "warning" | "info";
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,6 +21,7 @@ export function ConfirmModal({
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   variant = "danger",
+  loading = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -43,8 +45,10 @@ export function ConfirmModal({
           </div>
         </div>
         <div className="flex justify-end gap-3 mt-6">
-          <Button variant="secondary" size="sm" onClick={onCancel}>{cancelLabel}</Button>
-          <Button variant={confirmVariant} size="sm" onClick={onConfirm}>{confirmLabel}</Button>
+          <Button variant="secondary" size="sm" onClick={onCancel} disabled={loading}>{cancelLabel}</Button>
+          <Button variant={confirmVariant} size="sm" onClick={onConfirm} disabled={loading}>
+            {loading ? "Processing..." : confirmLabel}
+          </Button>
         </div>
       </div>
     </div>

@@ -1386,6 +1386,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             message={sendMode === "automated" ? "This will activate the sequence and send the first email immediately. Subsequent emails will be sent automatically based on the configured interval." : "This will activate the sequence. You will need to manually click Send for each email."}
             confirmLabel="Activate"
             variant="info"
+            loading={sequenceLoading}
             onConfirm={handleActivateSequence}
             onCancel={() => setShowActivateModal(false)}
           />

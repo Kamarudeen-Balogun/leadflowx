@@ -197,6 +197,11 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
     // Step 3: Draft (if high intent)
     if (lead.intentScore >= 80 && !lead.outreachSubject) {
+      // Fetch sender info from settings
+      const settings = await prisma.appSettings.findMany();
+      const settingsMap: Record<string, string> = {};
+      for (const s of settings) settingsMap[s.key] = s.value;
+
       const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : [];
       const drafted = await draftOutreach({
         name: lead.name,
@@ -208,6 +213,9 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         bio: lead.bio || undefined,
         interests: lead.interests || undefined,
         industry: lead.industry || undefined,
+        senderName: settingsMap.senderName,
+        senderTitle: settingsMap.senderTitle,
+        senderCompany: settingsMap.senderCompany,
       });
 
       await prisma.lead.update({

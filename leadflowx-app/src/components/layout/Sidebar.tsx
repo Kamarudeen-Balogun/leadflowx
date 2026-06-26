@@ -21,7 +21,7 @@ export function Sidebar() {
   useEffect(() => {
     fetch("/api/settings")
       .then((res) => (res.ok ? res.json() : {}))
-      .then((data) => {
+      .then((data: Record<string, string>) => {
         setUserName(data.name || "");
         setUserRole(data.role || "");
       })

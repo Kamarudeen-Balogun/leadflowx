@@ -49,14 +49,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const existing = await prisma.emailSequence.findFirst({ where: { leadId: id } });
   if (existing) return NextResponse.json({ error: "Sequence already exists", sequenceId: existing.id }, { status: 409 });
 
+  // Fetch sender info from settings
+  const settings = await prisma.appSettings.findMany();
+  const settingsMap: Record<string, string> = {};
+  for (const s of settings) settingsMap[s.key] = s.value;
+
   const {
     templateStyle = "professional",
     intervalValue = 2,
     intervalUnit = "days",
     emailAccountId,
-    senderName = "Alex Mercer",
-    senderTitle = "Director of Sales",
-    senderCompany = "LeadFlowX",
+    senderName = settingsMap.senderName || "User",
+    senderTitle = settingsMap.senderTitle || "Sales Representative",
+    senderCompany = settingsMap.senderCompany || "Company",
     useAI = true,
     customEmails,
   } = body;
@@ -252,9 +257,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const lead = await prisma.lead.findUnique({ where: { id } });
     if (lead) {
       const aiEmails = await generateAISequence(lead, {
-        senderName: sequence.senderName || "Alex Mercer",
-        senderTitle: sequence.senderTitle || "Director of Sales",
-        senderCompany: sequence.senderCompany || "LeadFlowX",
+        senderName: sequence.senderName || "User",
+        senderTitle: sequence.senderTitle || "Sales Representative",
+        senderCompany: sequence.senderCompany || "Company",
       });
 
       await prisma.sequenceEmail.deleteMany({ where: { sequenceId: sequence.id } });

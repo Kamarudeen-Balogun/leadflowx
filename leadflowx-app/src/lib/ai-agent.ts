@@ -385,7 +385,14 @@ export async function draftOutreach(leadData: {
   bio?: string;
   interests?: string;
   industry?: string;
+  senderName?: string;
+  senderTitle?: string;
+  senderCompany?: string;
 }): Promise<{ subject: string; body: string; confidence: number }> {
+  const senderName = leadData.senderName || "User";
+  const senderTitle = leadData.senderTitle || "Sales Representative";
+  const senderCompany = leadData.senderCompany || "Company";
+
   const result = await callAI([
     {
       role: "system",
@@ -400,7 +407,7 @@ RULES:
 
 4. **CTA** (1 sentence): Low-pressure, specific. Not "let's chat" — instead "Would a 15-min call next Tuesday work to walk through how [specific thing] could help [their company]?"
 
-5. **Sign off**: Alex Mercer, Director of Sales at LeadFlowX
+5. **Sign off**: ${senderName}, ${senderTitle} at ${senderCompany}
 
 TONE: Professional but human. Like a smart colleague reaching out, not a salesperson. No buzzwords. No "I hope this email finds you well." No "synergy." No "leverage."
 

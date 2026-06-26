@@ -100,7 +100,7 @@ const leads = {
   },
 };
 
-async function sendTest(label: string, url: string, data: any) {
+async function sendLocalTest(label: string, url: string, data: any) {
   console.log(`\n  → ${label}`);
   console.log(`    POST ${url}`);
   try {
@@ -140,7 +140,7 @@ async function testAllSources() {
   ];
 
   for (const [label, data] of tests) {
-    await sendTest(label, `${APP_URL}/api/webhooks/lead`, data);
+    await sendLocalTest(label, `${APP_URL}/api/webhooks/lead`, data);
   }
 
   divider();
@@ -158,7 +158,7 @@ async function testMerge() {
 
   const email = `merge.test.${Date.now()}@testcorp.com`;
 
-  await sendTest("1. Web Form (creates lead)", `${APP_URL}/api/webhooks/lead`, {
+  await sendLocalTest("1. Web Form (creates lead)", `${APP_URL}/api/webhooks/lead`, {
     name: "Test User",
     email,
     company: "TestCorp",
@@ -166,7 +166,7 @@ async function testMerge() {
     source: "WEB_FORM",
   });
 
-  await sendTest("2. Facebook Ads (merges, adds phone/city)", `${APP_URL}/api/webhooks/lead`, {
+  await sendLocalTest("2. Facebook Ads (merges, adds phone/city)", `${APP_URL}/api/webhooks/lead`, {
     source: "FACEBOOK_ADS",
     full_name: "Test User",
     email,
@@ -175,7 +175,7 @@ async function testMerge() {
     state: "TX",
   });
 
-  await sendTest("3. LinkedIn Ads (merges, adds linkedin)", `${APP_URL}/api/webhooks/lead`, {
+  await sendLocalTest("3. LinkedIn Ads (merges, adds linkedin)", `${APP_URL}/api/webhooks/lead`, {
     source: "LINKEDIN_ADS",
     first_name: "Test",
     last_name: "User",
