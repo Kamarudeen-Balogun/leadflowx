@@ -110,16 +110,19 @@ export default function EmailSetupPage() {
       .catch(() => {});
   }, [fetchAccounts]);
 
-  // ── Add account ─────────────────────────────────────────────────────────
+  // ── Add/Edit account ────────────────────────────────────────────────────
+
+  const [editingAccount, setEditingAccount] = useState<EmailAccount | null>(null);
 
   const handleAddAccount = async () => {
     if (!form.email || !form.provider) return;
     setAdding(true);
     try {
       const res = await fetch("/api/email-accounts", {
-        method: "POST",
+        method: editingAccount ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingAccount?.id,
           email: form.email,
           provider: form.provider,
           smtpHost: form.smtpHost || undefined,
@@ -129,20 +132,38 @@ export default function EmailSetupPage() {
         }),
       });
       if (res.ok) {
-        setToast({ message: "Email account added", variant: "success", icon: "check_circle" });
+        setToast({ 
+          message: editingAccount ? "Email account updated" : "Email account added", 
+          variant: "success", 
+          icon: "check_circle" 
+        });
         setForm(emptyForm);
         setShowAddForm(false);
+        setEditingAccount(null);
         fetchAccounts();
       } else if (res.status === 409) {
         setToast({ message: "Email account already exists", variant: "info", icon: "info" });
       } else {
-        setToast({ message: "Failed to add email account", variant: "info", icon: "error" });
+        setToast({ message: "Failed to save email account", variant: "info", icon: "error" });
       }
     } catch {
-      setToast({ message: "Failed to add email account", variant: "info", icon: "error" });
+      setToast({ message: "Failed to save email account", variant: "info", icon: "error" });
     } finally {
       setAdding(false);
     }
+  };
+
+  const handleEditAccount = (acct: EmailAccount) => {
+    setEditingAccount(acct);
+    setForm({
+      email: acct.email,
+      provider: acct.provider,
+      smtpHost: acct.smtpHost || "",
+      smtpPort: acct.smtpPort ? String(acct.smtpPort) : "",
+      smtpUser: acct.smtpUser || "",
+      smtpPass: "", // Don't load password for security
+    });
+    setShowAddForm(true);
   };
 
   // ── Delete account ──────────────────────────────────────────────────────
@@ -235,9 +256,19 @@ export default function EmailSetupPage() {
             </Button>
           </div>
 
-          {/* Add account form */}
+          {/* Add/Edit account form */}
           {showAddForm && (
             <div className="mb-4 p-4 rounded-lg border border-border-subtle bg-surface-container/40 space-y-3">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-semibold">
+                  {editingAccount ? "Edit Email Account" : "Add Email Account"}
+                </h3>
+                {editingAccount && (
+                  <span className="text-xs text-text-secondary">
+                    Updating: {editingAccount.email}
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
@@ -315,11 +346,19 @@ export default function EmailSetupPage() {
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-1">
-                <Button variant="secondary" size="sm" onClick={() => { setShowAddForm(false); setForm(emptyForm); }}>
+                <Button 
+                  variant="secondary" 
+                  size="sm" 
+                  onClick={() => { 
+                    setShowAddForm(false); 
+                    setForm(emptyForm);
+                    setEditingAccount(null);
+                  }}
+                >
                   Cancel
                 </Button>
                 <Button size="sm" onClick={handleAddAccount} disabled={adding || !form.email}>
-                  {adding ? "Adding..." : "Add Account"}
+                  {adding ? (editingAccount ? "Updating..." : "Adding...") : (editingAccount ? "Update Account" : "Add Account")}
                 </Button>
               </div>
             </div>
@@ -354,14 +393,24 @@ export default function EmailSetupPage() {
                       <p className="text-xs text-text-secondary capitalize">{acct.provider}</p>
                     </div>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setDeleteTarget(acct)}
-                    className="text-red-400 hover:text-red-300 hover:border-red-400/40"
-                  >
-                    <span className="material-symbols-outlined text-sm">delete</span>
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleEditAccount(acct)}
+                      className="text-primary hover:text-primary-light hover:border-primary/40"
+                    >
+                      <span className="material-symbols-outlined text-sm">edit</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setDeleteTarget(acct)}
+                      className="text-red-400 hover:text-red-300 hover:border-red-400/40"
+                    >
+                      <span className="material-symbols-outlined text-sm">delete</span>
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>

@@ -41,13 +41,30 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   const body = await request.json();
-  const { id, isActive, isDefault, dailyLimit } = body;
+  const { id, email, provider, smtpHost, smtpPort, smtpUser, smtpPass, isActive, isDefault, dailyLimit } = body;
 
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
+
+  // Check if email is being changed and if new email already exists
+  if (email) {
+    const existing = await prisma.emailAccount.findUnique({ where: { email } });
+    if (existing && existing.id !== id) {
+      return NextResponse.json({ error: "Email account already exists" }, { status: 409 });
+    }
+  }
+
+  // Encrypt new password if provided
+  const encryptedPass = smtpPass ? encrypt(smtpPass) : undefined;
 
   const account = await prisma.emailAccount.update({
     where: { id },
     data: {
+      ...(email && { email }),
+      ...(provider && { provider }),
+      ...(smtpHost && { smtpHost }),
+      ...(smtpPort && { smtpPort }),
+      ...(smtpUser !== undefined && { smtpUser }),
+      ...(encryptedPass && { smtpPass: encryptedPass }),
       ...(isActive !== undefined && { isActive }),
       ...(isDefault !== undefined && { isDefault }),
       ...(dailyLimit !== undefined && { dailyLimit }),
