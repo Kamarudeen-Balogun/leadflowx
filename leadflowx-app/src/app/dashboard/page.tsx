@@ -25,22 +25,6 @@ interface Lead {
   createdAt: string;
 }
 
-const chartData = [
-  { day: "Jun 1", pipeline: 30, actions: 20 },
-  { day: "Jun 3", pipeline: 45, actions: 35 },
-  { day: "Jun 5", pipeline: 38, actions: 42 },
-  { day: "Jun 7", pipeline: 55, actions: 38 },
-  { day: "Jun 9", pipeline: 48, actions: 50 },
-  { day: "Jun 11", pipeline: 62, actions: 45 },
-  { day: "Jun 13", pipeline: 58, actions: 55 },
-  { day: "Jun 15", pipeline: 70, actions: 48 },
-  { day: "Jun 17", pipeline: 65, actions: 60 },
-  { day: "Jun 19", pipeline: 78, actions: 52 },
-  { day: "Jun 21", pipeline: 72, actions: 65 },
-  { day: "Jun 23", pipeline: 85, actions: 58 },
-  { day: "Jun 25", pipeline: 80, actions: 70 },
-];
-
 function formatSource(source: string): string {
   return source.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -51,29 +35,59 @@ function formatStage(stage: string): string {
 
 function getStageColor(stage: string): "green" | "blue" | "purple" | "gray" {
   switch (stage) {
-    case "READY_FOR_HUMAN":
-      return "green";
-    case "HIGH_INTENT":
-      return "blue";
-    case "AI_QUALIFYING":
-      return "purple";
-    default:
-      return "gray";
+    case "READY_FOR_HUMAN": return "green";
+    case "HIGH_INTENT": return "blue";
+    case "AI_QUALIFYING": return "purple";
+    default: return "gray";
   }
 }
 
-function InteractiveChart() {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const w = 800, h = 220;
-  const xStep = w / (chartData.length - 1);
+// Build chart data from real leads — group by day
+function buildChartData(leads: Lead[]) {
+  const now = new Date();
+  const days: { day: string; leads: number; enriched: number }[] = [];
 
-  const toY = (val: number) => h - 10 - val * 2.5;
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const dayEnd = new Date(dayStart);
+    dayEnd.setDate(dayEnd.getDate() + 1);
+
+    const dayLeads = leads.filter((l) => {
+      const created = new Date(l.createdAt);
+      return created >= dayStart && created < dayEnd;
+    });
+
+    days.push({
+      day: label,
+      leads: dayLeads.length,
+      enriched: dayLeads.filter((l) => l.aiContextSummary).length,
+    });
+  }
+
+  return days;
+}
+
+function InteractiveChart({ leads }: { leads: Lead[] }) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const chartData = buildChartData(leads);
+
+  const w = 800, h = 220;
+  const xStep = w / Math.max(chartData.length - 1, 1);
+  const maxVal = Math.max(...chartData.map((d) => Math.max(d.leads, d.enriched)), 1);
+
+  const toY = (val: number) => h - 10 - (val / maxVal) * (h - 30);
   const toX = (i: number) => i * xStep;
 
-  const pipelinePath = chartData.map((d, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(d.pipeline)}`).join(" ");
-  const actionsPath = chartData.map((d, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(d.actions)}`).join(" ");
-  const pipelineArea = `${pipelinePath} L${w},${h - 10} L0,${h - 10} Z`;
-  const actionsArea = `${actionsPath} L${w},${h - 10} L0,${h - 10} Z`;
+  const leadsPath = chartData.map((d, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(d.leads)}`).join(" ");
+  const enrichedPath = chartData.map((d, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(d.enriched)}`).join(" ");
+  const leadsArea = `${leadsPath} L${w},${h - 10} L0,${h - 10} Z`;
+  const enrichedArea = `${enrichedPath} L${w},${h - 10} L0,${h - 10} Z`;
+
+  const totalLeads = chartData.reduce((s, d) => s + d.leads, 0);
+  const totalEnriched = chartData.reduce((s, d) => s + d.enriched, 0);
 
   return (
     <div className="relative">
@@ -98,17 +112,17 @@ function InteractiveChart() {
           <line key={i} x1="0" y1={i * 50 + 10} x2={w} y2={i * 50 + 10} stroke="#1E293B" strokeWidth="1" />
         ))}
         {/* Areas */}
-        <path d={pipelineArea} fill="url(#blueGrad)" />
-        <path d={actionsArea} fill="url(#purpleGrad)" />
+        <path d={leadsArea} fill="url(#blueGrad)" />
+        <path d={enrichedArea} fill="url(#purpleGrad)" />
         {/* Lines */}
-        <path d={pipelinePath} fill="none" stroke="#3B82F6" strokeWidth="2.5" style={{ filter: "drop-shadow(0 0 4px rgba(59,130,246,0.4))" }} />
-        <path d={actionsPath} fill="none" stroke="#8B5CF6" strokeWidth="2" style={{ filter: "drop-shadow(0 0 4px rgba(139,92,246,0.4))" }} />
+        <path d={leadsPath} fill="none" stroke="#3B82F6" strokeWidth="2.5" style={{ filter: "drop-shadow(0 0 4px rgba(59,130,246,0.4))" }} />
+        <path d={enrichedPath} fill="none" stroke="#8B5CF6" strokeWidth="2" style={{ filter: "drop-shadow(0 0 4px rgba(139,92,246,0.4))" }} />
         {/* Data points */}
         {chartData.map((d, i) => (
           <g key={`p${i}`}>
-            <circle cx={toX(i)} cy={toY(d.pipeline)} r={hoveredIndex === i ? 5 : 3} fill="#3B82F6"
+            <circle cx={toX(i)} cy={toY(d.leads)} r={hoveredIndex === i ? 5 : 3} fill="#3B82F6"
               style={{ filter: "drop-shadow(0 0 3px rgba(59,130,246,0.6))", transition: "r 0.15s" }} />
-            <circle cx={toX(i)} cy={toY(d.actions)} r={hoveredIndex === i ? 5 : 3} fill="#8B5CF6"
+            <circle cx={toX(i)} cy={toY(d.enriched)} r={hoveredIndex === i ? 5 : 3} fill="#8B5CF6"
               style={{ filter: "drop-shadow(0 0 3px rgba(139,92,246,0.6))", transition: "r 0.15s" }} />
           </g>
         ))}
@@ -136,7 +150,7 @@ function InteractiveChart() {
         <div
           className="absolute pointer-events-none glass-overlay px-3 py-2 text-xs z-10 animate-scale-in"
           style={{
-            left: `${(hoveredIndex / (chartData.length - 1)) * 100}%`,
+            left: `${(hoveredIndex / Math.max(chartData.length - 1, 1)) * 100}%`,
             top: "8px",
             transform: "translateX(-50%)",
           }}
@@ -144,11 +158,11 @@ function InteractiveChart() {
           <p className="font-semibold mb-1">{chartData[hoveredIndex].day}</p>
           <div className="flex items-center gap-1.5 text-primary-light">
             <span className="w-2 h-0.5 bg-primary rounded-full inline-block" />
-            Pipeline: <strong>${chartData[hoveredIndex].pipeline}k</strong>
+            Leads: <strong>{chartData[hoveredIndex].leads}</strong>
           </div>
           <div className="flex items-center gap-1.5 text-secondary-light">
             <span className="w-2 h-0.5 bg-secondary rounded-full inline-block" />
-            AI Actions: <strong>{chartData[hoveredIndex].actions}</strong>
+            Enriched: <strong>{chartData[hoveredIndex].enriched}</strong>
           </div>
         </div>
       )}
@@ -157,6 +171,11 @@ function InteractiveChart() {
         {chartData.filter((_, i) => i % 2 === 0).map((d) => (
           <span key={d.day}>{d.day}</span>
         ))}
+      </div>
+      {/* Summary */}
+      <div className="flex gap-6 mt-3 pt-3 border-t border-border-subtle text-xs text-text-secondary">
+        <span>Last 14 days: <strong className="text-text-primary">{totalLeads}</strong> leads</span>
+        <span>Enriched: <strong className="text-text-primary">{totalEnriched}</strong></span>
       </div>
     </div>
   );
@@ -187,12 +206,14 @@ export default function DashboardPage() {
   const enrichedCount = leads.filter((l) => l.aiContextSummary).length;
   const enrichmentRate = activeLeads > 0 ? Math.round((enrichedCount / activeLeads) * 100) : 0;
   const highIntent = leads.filter((l) => l.intentScore >= 80).length;
+  const aiQualifying = leads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length;
+  const inbound = leads.filter((l) => l.pipelineStage === "INBOUND").length;
 
   const kpis = [
     {
-      label: "Active Leads",
+      label: "Total Leads",
       value: activeLeads.toLocaleString(),
-      trend: "+12%",
+      sub: `${inbound} inbound · ${aiQualifying} processing`,
       icon: "group",
       iconBg: "bg-primary/15 text-primary-light",
       aiGlow: false,
@@ -200,7 +221,7 @@ export default function DashboardPage() {
     {
       label: "AI Enrichment Rate",
       value: `${enrichmentRate}%`,
-      trend: "+3.2%",
+      sub: `${enrichedCount} of ${activeLeads} leads enriched`,
       icon: "auto_awesome",
       iconBg: "bg-secondary/15 text-secondary-light",
       aiGlow: true,
@@ -208,7 +229,7 @@ export default function DashboardPage() {
     {
       label: "High-Intent Prospects",
       value: highIntent.toLocaleString(),
-      trend: "+8",
+      sub: highIntent > 0 ? "Ready for outreach" : "No high-intent leads yet",
       icon: "trending_up",
       iconBg: "bg-tertiary/15 text-tertiary-light",
       aiGlow: false,
@@ -249,25 +270,10 @@ export default function DashboardPage() {
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
                 <span className="material-symbols-outlined text-xl">{kpi.icon}</span>
               </div>
-              <span className="text-xs font-semibold text-tertiary flex items-center gap-0.5">
-                <span className="material-symbols-outlined text-sm">trending_up</span>
-                {kpi.trend}
-              </span>
             </div>
             <p className="text-text-secondary text-xs uppercase tracking-wider font-semibold mt-4">{kpi.label}</p>
             <p className="text-metric font-bold tracking-tight mt-1">{kpi.value}</p>
-            {kpi.label === "High-Intent Prospects" && (
-              <div className="mt-3">
-                <div className="flex justify-between text-xs text-text-secondary mb-1">
-                  <span>Target: 50</span>
-                  <span>{Math.round((highIntent / 50) * 100)}%</span>
-                </div>
-                <div className="h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-                  <div className="h-full bg-gradient-to-r from-tertiary to-tertiary-light rounded-full transition-all duration-700"
-                    style={{ width: `${Math.min((highIntent / 50) * 100, 100)}%` }} />
-                </div>
-              </div>
-            )}
+            <p className="text-xs text-text-secondary mt-2">{kpi.sub}</p>
           </GlassCard>
         ))}
       </div>
@@ -287,35 +293,50 @@ export default function DashboardPage() {
 
       {leads.length > 0 && (
         <>
-        {/* Interactive Pipeline Chart */}
+        {/* Leads Over Time Chart */}
         <GlassCard>
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-headline-md font-semibold">Pipeline Value & AI Actions</h2>
-              <p className="text-text-secondary text-xs mt-0.5">Hover to inspect — Last 30 days</p>
+              <h2 className="text-headline-md font-semibold">Leads Over Time</h2>
+              <p className="text-text-secondary text-xs mt-0.5">Last 14 days — hover to inspect</p>
             </div>
             <div className="flex items-center gap-4 text-xs">
               <div className="flex items-center gap-1.5">
                 <div className="w-3 h-0.5 bg-primary rounded-full" />
-                <span className="text-text-secondary">Pipeline Value</span>
+                <span className="text-text-secondary">Leads Created</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <div className="w-3 h-0.5 bg-secondary rounded-full" />
-                <span className="text-text-secondary">AI Actions</span>
+                <span className="text-text-secondary">AI Enriched</span>
               </div>
             </div>
           </div>
-          <InteractiveChart />
+          <InteractiveChart leads={leads} />
         </GlassCard>
 
-        {/* Recent Actions Table */}
+        {/* Pipeline Breakdown */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          {[
+            { stage: "INBOUND", label: "Inbound", color: "gray", count: leads.filter((l) => l.pipelineStage === "INBOUND").length },
+            { stage: "AI_QUALIFYING", label: "AI Qualifying", color: "purple", count: leads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length },
+            { stage: "HIGH_INTENT", label: "High Intent", color: "blue", count: leads.filter((l) => l.pipelineStage === "HIGH_INTENT").length },
+            { stage: "READY_FOR_HUMAN", label: "Ready for Human", color: "green", count: leads.filter((l) => l.pipelineStage === "READY_FOR_HUMAN").length },
+          ].map((s) => (
+            <GlassCard key={s.stage} className="text-center">
+              <StatusBadge label={s.label} color={s.color as any} />
+              <p className="text-metric font-bold mt-2">{s.count}</p>
+            </GlassCard>
+          ))}
+        </div>
+
+        {/* Recent Leads Table */}
         <GlassCard>
-          <h2 className="text-headline-md font-semibold mb-4">Recent Autonomous Actions</h2>
+          <h2 className="text-headline-md font-semibold mb-4">Recent Leads</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border-subtle">
-                  {["Lead Name", "Company", "Source", "Pipeline Stage", "Intent Score"].map((h) => (
+                  {["Lead Name", "Company", "Source", "Stage", "Intent"].map((h) => (
                     <th key={h} className="text-left py-3 px-2 text-xs uppercase tracking-wider text-text-secondary font-semibold">{h}</th>
                   ))}
                 </tr>
