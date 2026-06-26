@@ -3,6 +3,7 @@ import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopNav } from "@/components/layout/TopNav";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 
 export const metadata: Metadata = {
   title: "LeadFlowX - Autonomous AI CRM",
@@ -30,15 +31,17 @@ export default function RootLayout({
       </head>
       <body className="bg-bg-deep text-text-primary font-sans antialiased">
         <ThemeProvider />
-        <div className="flex min-h-screen">
-          <Sidebar />
-          <div className="flex-1 flex flex-col ml-sidebar">
-            <TopNav />
-            <main className="flex-1 p-8">
-              {children}
-            </main>
+        <ToastProvider>
+          <div className="flex min-h-screen">
+            <Sidebar />
+            <div className="flex-1 flex flex-col ml-sidebar">
+              <TopNav />
+              <main className="flex-1 p-8">
+                {children}
+              </main>
+            </div>
           </div>
-        </div>
+        </ToastProvider>
       </body>
     </html>
   );
