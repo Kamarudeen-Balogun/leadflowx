@@ -38,7 +38,40 @@ export async function POST(request: NextRequest) {
   const existing = await prisma.lead.findUnique({ where: { email } });
 
   if (existing) {
-    // ── Merge: combine data from multiple sources intelligently ────────────
+    // ── Full duplicate check: same name + company + phone → reject ──────
+    const isFullDuplicate =
+      existing.name === name &&
+      existing.company === (company || null) &&
+      (existing.phone || null) === (phone || null);
+
+    if (isFullDuplicate) {
+      await prisma.duplicateLead.create({
+        data: {
+          name, email, phone, title, company, location, linkedin,
+          source: sourceId,
+          campaignId,
+          rawData: JSON.stringify(rawPayload),
+          matchedLeadId: existing.id,
+        },
+      });
+
+      await prisma.event.create({
+        data: {
+          type: "DUPLICATE_REJECTED",
+          title: `Duplicate lead rejected: ${name}`,
+          data: JSON.stringify({ source: sourceId, email, matchedLeadId: existing.id }),
+          leadId: existing.id,
+        },
+      });
+
+      return NextResponse.json({
+        status: "duplicate",
+        message: "Lead already exists with matching details — sent to duplicates",
+        matchedLeadId: existing.id,
+      });
+    }
+
+    // ── Partial match: merge data from multiple sources ──────────────────
     const existingData = {
       name: existing.name,
       phone: existing.phone,

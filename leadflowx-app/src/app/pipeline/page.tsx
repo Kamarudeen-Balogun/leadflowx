@@ -5,6 +5,11 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
 
+function truncate(text: string, words: number): string {
+  const w = text.split(/\s+/);
+  return w.length <= words ? text : w.slice(0, words).join(" ") + "…";
+}
+
 type PipelineStage = "INBOUND" | "AI_QUALIFYING" | "HIGH_INTENT" | "READY_FOR_HUMAN";
 
 interface Lead {
@@ -128,7 +133,7 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
               </div>
               <span>65%</span>
             </div>
-            <p className="text-xs text-secondary-light mt-2">{lead.aiContextSummary || "Processing..."}</p>
+            <p className="text-xs text-secondary-light mt-2">{lead.aiContextSummary ? truncate(lead.aiContextSummary, 12) : "Processing..."}</p>
           </div>
         </div>
       </Link>
@@ -159,7 +164,7 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
         )}
         {lead.aiContextSummary && (
           <p className="text-xs text-secondary-light/80 mt-2 leading-relaxed border-l-2 border-secondary/30 pl-2">
-            {lead.aiContextSummary}
+            {truncate(lead.aiContextSummary, 15)}
           </p>
         )}
       </Link>
