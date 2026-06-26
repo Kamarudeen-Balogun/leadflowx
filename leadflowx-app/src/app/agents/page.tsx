@@ -5,6 +5,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { Toast } from "@/components/ui/Toast";
+import { QueueControl } from "@/components/ui/QueueControl";
 
 interface AgentConfig {
   agentType: string;
@@ -251,6 +252,13 @@ export default function AgentsPage() {
             </GlassCard>
           );
         })}
+      </div>
+
+      {/* AI Processing Queue */}
+      <div className="mt-8">
+        <GlassCard>
+          <QueueControl />
+        </GlassCard>
       </div>
     </div>
   );

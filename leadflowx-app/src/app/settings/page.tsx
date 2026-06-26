@@ -102,6 +102,9 @@ export default function SettingsPage() {
       setShowToast(true);
       // Re-fetch to confirm save
       await fetchSettings();
+      // Trigger theme update
+      localStorage.setItem("leadflowx_settings_changed", Date.now().toString());
+      window.dispatchEvent(new StorageEvent("storage", { key: "leadflowx_settings_changed" }));
     } catch (err) {
       console.error("Failed to save settings:", err);
       setToastMessage("Failed to save settings");
