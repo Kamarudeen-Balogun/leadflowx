@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 
 interface NewLeadModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onLeadCreated?: () => void; // Callback to refresh data without page reload
 }
 
-export function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
+export function NewLeadModal({ isOpen, onClose, onLeadCreated }: NewLeadModalProps) {
+  const STORAGE_KEY = 'leadflowx_new_lead_draft';
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -19,6 +22,24 @@ export function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
     linkedin: "",
   });
   const [submitting, setSubmitting] = useState(false);
+
+  // Load saved draft from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setFormData(parsed);
+      }
+    } catch {}
+  }, []);
+
+  // Save draft to localStorage on change
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
+    } catch {}
+  }, [formData]);
 
   if (!isOpen) return null;
 
@@ -40,7 +61,9 @@ export function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
         }),
       });
       if (!res.ok) throw new Error("Failed to create lead");
-      // Reset form and close
+      // Clear saved draft
+      localStorage.removeItem(STORAGE_KEY);
+      // Reset form
       setFormData({
         name: "",
         email: "",
@@ -51,8 +74,8 @@ export function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
         linkedin: "",
       });
       onClose();
-      // Reload page to show new lead
-      window.location.reload();
+      // Silent refresh - call parent callback instead of page reload
+      onLeadCreated?.();
     } catch (err) {
       console.error("Failed to create lead:", err);
       alert("Failed to create lead. Please try again.");

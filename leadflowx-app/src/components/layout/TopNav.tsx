@@ -20,7 +20,13 @@ export function TopNav() {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
   const searchRef = useRef<HTMLDivElement>(null);
+
+  // Callback when a new lead is created - triggers silent refresh
+  const handleLeadCreated = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+  }, []);
 
   const fetchUnread = useCallback(async () => {
     try {
@@ -149,7 +155,7 @@ export function TopNav() {
         </div>
       </header>
 
-      <NewLeadModal isOpen={showNewLead} onClose={() => setShowNewLead(false)} />
+      <NewLeadModal isOpen={showNewLead} onClose={() => setShowNewLead(false)} onLeadCreated={handleLeadCreated} />
     </>
   );
 }
