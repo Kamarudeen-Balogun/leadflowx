@@ -33,53 +33,130 @@ async function callMakeTool(name: string, args: any = {}) {
   return textContent?.text || JSON.stringify(data, null, 2);
 }
 
-// Full field list for both scenarios
-const ALL_FIELDS = [
-  { name: "name", type: "text" },
-  { name: "email", type: "text" },
-  { name: "company", type: "text" },
-  { name: "phone", type: "text" },
-  { name: "title", type: "text" },
-  { name: "source", type: "text" },
-  { name: "linkedin", type: "text" },
-  { name: "location", type: "text" },
-  { name: "campaignId", type: "text" },
-  { name: "companyWebsite", type: "text" },
-  { name: "bio", type: "text" },
-  { name: "notes", type: "text" },
-  { name: "industry", type: "text" },
-  { name: "companySize", type: "text" },
-  { name: "interests", type: "text" },
+// ─── Source Definitions ─────────────────────────────────────────────────────
+// Each source defines its webhook fields (what Make.com receives from the
+// external platform) and the source ID that gets passed to LeadFlowX for
+// normalization.
+
+interface SourceScenario {
+  sourceId: string;
+  label: string;
+  scenarioId: number;
+  hookId: number;
+  webhookFields: { name: string; type: string }[];
+}
+
+const SOURCES: SourceScenario[] = [
+  {
+    sourceId: 'FACEBOOK_ADS',
+    label: 'Facebook / Instagram Ads',
+    scenarioId: 6333347,
+    hookId: 3295016,
+    webhookFields: [
+      { name: 'full_name', type: 'text' },
+      { name: 'email', type: 'text' },
+      { name: 'phone', type: 'text' },
+      { name: 'company', type: 'text' },
+      { name: 'job_title', type: 'text' },
+      { name: 'city', type: 'text' },
+      { name: 'state', type: 'text' },
+      { name: 'country', type: 'text' },
+      { name: 'website', type: 'text' },
+      { name: 'linkedin_url', type: 'text' },
+    ],
+  },
+  {
+    sourceId: 'GOOGLE_ADS',
+    label: 'Google Ads',
+    scenarioId: 0, // will be created
+    hookId: 0,     // will be created
+    webhookFields: [
+      { name: 'full_name', type: 'text' },
+      { name: 'First_Name', type: 'text' },
+      { name: 'Last_Name', type: 'text' },
+      { name: 'email', type: 'text' },
+      { name: 'phone', type: 'text' },
+      { name: 'company', type: 'text' },
+      { name: 'job_title', type: 'text' },
+      { name: 'website', type: 'text' },
+    ],
+  },
+  {
+    sourceId: 'LINKEDIN_ADS',
+    label: 'LinkedIn Ads',
+    scenarioId: 0,
+    hookId: 0,
+    webhookFields: [
+      { name: 'first_name', type: 'text' },
+      { name: 'last_name', type: 'text' },
+      { name: 'email', type: 'text' },
+      { name: 'phone', type: 'text' },
+      { name: 'company', type: 'text' },
+      { name: 'job_title', type: 'text' },
+      { name: 'linkedin_url', type: 'text' },
+      { name: 'website', type: 'text' },
+    ],
+  },
+  {
+    sourceId: 'CHAT_WIDGET',
+    label: 'Chat Widget (Intercom/Drift/Tawk)',
+    scenarioId: 0,
+    hookId: 0,
+    webhookFields: [
+      { name: 'visitor_name', type: 'text' },
+      { name: 'email', type: 'text' },
+      { name: 'phone', type: 'text' },
+      { name: 'company', type: 'text' },
+      { name: 'message', type: 'text' },
+      { name: 'page_url', type: 'text' },
+    ],
+  },
+  {
+    sourceId: 'EMAIL_INBOUND',
+    label: 'Inbound Email',
+    scenarioId: 0,
+    hookId: 0,
+    webhookFields: [
+      { name: 'sender_name', type: 'text' },
+      { name: 'sender_email', type: 'text' },
+      { name: 'subject', type: 'text' },
+      { name: 'body', type: 'text' },
+      { name: 'from', type: 'text' },
+    ],
+  },
 ];
 
-function buildVariables(prefix: string) {
-  return ALL_FIELDS.map(f => ({ name: f.name, value: `{{${prefix}.${f.name}}}` }));
-}
+// ─── Build Scenario Blueprint ───────────────────────────────────────────────
+// Each scenario: Webhook trigger → Set Variables (map fields) → POST to
+// LeadFlowX webhook endpoint with source ID injected.
 
-function buildBodyContent(prefix: string) {
-  const obj: Record<string, string> = {};
-  for (const f of ALL_FIELDS) {
-    obj[f.name] = `{{${prefix}.${f.name}}}`;
+function buildScenarioBlueprint(source: SourceScenario) {
+  // Field interface for the webhook trigger
+  const webhookInterface = source.webhookFields;
+
+  // Build variable mappings: map each webhook field to the output
+  const variables = source.webhookFields.map(f => ({
+    name: f.name,
+    value: `{{1.${f.name}}}`,
+  }));
+
+  // Build the body that gets POSTed to LeadFlowX
+  // Includes all mapped fields + the source identifier
+  const bodyContent: Record<string, string> = { source: source.sourceId };
+  for (const f of source.webhookFields) {
+    bodyContent[f.name] = `{{2.${f.name}}}`;
   }
-  return obj;
-}
 
-const webhookInterface = ALL_FIELDS;
-
-async function main() {
-  // =============================================
-  // SCENARIO 1: Lead Capture (Webhook)
-  // =============================================
-  console.log('=== Updating Scenario 1: Lead Capture ===\n');
-  await callMakeTool('scenarios_deactivate', { teamId: TEAM_ID, scenarioId: 6332798 });
-
-  const s1 = {
+  return {
     flow: [
       {
-        id: 1, module: "gateway:CustomWebHook", version: 1, mapper: {},
-        parameters: { hook: 3294812, maxResults: 1 },
+        id: 1,
+        module: "gateway:CustomWebHook",
+        version: 1,
+        mapper: {},
+        parameters: { hook: source.hookId, maxResults: 1 },
         metadata: {
-          designer: { x: 0, y: 0, name: "New Lead Inbound (Webhook)" },
+          designer: { x: 0, y: 0, name: `${source.label} Webhook` },
           interface: webhookInterface,
           parameters: [
             { name: "hook", type: "hook:gateway-webhook", label: "Webhook", required: true },
@@ -88,12 +165,108 @@ async function main() {
         },
       },
       {
+        id: 2,
+        module: "util:SetVariables",
+        version: 1,
+        mapper: { scope: "roundtrip", variables },
+        parameters: {},
+        metadata: {
+          designer: { x: 250, y: 0, name: `Map ${source.label} Fields` },
+          interface: source.webhookFields.map(f => ({ name: f.name, type: "any" })),
+        },
+      },
+      {
+        id: 3,
+        module: "http:MakeRequest",
+        version: 4,
+        mapper: {
+          url: `${APP_URL}/api/webhooks/lead`,
+          method: "post",
+          headers: [{ name: "Content-Type", value: "application/json" }],
+          contentType: "json",
+          inputMethod: "dataStructure",
+          bodyDataStructure: 470201,
+          dataStructureBodyContent: bodyContent,
+          parseResponse: true,
+          allowRedirects: true,
+          stopOnHttpError: false,
+          shareCookies: false,
+          requestCompressedContent: true,
+        },
+        parameters: { authenticationType: "noAuth", tlsType: "" },
+        metadata: {
+          designer: { x: 500, y: 0, name: `Send to LeadFlowX (as ${source.sourceId})` },
+        },
+      },
+    ],
+    name: `Lead Source: ${source.label}`,
+    metadata: {
+      instant: true,
+      version: 1,
+      designer: { orphans: [] },
+      scenario: {
+        dlq: false, slots: null, dataloss: false, maxErrors: 3,
+        autoCommit: true, roundtrips: 1, sequential: false,
+        confidential: false, freshVariables: false, autoCommitTriggerLast: true,
+      },
+    },
+    scheduling: { type: "immediately", maximum_runs_per_minute: 100 },
+    interface: { input: [], output: [] },
+  };
+}
+
+// ─── Scenario 1: Lead Capture (main webhook, unchanged) ─────────────────────
+
+async function updateScenario1() {
+  console.log('=== Scenario 1: Lead Capture (Main Webhook) ===\n');
+  await callMakeTool('scenarios_deactivate', { teamId: TEAM_ID, scenarioId: 6332798 });
+
+  // Standard fields for the main capture scenario (web form / generic)
+  const allFields = [
+    { name: "name", type: "text" },
+    { name: "email", type: "text" },
+    { name: "company", type: "text" },
+    { name: "phone", type: "text" },
+    { name: "title", type: "text" },
+    { name: "source", type: "text" },
+    { name: "linkedin", type: "text" },
+    { name: "location", type: "text" },
+    { name: "campaignId", type: "text" },
+    { name: "companyWebsite", type: "text" },
+    { name: "bio", type: "text" },
+    { name: "notes", type: "text" },
+    { name: "industry", type: "text" },
+    { name: "companySize", type: "text" },
+    { name: "interests", type: "text" },
+  ];
+
+  const variables = allFields.map(f => ({ name: f.name, value: `{{1.${f.name}}}` }));
+  const bodyContent: Record<string, string> = {};
+  for (const f of allFields) {
+    bodyContent[f.name] = `{{2.${f.name}}}`;
+  }
+
+  const blueprint = {
+    flow: [
+      {
+        id: 1, module: "gateway:CustomWebHook", version: 1, mapper: {},
+        parameters: { hook: 3294812, maxResults: 1 },
+        metadata: {
+          designer: { x: 0, y: 0, name: "New Lead Inbound (Webhook)" },
+          interface: allFields,
+          parameters: [
+            { name: "hook", type: "hook:gateway-webhook", label: "Webhook", required: true },
+            { name: "maxResults", type: "number", label: "Maximum number of results" },
+          ],
+        },
+      },
+      {
         id: 2, module: "util:SetVariables", version: 1,
-        mapper: { scope: "roundtrip", variables: buildVariables("1") },
+        mapper: { scope: "roundtrip", variables },
         parameters: {},
         metadata: {
           designer: { x: 250, y: 0, name: "Map Lead Fields" },
-          interface: ALL_FIELDS.map(f => ({ name: f.name, type: "any" })),
+          interface: allFields.map(f => ({ name: f.name, type: "any" })),
         },
       },
       {
@@ -102,9 +275,10 @@ async function main() {
           url: `${APP_URL}/api/webhooks/lead`,
           method: "post",
           headers: [{ name: "Content-Type", value: "application/json" }],
-          contentType: "json", inputMethod: "dataStructure",
+          contentType: "json",
+          inputMethod: "dataStructure",
           bodyDataStructure: 470201,
-          dataStructureBodyContent: buildBodyContent("2"),
+          dataStructureBodyContent: bodyContent,
           parseResponse: true, allowRedirects: true, stopOnHttpError: true,
           shareCookies: false, requestCompressedContent: true,
         },
@@ -117,7 +291,8 @@ async function main() {
           url: `${APP_URL}/api/agents/pipeline`,
           method: "post",
           headers: [{ name: "Content-Type", value: "application/json" }],
-          contentType: "json", inputMethod: "dataStructure",
+          contentType: "json",
+          inputMethod: "dataStructure",
           bodyDataStructure: 470238,
           dataStructureBodyContent: {
             leadId: "{{3.data.leadId}}",
@@ -133,96 +308,60 @@ async function main() {
     name: "Lead Capture",
     metadata: {
       instant: true, version: 1, designer: { orphans: [] },
-      scenario: { dlq: false, slots: null, dataloss: false, maxErrors: 3, autoCommit: true, roundtrips: 1, sequential: false, confidential: false, freshVariables: false, autoCommitTriggerLast: true },
+      scenario: {
+        dlq: false, slots: null, dataloss: false, maxErrors: 3,
+        autoCommit: true, roundtrips: 1, sequential: false,
+        confidential: false, freshVariables: false, autoCommitTriggerLast: true,
+      },
     },
     scheduling: { type: "immediately", maximum_runs_per_minute: 100 },
     interface: { input: [], output: [] },
   };
 
-  const s1r = await callMakeTool('scenarios_update', { teamId: TEAM_ID, scenarioId: 6332798, blueprint: s1 });
-  console.log(`S1: invalid=${s1r.isinvalid}`);
+  const r = await callMakeTool('scenarios_update', { teamId: TEAM_ID, scenarioId: 6332798, blueprint });
+  console.log(`S1: invalid=${r.isinvalid}`);
   await callMakeTool('scenarios_activate', { teamId: TEAM_ID, scenarioId: 6332798 });
   console.log('S1: activated\n');
+}
 
-  // =============================================
-  // SCENARIO 2: Lead Prospector (Schedule)
-  // =============================================
-  console.log('=== Updating Scenario 2: Lead Prospector ===\n');
-  await callMakeTool('scenarios_deactivate', { teamId: TEAM_ID, scenarioId: 6333347 });
+// ─── Scenario 2+: Source-specific ingestion scenarios ───────────────────────
 
-  const s2 = {
-    flow: [
-      {
-        id: 1, module: "gateway:CustomWebHook", version: 1, mapper: {},
-        parameters: { hook: 3295016, maxResults: 1 },
-        metadata: {
-          designer: { x: 0, y: 0, name: "Lead Source (change to Schedule)" },
-          interface: webhookInterface,
-          parameters: [
-            { name: "hook", type: "hook:gateway-webhook", label: "Webhook", required: true },
-            { name: "maxResults", type: "number", label: "Maximum number of results" },
-          ],
-        },
-      },
-      {
-        id: 2, module: "util:SetVariables", version: 1,
-        mapper: { scope: "roundtrip", variables: buildVariables("1") },
-        parameters: {},
-        metadata: {
-          designer: { x: 250, y: 0, name: "Map Prospect Fields" },
-          interface: ALL_FIELDS.map(f => ({ name: f.name, type: "any" })),
-        },
-      },
-      {
-        id: 3, module: "http:MakeRequest", version: 4,
-        mapper: {
-          url: `${APP_URL}/api/webhooks/lead`,
-          method: "post",
-          headers: [{ name: "Content-Type", value: "application/json" }],
-          contentType: "json", inputMethod: "dataStructure",
-          bodyDataStructure: 470201,
-          dataStructureBodyContent: buildBodyContent("2"),
-          parseResponse: true, allowRedirects: true, stopOnHttpError: true,
-          shareCookies: false, requestCompressedContent: true,
-        },
-        parameters: { authenticationType: "noAuth", tlsType: "" },
-        metadata: { designer: { x: 500, y: 0, name: "Create Prospect in LeadFlowX" } },
-      },
-      {
-        id: 4, module: "http:MakeRequest", version: 4,
-        mapper: {
-          url: `${APP_URL}/api/agents/pipeline`,
-          method: "post",
-          headers: [{ name: "Content-Type", value: "application/json" }],
-          contentType: "json", inputMethod: "dataStructure",
-          bodyDataStructure: 470238,
-          dataStructureBodyContent: {
-            leadId: "{{3.data.leadId}}",
-            companyWebsite: "{{2.companyWebsite}}",
-          },
-          parseResponse: true, allowRedirects: true, stopOnHttpError: false,
-          shareCookies: false, requestCompressedContent: true,
-        },
-        parameters: { authenticationType: "noAuth", tlsType: "" },
-        metadata: { designer: { x: 750, y: 0, name: "Run AI Pipeline (Enrich → Score → Draft)" } },
-      },
-    ],
-    name: "Lead Prospector",
-    metadata: {
-      instant: true, version: 1, designer: { orphans: [] },
-      scenario: { dlq: false, slots: null, dataloss: false, maxErrors: 3, autoCommit: true, roundtrips: 1, sequential: false, confidential: false, freshVariables: false, autoCommitTriggerLast: true },
-    },
-    scheduling: { type: "immediately", maximum_runs_per_minute: 100 },
-    interface: { input: [], output: [] },
-  };
+async function updateSourceScenarios() {
+  for (const source of SOURCES) {
+    console.log(`=== Source: ${source.label} (${source.sourceId}) ===\n`);
 
-  const s2r = await callMakeTool('scenarios_update', { teamId: TEAM_ID, scenarioId: 6333347, blueprint: s2 });
-  console.log(`S2: invalid=${s2r.isinvalid}`);
-  await callMakeTool('scenarios_activate', { teamId: TEAM_ID, scenarioId: 6333347 });
-  console.log('S2: activated\n');
+    if (source.scenarioId === 0) {
+      console.log(`  ⚠ Scenario ID not set. Create this scenario manually in Make.com,`);
+      console.log(`  then update the scenarioId in this script.`);
+      console.log(`  Fields needed: ${source.webhookFields.map(f => f.name).join(', ')}\n`);
+      continue;
+    }
+
+    await callMakeTool('scenarios_deactivate', { teamId: TEAM_ID, scenarioId: source.scenarioId });
+
+    const blueprint = buildScenarioBlueprint(source);
+    const r = await callMakeTool('scenarios_update', {
+      teamId: TEAM_ID,
+      scenarioId: source.scenarioId,
+      blueprint,
+    });
+    console.log(`  Updated: invalid=${r.isinvalid}`);
+    await callMakeTool('scenarios_activate', { teamId: TEAM_ID, scenarioId: source.scenarioId });
+    console.log(`  Activated\n`);
+  }
+}
+
+// ─── Main ───────────────────────────────────────────────────────────────────
+
+async function main() {
+  // Scenario 1: Main lead capture (unchanged)
+  await updateScenario1();
+
+  // Scenario 2+: Source-specific ingestion
+  await updateSourceScenarios();
 
   // Final status
-  console.log('=== FINAL STATUS ===\n');
+  console.log('=== ALL SCENARIOS ===\n');
   const list = await callMakeTool('scenarios_list', { teamId: TEAM_ID });
   try {
     const scenarios = JSON.parse(list);

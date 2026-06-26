@@ -20,7 +20,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: leadflowx-app/package-lock.json
 
@@ -47,6 +47,9 @@ jobs:
     defaults:
       run:
         working-directory: leadflowx-app
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
 
     steps:
       - name: Checkout
@@ -60,10 +63,10 @@ jobs:
       - name: Install Modal CLI
         run: pip install modal
 
+      - name: Configure Modal token
+        run: modal token set --token-id "$MODAL_TOKEN_ID" --token-secret "$MODAL_TOKEN_SECRET"
+
       - name: Deploy Modal Crawler
-        env:
-          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
-          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
           cd modal
           modal deploy crawler.py
@@ -72,9 +75,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/preview'
-    defaults:
-      run:
-        working-directory: leadflowx-app
 
     steps:
       - name: Checkout
@@ -87,9 +87,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/production'
-    defaults:
-      run:
-        working-directory: leadflowx-app
 
     steps:
       - name: Checkout
