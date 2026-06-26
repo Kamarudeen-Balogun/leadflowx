@@ -19,6 +19,8 @@ interface Settings {
   modalApiKey: string;
   anthropicApiKey: string;
   webhookUrl: string;
+  highIntentTarget: number;
+  enrichmentRateTarget: number;
 }
 
 const defaultSettings: Settings = {
@@ -34,6 +36,8 @@ const defaultSettings: Settings = {
   modalApiKey: "",
   anthropicApiKey: "",
   webhookUrl: "",
+  highIntentTarget: 10,
+  enrichmentRateTarget: 80,
 };
 
 export default function SettingsPage() {
@@ -48,7 +52,7 @@ export default function SettingsPage() {
         setSettings((prev) => {
           const merged = { ...prev };
           const boolKeys: (keyof Settings)[] = ["autoEnrich", "autoOutreach", "pushNotifications", "darkMode"];
-          const numKeys: (keyof Settings)[] = ["intentThreshold"];
+          const numKeys: (keyof Settings)[] = ["intentThreshold", "highIntentTarget", "enrichmentRateTarget"];
           for (const key of Object.keys(merged) as (keyof Settings)[]) {
             if (key in data) {
               const val = data[key as string];
@@ -185,6 +189,50 @@ export default function SettingsPage() {
                 max={95}
                 value={settings.intentThreshold}
                 onChange={(e) => update("intentThreshold", Number(e.target.value))}
+                className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
+              />
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* KPI Targets */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-tertiary text-lg">flag</span>
+            KPI Targets
+          </h2>
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <p className="text-sm font-medium">High-Intent Leads Target</p>
+                  <p className="text-xs text-text-secondary">Goal for high-intent prospects in your pipeline</p>
+                </div>
+                <span className="text-sm font-bold text-tertiary">{settings.highIntentTarget}</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={100}
+                value={settings.highIntentTarget}
+                onChange={(e) => update("highIntentTarget", Number(e.target.value))}
+                className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-tertiary"
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <p className="text-sm font-medium">Enrichment Rate Target</p>
+                  <p className="text-xs text-text-secondary">Goal percentage for AI-enriched leads</p>
+                </div>
+                <span className="text-sm font-bold text-secondary-light">{settings.enrichmentRateTarget}%</span>
+              </div>
+              <input
+                type="range"
+                min={50}
+                max={100}
+                value={settings.enrichmentRateTarget}
+                onChange={(e) => update("enrichmentRateTarget", Number(e.target.value))}
                 className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
               />
             </div>

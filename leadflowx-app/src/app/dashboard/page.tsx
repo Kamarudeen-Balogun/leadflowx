@@ -184,22 +184,38 @@ function InteractiveChart({ leads }: { leads: Lead[] }) {
 export default function DashboardPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [targets, setTargets] = useState({
+    highIntentTarget: 10,
+    enrichmentRateTarget: 80,
+  });
 
   useEffect(() => {
-    async function fetchLeads() {
+    async function fetchData() {
       try {
-        const res = await fetch("/api/leads");
-        if (res.ok) {
-          const data = await res.json();
-          setLeads(data);
+        const [leadsRes, settingsRes] = await Promise.all([
+          fetch("/api/leads"),
+          fetch("/api/settings"),
+        ]);
+
+        if (leadsRes.ok) {
+          const leadsData = await leadsRes.json();
+          setLeads(leadsData);
+        }
+
+        if (settingsRes.ok) {
+          const settingsData = await settingsRes.json();
+          setTargets({
+            highIntentTarget: parseInt(settingsData.highIntentTarget) || 10,
+            enrichmentRateTarget: parseInt(settingsData.enrichmentRateTarget) || 80,
+          });
         }
       } catch (err) {
-        console.error("Failed to fetch leads:", err);
+        console.error("Failed to fetch dashboard data:", err);
       } finally {
         setLoading(false);
       }
     }
-    fetchLeads();
+    fetchData();
   }, []);
 
   const activeLeads = leads.length;
@@ -209,11 +225,39 @@ export default function DashboardPage() {
   const aiQualifying = leads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length;
   const inbound = leads.filter((l) => l.pipelineStage === "INBOUND").length;
 
+  // Calculate trends (compare last 7 days vs previous 7 days)
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+  const recentLeads = leads.filter((l) => new Date(l.createdAt) >= sevenDaysAgo);
+  const previousLeads = leads.filter((l) => {
+    const created = new Date(l.createdAt);
+    return created >= fourteenDaysAgo && created < sevenDaysAgo;
+  });
+
+  const leadTrend = previousLeads.length > 0
+    ? Math.round(((recentLeads.length - previousLeads.length) / previousLeads.length) * 100)
+    : 0;
+
+  const recentEnriched = recentLeads.filter((l) => l.aiContextSummary).length;
+  const previousEnriched = previousLeads.filter((l) => l.aiContextSummary).length;
+  const enrichmentTrend = previousEnriched > 0
+    ? Math.round(((recentEnriched - previousEnriched) / previousEnriched) * 100)
+    : (recentEnriched > 0 ? 100 : 0);
+
+  const recentHighIntent = recentLeads.filter((l) => l.intentScore >= 80).length;
+  const previousHighIntent = previousLeads.filter((l) => l.intentScore >= 80).length;
+  const highIntentTrend = previousHighIntent > 0
+    ? Math.round(((recentHighIntent - previousHighIntent) / previousHighIntent) * 100)
+    : (recentHighIntent > 0 ? 100 : 0);
+
   const kpis = [
     {
       label: "Total Leads",
       value: activeLeads.toLocaleString(),
       sub: `${inbound} inbound · ${aiQualifying} processing`,
+      trend: leadTrend,
       icon: "group",
       iconBg: "bg-primary/15 text-primary-light",
       aiGlow: false,
@@ -222,6 +266,7 @@ export default function DashboardPage() {
       label: "AI Enrichment Rate",
       value: `${enrichmentRate}%`,
       sub: `${enrichedCount} of ${activeLeads} leads enriched`,
+      trend: enrichmentTrend,
       icon: "auto_awesome",
       iconBg: "bg-secondary/15 text-secondary-light",
       aiGlow: true,
@@ -230,13 +275,16 @@ export default function DashboardPage() {
       label: "High-Intent Prospects",
       value: highIntent.toLocaleString(),
       sub: highIntent > 0 ? "Ready for outreach" : "No high-intent leads yet",
+      trend: highIntentTrend,
       icon: "trending_up",
       iconBg: "bg-tertiary/15 text-tertiary-light",
       aiGlow: false,
+      target: targets.highIntentTarget,
+      progress: Math.min((highIntent / targets.highIntentTarget) * 100, 100),
     },
   ];
 
-  const recentLeads = leads.slice(0, 10);
+  const tableLeads = leads.slice(0, 10);
 
   if (loading) {
     return (
@@ -270,10 +318,30 @@ export default function DashboardPage() {
               <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
                 <span className="material-symbols-outlined text-xl">{kpi.icon}</span>
               </div>
+              {kpi.trend !== undefined && (
+                <span className={`text-xs font-semibold flex items-center gap-0.5 ${kpi.trend >= 0 ? 'text-tertiary' : 'text-red-400'}`}>
+                  <span className="material-symbols-outlined text-sm">{kpi.trend >= 0 ? 'trending_up' : 'trending_down'}</span>
+                  {Math.abs(kpi.trend)}%
+                </span>
+              )}
             </div>
             <p className="text-text-secondary text-xs uppercase tracking-wider font-semibold mt-4">{kpi.label}</p>
             <p className="text-metric font-bold tracking-tight mt-1">{kpi.value}</p>
             <p className="text-xs text-text-secondary mt-2">{kpi.sub}</p>
+            {kpi.target && (
+              <div className="mt-3">
+                <div className="flex justify-between text-xs text-text-secondary mb-1">
+                  <span>Target: {kpi.target}</span>
+                  <span>{Math.round(kpi.progress)}%</span>
+                </div>
+                <div className="h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-tertiary to-tertiary-light rounded-full transition-all duration-700"
+                    style={{ width: `${kpi.progress}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </GlassCard>
         ))}
       </div>
@@ -314,21 +382,6 @@ export default function DashboardPage() {
           <InteractiveChart leads={leads} />
         </GlassCard>
 
-        {/* Pipeline Breakdown */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { stage: "INBOUND", label: "Inbound", color: "gray", count: leads.filter((l) => l.pipelineStage === "INBOUND").length },
-            { stage: "AI_QUALIFYING", label: "AI Qualifying", color: "purple", count: leads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length },
-            { stage: "HIGH_INTENT", label: "High Intent", color: "blue", count: leads.filter((l) => l.pipelineStage === "HIGH_INTENT").length },
-            { stage: "READY_FOR_HUMAN", label: "Ready for Human", color: "green", count: leads.filter((l) => l.pipelineStage === "READY_FOR_HUMAN").length },
-          ].map((s) => (
-            <GlassCard key={s.stage} className="text-center">
-              <StatusBadge label={s.label} color={s.color as any} />
-              <p className="text-metric font-bold mt-2">{s.count}</p>
-            </GlassCard>
-          ))}
-        </div>
-
         {/* Recent Leads Table */}
         <GlassCard>
           <h2 className="text-headline-md font-semibold mb-4">Recent Leads</h2>
@@ -342,7 +395,7 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {recentLeads.map((lead) => (
+                {tableLeads.map((lead) => (
                   <tr key={lead.id} className="border-b border-border-subtle/50 hover:bg-surface-container-high/30 transition-colors">
                     <td className="py-3 px-2">
                       <Link href={`/leads/${lead.id}`} className="flex items-center gap-3 hover:text-primary transition-colors group">
