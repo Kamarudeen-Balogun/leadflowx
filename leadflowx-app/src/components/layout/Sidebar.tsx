@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState, useEffect } from "react";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
@@ -14,6 +15,18 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [userName, setUserName] = useState("");
+  const [userRole, setUserRole] = useState("");
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data) => {
+        setUserName(data.name || "");
+        setUserRole(data.role || "");
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <aside className="fixed left-0 top-0 bottom-0 w-sidebar bg-surface-container border-r border-border-subtle flex flex-col z-40">
@@ -67,8 +80,8 @@ export function Sidebar() {
             <span className="material-symbols-outlined text-lg">person</span>
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">Alex Mercer</p>
-            <p className="text-xs text-text-secondary truncate">Director of Sales</p>
+            <p className="text-sm font-medium truncate">{userName || "User"}</p>
+            <p className="text-xs text-text-secondary truncate">{userRole || "LeadFlowX User"}</p>
           </div>
         </div>
       </div>
