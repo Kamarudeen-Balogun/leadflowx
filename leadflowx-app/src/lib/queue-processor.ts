@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { enrichLead, scoreIntent, draftOutreach } from "./ai-agent";
 
-const MAX_CONCURRENT = 3;
+const MAX_CONCURRENT = 1; // Single-threaded to avoid Modal queue buildup
 const MAX_ATTEMPTS = 2;
 
 let processing = false;

@@ -127,6 +127,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [sequence, setSequence] = useState<SequenceData | null>(null);
   const [sequenceLoading, setSequenceLoading] = useState(false);
 
+  // Interval editing state
+  const [editingInterval, setEditingInterval] = useState(false);
+  const [editIntervalValue, setEditIntervalValue] = useState<number>(1);
+  const [editIntervalUnit, setEditIntervalUnit] = useState<string>("days");
+  const [savingInterval, setSavingInterval] = useState(false);
+
   // Sequence builder state
   const [builderStyle, setBuilderStyle] = useState<string>("professional");
   const [builderIntervalValue, setBuilderIntervalValue] = useState<number>(1);
@@ -378,6 +384,33 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     } finally {
       setSavingEmailId(null);
     }
+  };
+
+  const handleUpdateInterval = async () => {
+    setSavingInterval(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intervalValue: editIntervalValue, intervalUnit: editIntervalUnit }),
+      });
+      if (!res.ok) throw new Error("Failed to update interval");
+      await fetchSequence();
+      setEditingInterval(false);
+      setToast({ message: `Interval updated to ${intervalLabel(editIntervalValue, editIntervalUnit)}`, icon: "schedule", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to update interval", icon: "error", variant: "info" });
+    } finally {
+      setSavingInterval(false);
+    }
+  };
+
+  const startEditInterval = () => {
+    if (sequence) {
+      setEditIntervalValue(sequence.intervalValue || 1);
+      setEditIntervalUnit(sequence.intervalUnit || "days");
+    }
+    setEditingInterval(true);
   };
 
   const handleRegenerateSequence = async () => {
@@ -827,6 +860,38 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
         {/* Right Column */}
         <div className="lg:col-span-7 flex flex-col gap-3">
+          {/* Crawl / Enrichment Status */}
+          {(() => {
+            const crawlAction = lead.agentActions?.find((a: any) => a.agentType === "WEB_SCRAPER");
+            if (!crawlAction) return null;
+            const statusColors: Record<string, string> = {
+              PENDING: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+              RUNNING: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+              COMPLETED: "bg-green-500/20 text-green-400 border-green-500/30",
+              FAILED: "bg-red-500/20 text-red-400 border-red-500/30",
+            };
+            const statusIcons: Record<string, string> = {
+              PENDING: "hourglass_top",
+              RUNNING: "sync",
+              COMPLETED: "check_circle",
+              FAILED: "error",
+            };
+            const s = crawlAction.status || "PENDING";
+            return (
+              <div className="flex items-center gap-2 px-4 py-2 rounded-lg border border-border-subtle bg-surface-container/50">
+                <span className={`material-symbols-outlined text-sm ${s === "RUNNING" ? "animate-spin" : ""}`}>
+                  {statusIcons[s] || "hourglass_top"}
+                </span>
+                <span className="text-xs font-medium">Web Crawl:</span>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${statusColors[s] || statusColors.PENDING}`}>
+                  {s}
+                </span>
+                {crawlAction.lastError && <span className="text-xs text-red-400 ml-auto truncate max-w-[200px]">{crawlAction.lastError}</span>}
+                {crawlAction.startedAt && <span className="text-xs text-text-secondary ml-2">{new Date(crawlAction.startedAt).toLocaleTimeString()}</span>}
+              </div>
+            );
+          })()}
+
           {/* AI Context Summary */}
           {lead.aiContextSummary ? (
             <div className="ai-insight-card rounded-xl p-5 relative overflow-hidden">
@@ -1050,9 +1115,37 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded capitalize">{sequence.templateStyle}</span>
                   )}
                   {sequence.intervalValue && sequence.intervalUnit && (
-                    <span className="text-xs text-text-secondary">
-                      {intervalLabel(sequence.intervalValue, sequence.intervalUnit)} apart
-                    </span>
+                    editingInterval ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={1}
+                          value={editIntervalValue}
+                          onChange={(e) => setEditIntervalValue(Math.max(1, Number(e.target.value)))}
+                          className="w-14 bg-bg-deep border border-border-subtle rounded px-2 py-0.5 text-xs text-text-primary focus:outline-none focus:border-primary-container"
+                        />
+                        <select
+                          value={editIntervalUnit}
+                          onChange={(e) => setEditIntervalUnit(e.target.value)}
+                          className="bg-bg-deep border border-border-subtle rounded px-1.5 py-0.5 text-xs text-text-primary focus:outline-none focus:border-primary-container"
+                        >
+                          <option value="minutes">min</option>
+                          <option value="hours">hrs</option>
+                          <option value="days">days</option>
+                        </select>
+                        <button onClick={handleUpdateInterval} disabled={savingInterval} className="text-xs text-primary hover:text-primary-light disabled:opacity-50">
+                          {savingInterval ? "Saving..." : "Save"}
+                        </button>
+                        <button onClick={() => setEditingInterval(false)} className="text-xs text-text-secondary hover:text-text-primary">
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button onClick={startEditInterval} className="text-xs text-text-secondary hover:text-primary transition-colors flex items-center gap-1">
+                        <span className="material-symbols-outlined text-xs">edit</span>
+                        {intervalLabel(sequence.intervalValue, sequence.intervalUnit)} apart
+                      </button>
+                    )
                   )}
                 </div>
 
@@ -1172,9 +1265,37 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     color={sequence.status === "active" ? "green" : sequence.status === "completed" ? "blue" : "gray"}
                   />
                   {sequence.intervalValue && sequence.intervalUnit && (
-                    <span className="text-xs text-text-secondary">
-                      {intervalLabel(sequence.intervalValue, sequence.intervalUnit)} apart
-                    </span>
+                    editingInterval ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={1}
+                          value={editIntervalValue}
+                          onChange={(e) => setEditIntervalValue(Math.max(1, Number(e.target.value)))}
+                          className="w-14 bg-bg-deep border border-border-subtle rounded px-2 py-0.5 text-xs text-text-primary focus:outline-none focus:border-primary-container"
+                        />
+                        <select
+                          value={editIntervalUnit}
+                          onChange={(e) => setEditIntervalUnit(e.target.value)}
+                          className="bg-bg-deep border border-border-subtle rounded px-1.5 py-0.5 text-xs text-text-primary focus:outline-none focus:border-primary-container"
+                        >
+                          <option value="minutes">min</option>
+                          <option value="hours">hrs</option>
+                          <option value="days">days</option>
+                        </select>
+                        <button onClick={handleUpdateInterval} disabled={savingInterval} className="text-xs text-primary hover:text-primary-light disabled:opacity-50">
+                          {savingInterval ? "Saving..." : "Save"}
+                        </button>
+                        <button onClick={() => setEditingInterval(false)} className="text-xs text-text-secondary hover:text-text-primary">
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button onClick={startEditInterval} className="text-xs text-text-secondary hover:text-primary transition-colors flex items-center gap-1">
+                        <span className="material-symbols-outlined text-xs">edit</span>
+                        {intervalLabel(sequence.intervalValue, sequence.intervalUnit)} apart
+                      </button>
+                    )
                   )}
                 </div>
 

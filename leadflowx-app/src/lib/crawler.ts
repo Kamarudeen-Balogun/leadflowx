@@ -159,23 +159,55 @@ export async function fallbackCompanyResearch(company: string, domain?: string):
 /**
  * Smart crawl: Try Modal once. On any failure, immediately fall back to direct fetch.
  * No retry loops — cost-conscious design.
+ * If Modal is backed up (health check fails), skip Modal entirely.
  */
-export async function smartCrawl(url: string, company?: string): Promise<CrawlResult> {
-  const modalResult = await crawlWebsite(url);
 
-  if (modalResult.success && modalResult.word_count > 50) {
-    return modalResult;
+let modalHealthy = true; // Track Modal health to avoid hammering a backed-up service
+let lastHealthCheck = 0;
+const HEALTH_CHECK_INTERVAL_MS = 60000; // Check every 60s
+
+async function checkModalHealth(): Promise<boolean> {
+  const now = Date.now();
+  if (now - lastHealthCheck < HEALTH_CHECK_INTERVAL_MS) return modalHealthy;
+
+  lastHealthCheck = now;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${MODAL_CRAWLER_URL}/health`, { signal: controller.signal });
+    clearTimeout(timeout);
+    modalHealthy = res.ok;
+    if (!res.ok) console.log("[Crawler] Modal health check failed — skipping Modal until next check");
+  } catch {
+    modalHealthy = false;
+    console.log("[Crawler] Modal unreachable — skipping Modal until next check");
+  }
+  return modalHealthy;
+}
+
+export async function smartCrawl(url: string, company?: string): Promise<CrawlResult> {
+  // Check if Modal is healthy before attempting
+  const isHealthy = await checkModalHealth();
+
+  if (isHealthy) {
+    const modalResult = await crawlWebsite(url);
+    if (modalResult.success && modalResult.word_count > 50) {
+      return modalResult;
+    }
+    // Mark unhealthy if Modal failed — avoid hammering it
+    modalHealthy = false;
+    lastHealthCheck = 0; // Force re-check next time
+    console.log(`[Crawler] Modal failed (${modalResult.error}), using direct fetch fallback`);
+  } else {
+    console.log("[Crawler] Modal unhealthy, going straight to direct fetch");
   }
 
-  // Modal failed — go straight to direct fetch
-  console.log(`[Crawler] Modal failed (${modalResult.error}), using direct fetch fallback`);
   const fallbackResult = await fallbackCompanyResearch(company || "", url);
   if (fallbackResult.success) {
     return { ...fallbackResult, error: "fallback" };
   }
 
-  // Both failed — return Modal result (has the error details)
-  return modalResult;
+  return { success: false, markdown: "", metadata: { title: "", description: "", author: "" }, links: [], url, word_count: 0, error: "Both Modal and direct fetch failed" };
 }
 
 /**
