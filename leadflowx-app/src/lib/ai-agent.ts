@@ -187,8 +187,6 @@ ${leadData.notes ? `Notes: ${leadData.notes}` : ""}`,
     // If parsing fails, assume we need more data
     parsed = { needsMoreData: true, reason: "AI response parsing failed" };
   }
-
-  // If AI has enough data, return immediately — no crawling needed
   if (!parsed.needsMoreData && parsed.contextSummary && parsed.contextSummary.length > 50) {
     console.log(`[AI] Enrichment complete without crawling — AI had enough data`);
     return {
@@ -275,12 +273,12 @@ Provide deep, actionable intelligence. Be specific — don't be generic.`,
     },
   ]);
 
-  const parsed = parseJSON(result);
-  if (parsed) {
+  const finalParsed = parseJSON(result);
+  if (finalParsed) {
     return {
-      contextSummary: parsed.contextSummary || "Analysis pending.",
-      signals: parsed.signals || [],
-      researchData: parsed.researchData || "",
+      contextSummary: finalParsed.contextSummary || "Analysis pending.",
+      signals: finalParsed.signals || [],
+      researchData: finalParsed.researchData || "",
     };
   }
 
