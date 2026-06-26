@@ -43,10 +43,15 @@ export async function getQueueStatus() {
 }
 
 export async function processQueue() {
-  if (processing) return { skipped: true, reason: "already processing" };
+  if (processing) {
+    console.log('[Queue] Skipped — already processing');
+    return { skipped: true, reason: "already processing" };
+  }
   processing = true;
 
   const results = { processed: 0, succeeded: 0, failed: 0 };
+
+  console.log('[Queue] Starting queue processing...');
 
   try {
     while (true) {
@@ -74,6 +79,8 @@ export async function processQueue() {
 }
 
 async function processOne(queueItem: { id: string; leadId: string; attempts: number }) {
+  console.log(`[Queue] Processing lead ${queueItem.leadId} (attempt ${queueItem.attempts + 1})`);
+
   await prisma.processQueue.update({
     where: { id: queueItem.id },
     data: { status: "processing", startedAt: new Date(), attempts: queueItem.attempts + 1 },
@@ -81,12 +88,15 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
   const lead = await prisma.lead.findUnique({ where: { id: queueItem.leadId } });
   if (!lead || lead.unsubscribed) {
+    console.log(`[Queue] Lead ${queueItem.leadId} not found or unsubscribed, skipping`);
     await prisma.processQueue.update({
       where: { id: queueItem.id },
       data: { status: "done", completedAt: new Date() },
     });
     return { success: true };
   }
+
+  console.log(`[Queue] Lead: ${lead.name} (${lead.company})`);
 
   try {
     const leadInput = {
@@ -107,7 +117,10 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
     // Step 1: Enrich
     if (!lead.aiContextSummary) {
+      console.log(`[Queue] Step 1: Enriching ${lead.name}...`);
       const enriched = await enrichLead(leadInput);
+      console.log(`[Queue] Enrichment complete for ${lead.name}`);
+
       await prisma.lead.update({
         where: { id: lead.id },
         data: {
@@ -139,6 +152,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
     // Step 2: Score
     if (lead.intentScore === 0) {
+      console.log(`[Queue] Step 2: Scoring ${lead.name}...`);
       const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : [];
       const scored = await scoreIntent({
         name: lead.name,
@@ -226,8 +240,10 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       data: { status: "done", completedAt: new Date() },
     });
 
+    console.log(`[Queue] ✓ Completed processing ${lead.name} (score: ${lead.intentScore})`);
     return { success: true };
   } catch (error: any) {
+    console.error(`[Queue] ✗ Error processing ${queueItem.leadId}:`, error.message);
     const attempts = queueItem.attempts + 1;
     const isFinal = attempts >= MAX_ATTEMPTS;
 

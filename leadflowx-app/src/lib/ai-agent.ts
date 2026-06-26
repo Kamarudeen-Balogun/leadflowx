@@ -151,7 +151,56 @@ export async function enrichLead(leadData: LeadInput): Promise<{
   let companyInfo: ReturnType<typeof extractCompanyInfo> = {};
   let crawledUrl = "";
 
-  // Step 1: Crawl company website (with retries + fallback)
+  // Step 1: Try AI enrichment with available data FIRST (no crawling)
+  // This saves Modal costs — only crawl if AI needs more data
+  const initialResult = await callAI([
+    {
+      role: "system",
+      content: `You are a senior B2B sales intelligence researcher. Analyze the lead data provided and produce actionable intelligence.
+
+If you have enough information to write a detailed analysis (4-6 sentences), do so. If the data is too sparse (e.g., only name and email), respond with: {"needsMoreData": true, "reason": "brief explanation"}
+
+Otherwise respond with: {"contextSummary": "...", "signals": ["...", "..."], "researchData": "...", "needsMoreData": false}`,
+    },
+    {
+      role: "user",
+      content: `Analyze this lead:
+Name: ${leadData.name}
+Title: ${leadData.title || "Unknown"}
+Company: ${leadData.company || "Unknown"}
+Email: ${leadData.email}
+${leadData.linkedin ? `LinkedIn: ${leadData.linkedin}` : ""}
+${leadData.bio ? `Bio: ${leadData.bio}` : ""}
+${leadData.industry ? `Industry: ${leadData.industry}` : ""}
+${leadData.companySize ? `Company Size: ${leadData.companySize}` : ""}
+${leadData.interests ? `Interests: ${leadData.interests}` : ""}
+${leadData.notes ? `Notes: ${leadData.notes}` : ""}`,
+    },
+  ]);
+
+  // Check if AI needs more data
+  let parsed: any;
+  try {
+    const cleaned = initialResult.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+    parsed = JSON.parse(cleaned);
+  } catch {
+    // If parsing fails, assume we need more data
+    parsed = { needsMoreData: true, reason: "AI response parsing failed" };
+  }
+
+  // If AI has enough data, return immediately — no crawling needed
+  if (!parsed.needsMoreData && parsed.contextSummary && parsed.contextSummary.length > 50) {
+    console.log(`[AI] Enrichment complete without crawling — AI had enough data`);
+    return {
+      contextSummary: parsed.contextSummary,
+      signals: parsed.signals || [],
+      researchData: parsed.researchData || "",
+    };
+  }
+
+  // AI needs more data — now crawl the website
+  console.log(`[AI] AI needs more data (${parsed.reason || "sparse data"}), crawling website...`);
+
   const domain = leadData.companyWebsite
     ? (leadData.companyWebsite.startsWith("http") ? leadData.companyWebsite : `https://${leadData.companyWebsite}`)
     : guessCompanyDomain(leadData.company);
@@ -165,7 +214,7 @@ export async function enrichLead(leadData: LeadInput): Promise<{
     }
   }
 
-  // Step 2: Build the full research prompt
+  // Step 2: Build the full research prompt with crawled data
   const websiteSection = websiteContent
     ? `\n\nCOMPANY WEBSITE CONTENT (from ${crawledUrl}):\n${websiteContent}`
     : "\n\n[Website not available — analyze based on provided data only]";
@@ -182,7 +231,7 @@ export async function enrichLead(leadData: LeadInput): Promise<{
     ? `\n\nPRODUCTS/SERVICES: ${companyInfo.products.join("; ")}`
     : "";
 
-  // Step 3: Deep AI analysis
+  // Step 3: Deep AI analysis with full data
   const result = await callAI([
     {
       role: "system",
