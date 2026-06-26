@@ -15,16 +15,50 @@ export function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
     company: "",
     title: "",
     phone: "",
-    source: "Website Form",
+    source: "WEB_FORM",
     linkedin: "",
   });
+  const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Mock: just close the modal for now
-    onClose();
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/webhooks/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          company: formData.company,
+          title: formData.title,
+          phone: formData.phone,
+          source: formData.source,
+          linkedin: formData.linkedin,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to create lead");
+      // Reset form and close
+      setFormData({
+        name: "",
+        email: "",
+        company: "",
+        title: "",
+        phone: "",
+        source: "WEB_FORM",
+        linkedin: "",
+      });
+      onClose();
+      // Reload page to show new lead
+      window.location.reload();
+    } catch (err) {
+      console.error("Failed to create lead:", err);
+      alert("Failed to create lead. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputClass =
@@ -124,20 +158,22 @@ export function NewLeadModal({ isOpen, onClose }: NewLeadModalProps) {
               onChange={(e) => setFormData({ ...formData, source: e.target.value })}
               className={inputClass}
             >
-              <option value="Website Form">Website Form</option>
-              <option value="LinkedIn">LinkedIn</option>
-              <option value="Referral">Referral</option>
-              <option value="Conference">Conference</option>
-              <option value="Cold Outreach">Cold Outreach</option>
-              <option value="Webhook">Webhook</option>
+              <option value="WEB_FORM">Website Form</option>
+              <option value="LINKEDIN">LinkedIn</option>
+              <option value="REFERRAL">Referral</option>
+              <option value="CONFERENCE">Conference</option>
+              <option value="COLD_OUTREACH">Cold Outreach</option>
+              <option value="FACEBOOK_ADS">Facebook Ads</option>
+              <option value="GOOGLE_ADS">Google Ads</option>
+              <option value="LINKEDIN_ADS">LinkedIn Ads</option>
             </select>
           </div>
 
           <div className="flex justify-end gap-3 pt-2">
-            <Button variant="secondary" type="button" onClick={onClose}>Cancel</Button>
-            <Button variant="ai" type="submit">
-              <span className="material-symbols-outlined text-base">auto_awesome</span>
-              Add & Enrich
+            <Button variant="secondary" type="button" onClick={onClose} disabled={submitting}>Cancel</Button>
+            <Button variant="ai" type="submit" disabled={submitting}>
+              <span className="material-symbols-outlined text-base">{submitting ? "progress_activity" : "auto_awesome"}</span>
+              {submitting ? "Adding..." : "Add & Enrich"}
             </Button>
           </div>
         </form>

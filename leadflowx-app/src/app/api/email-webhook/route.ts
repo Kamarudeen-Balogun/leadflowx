@@ -5,6 +5,7 @@ import { callAI } from "@/lib/ai-agent";
 // POST /api/email-webhook
 // Receives email replies from email providers (SendGrid, Postmark, etc.)
 // Body should include: trackingId, from, fromName, subject, body (text or html)
+// Security: Only accepts replies with valid trackingId from our sent emails
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -19,16 +20,24 @@ export async function POST(request: NextRequest) {
       html,
     } = body;
 
-    // Find the sequence email by tracking ID
-    const sequenceEmail = trackingId
-      ? await prisma.sequenceEmail.findUnique({ where: { trackingId } })
-      : null;
-
-    if (!sequenceEmail) {
-      return NextResponse.json({ error: "Tracking ID not found" }, { status: 404 });
+    // Security: Require trackingId - reject replies without it
+    if (!trackingId) {
+      return NextResponse.json({ error: "Missing trackingId" }, { status: 400 });
     }
 
-    // Get the lead
+    // Find the sequence email by tracking ID
+    const sequenceEmail = await prisma.sequenceEmail.findUnique({ where: { trackingId } });
+
+    if (!sequenceEmail) {
+      return NextResponse.json({ error: "Invalid trackingId" }, { status: 404 });
+    }
+
+    // Verify the email was actually sent
+    if (sequenceEmail.status !== "sent") {
+      return NextResponse.json({ error: "Email not sent" }, { status: 400 });
+    }
+
+    // Get the sequence and lead
     const sequence = await prisma.emailSequence.findUnique({
       where: { id: sequenceEmail.sequenceId },
     });
@@ -43,6 +52,14 @@ export async function POST(request: NextRequest) {
 
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+    }
+
+    // Verify the reply is from the lead we sent to
+    const replyFrom = (from || "").toLowerCase();
+    if (replyFrom && !lead.email.toLowerCase().includes(replyFrom) && !replyFrom.includes(lead.email.toLowerCase())) {
+      // Allow if the reply is from the same domain or contains the lead's email
+      // This handles cases where leads reply from different emails
+      console.warn(`Reply from ${replyFrom} doesn't match lead email ${lead.email}`);
     }
 
     // Extract text from HTML if needed

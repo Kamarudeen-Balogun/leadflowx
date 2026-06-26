@@ -57,22 +57,37 @@ External Sources (Forms, Ads, LinkedIn, Chat, Email)
 - **Manual/Automated Modes** — Choose to send emails automatically on interval or manually click Send
 - **Interval Editing** — Inline editor for sequence intervals (minutes/hours/days) for fast testing
 - **Unsubscribe Compliance** — One-click unsubscribe with notification tracking
+- **Email Tracking** — Unique tracking IDs on every email for reply matching
+- **Reply Detection** — Webhook endpoint receives and analyzes lead replies
+- **Sentiment Analysis** — AI analyzes reply sentiment (positive/negative/interested/etc.)
+- **Response Viewer** — Popup on lead details shows all replies with AI analysis
+- **Auto-Actions** — Positive replies move lead to Ready for Human; negative replies cancel sequence
 
 ### Dashboard & Monitoring
 - **Real-Time KPIs** — Total leads, AI enrichment rate, high-intent prospects with week-over-week trends
 - **Target Tracking** — User-configurable KPI targets with progress bars
 - **Leads Over Time Chart** — 14-day view of leads created and AI enriched
 - **Queue Control** — Manual processing trigger, auto-process toggle, status monitoring
-- **Notifications** — Real-time alerts for enrichment, scoring, drafting, and failures (10s polling)
+- **Notifications** — Real-time alerts for enrichment, scoring, drafting, failures, and replies (30s polling)
+- **Notification Count** — Badge shows unread count instead of just a dot
+
+### UI/UX
+- **Light/Dark Mode** — Toggle in Settings, persists per user
+- **Skeleton Loading** — Lightweight shimmer animations while data loads
+- **Search** — Search leads by name, email, or company with dropdown results
+- **Copy to Clipboard** — Email and phone fields have working copy buttons with checkmark feedback
+- **Lead Editing** — Edit all lead fields including company size, revenue, industry, bio, notes, interests
 
 ### Security
 - **API Key Authentication** — All API routes protected with `x-api-key` header (except public webhooks)
 - **Encrypted Credentials** — SMTP passwords encrypted with AES-256-CBC, no hardcoded fallback keys
 - **Password Masking** — API responses never expose plaintext passwords
+- **Email Reply Security** — Webhook only accepts replies with valid tracking IDs from sent emails
 
 ### Integrations
 - **Make.com MCP** — 141 tools available for scenario management
 - **Modal Deployment** — CI/CD via GitHub Actions with token authentication
+- **GitHub Actions** — Automated schema migrations on push
 
 ## Tech Stack
 

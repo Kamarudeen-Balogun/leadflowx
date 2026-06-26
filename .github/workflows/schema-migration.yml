@@ -1,0 +1,44 @@
+name: Schema Migration
+
+on:
+  push:
+    branches: [preview, production]
+    paths:
+      - 'leadflowx-app/prisma/schema.prisma'
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: leadflowx-app
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: leadflowx-app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Push schema changes
+        run: npx prisma db push --accept-data-loss
+        env:
+          DATABASE_URL: file:./dev.db
+
+      - name: Commit generated client
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add -A
+          git diff --staged --quiet || git commit -m "chore: update Prisma client after schema migration"
+          git push
