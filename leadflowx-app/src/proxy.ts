@@ -30,16 +30,14 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Allow same-origin requests (browser requests from the app itself)
+  // Allow browser requests (requests with Origin header from the app)
+  // This covers localhost, ngrok, and any other access method
   const origin = request.headers.get('origin');
-  const referer = request.headers.get('referer');
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-
-  if (origin === appUrl || referer?.startsWith(appUrl)) {
+  if (origin) {
     return NextResponse.next();
   }
 
-  // Check for API key in header (for external/API clients)
+  // Check for API key in header (for external/API clients like curl, Make.com, etc.)
   const authHeader = request.headers.get('x-api-key');
   const authQuery = request.nextUrl.searchParams.get('api_key');
 
