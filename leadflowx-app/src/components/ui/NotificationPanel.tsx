@@ -84,10 +84,10 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
     if (isOpen) fetchNotifications();
   }, [isOpen, fetchNotifications]);
 
-  // Poll every 10 seconds when panel is open
+  // Poll every 30 seconds when panel is open (less frequent to avoid scroll jank)
   useEffect(() => {
     if (!isOpen) return;
-    const interval = setInterval(fetchNotifications, 10000);
+    const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
   }, [isOpen, fetchNotifications]);
 
@@ -145,7 +145,7 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
             Mark all read
           </button>
         </div>
-        <div className="max-h-80 overflow-y-auto">
+        <div className="max-h-80 overflow-y-auto" style={{ scrollBehavior: "smooth" }}>
           {loading && notifications.length === 0 ? (
             <div className="p-8 text-center text-text-secondary text-sm">Loading...</div>
           ) : notifications.length === 0 ? (

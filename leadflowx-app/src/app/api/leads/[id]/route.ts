@@ -46,10 +46,22 @@ export async function PUT(
   ];
 
   for (const field of allowedFields) {
-    if (body[field] !== undefined) updateData[field] = body[field];
+    const value = body[field];
+    // Only update if value is provided and not empty string (for strings)
+    if (value !== undefined && value !== "") {
+      updateData[field] = value;
+    } else if (value === null) {
+      // Allow explicit null to clear a field
+      updateData[field] = null;
+    }
   }
 
   if (body.aiSignals) updateData.aiSignals = JSON.stringify(body.aiSignals);
+
+  // Don't update if there's nothing to update
+  if (Object.keys(updateData).length === 0) {
+    return NextResponse.json(serializeLead(existing));
+  }
 
   const lead = await prisma.lead.update({
     where: { id },
