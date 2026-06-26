@@ -1,255 +1,163 @@
 # LeadFlowX Project TODO
 
-> **Project:** LeadFlowX - Autonomous AI-Powered B2B CRM  
-> **Challenge:** IBM AI Builders Challenge  
-> **Status:** Phase 1 (Database) + Phase 2 (Core UI) Complete — Phase 3 (API & AI) In Progress
+> **Project:** LeadFlowX - Autonomous AI-Powered B2B CRM
+> **Challenge:** IBM AI Builders Challenge
+> **Status:** Phase 1-3 Complete — Phase 4 (Polish & Testing) In Progress
 
 ---
 
-## Phase 1: Foundation & Architecture
+## ✅ Completed Features
 
-### System Architecture
-- [ ] Create Mermaid system architecture diagram
-  - [ ] Map frontend UI (Next.js)
-  - [ ] Map n8n workflows
-  - [ ] Map LangGraph agents
-  - [ ] Map PostgreSQL database
-  - [ ] Document API gateway routing logic
+### Phase 1: Foundation & Architecture
+- [x] Database schema with all tables (Lead, Organization, Campaign, Event, AgentAction, etc.)
+- [x] Next.js 16 project with TypeScript strict mode
+- [x] Tailwind CSS v4 with design tokens
+- [x] Prisma ORM v6 with SQLite (dev) / PostgreSQL (prod)
+- [x] Environment variables configuration
+- [x] GitHub Actions CI/CD pipeline
+- [x] Schema migration automation
 
-### Database Schema
-- [x] Design `Leads` table schema
-  - [x] Basic contact info (name, email, phone)
-  - [x] Company/organization reference
-  - [x] Lead source tracking
-  - [x] Intent score field
-  - [x] Status pipeline tracking
-- [x] Design `Organizations` table schema
-  - [x] Company details
-  - [x] Tech stack identification
-  - [x] Industry classification
-- [x] Design `Events` table schema
-  - [x] Lead activity tracking
-  - [x] AI action logging
-  - [x] Timestamps and metadata
-- [x] Design `AgentActions` table schema
-  - [x] Agent type tracking
-  - [x] Action status (pending/complete/failed)
-  - [x] Output data storage
-  - [x] Execution timestamps
+### Phase 2: Core UI Components
+- [x] Sidebar with navigation
+- [x] TopNav with search, notifications, new lead button
+- [x] GlassCard, Button, StatusBadge, Toggle components
+- [x] Dashboard with KPIs, chart, queue control
+- [x] Kanban Pipeline with 4 stages
+- [x] Lead Detail View with AI intelligence
+- [x] AI Agents management page
+- [x] Email Setup page
+- [x] Settings page with KPI targets
+- [x] Duplicates page
+- [x] Light/Dark mode toggle
+- [x] Skeleton loading animations
+- [x] Search with dropdown results
+- [x] Copy to clipboard with feedback
+- [x] Silent refresh (no page reload on lead creation)
+- [x] Last Memory (form data + scroll position persistence)
+- [x] Toast notifications for user feedback
 
-### Tech Stack Setup
-- [x] Initialize Next.js 14+ project with TypeScript
-  - [x] Configure ESLint/Prettier
-  - [x] Set up TypeScript strict mode
-- [x] Install and configure Tailwind CSS
-  - [x] Import Inter font
-  - [x] Import Material Symbols
-  - [x] Configure design tokens (colors, spacing, typography)
-- [x] Set up database (SQLite for dev, PostgreSQL-ready schema)
-  - [x] Create database and tables
-  - [x] Set up Prisma ORM (v6)
-  - [x] Create initial schema push
-- [x] Configure environment variables
-  - [x] Database connection string
-  - [x] Modal API credentials
-  - [x] LLM API keys (Anthropic/Claude)
-  - [x] Scraping tool credentials
-
----
-
-## Phase 2: Core UI Components
-
-### Shared Components
-- [x] Create `components/layout/Sidebar.tsx`
-  - [x] Logo and branding
-  - [x] Navigation menu items
-  - [x] User profile section
-- [x] Create `components/layout/TopNav.tsx`
-  - [x] Global search input
-  - [x] Notification bell with badge
-  - [x] "New Lead" primary button
-  - [x] User avatar dropdown
-- [x] Create `components/ui/GlassCard.tsx`
-  - [x] Semi-transparent background
-  - [x] Backdrop blur effect
-  - [x] Border styling
-- [x] Create `components/ui/Button.tsx`
-  - [x] Primary (blue) variant
-  - [x] Secondary (outline) variant
-  - [x] AI Action (gradient) variant
-- [x] Create `components/ui/StatusBadge.tsx`
-  - [x] Intent score display
-  - [x] Processing status indicator
-  - [x] Active/Inactive toggle
-
-### Dashboard Screen
-- [x] Create `app/dashboard/page.tsx`
-- [x] Implement KPI Cards
-  - [x] Active Leads card with trend
-  - [x] AI Enrichment Rate card with pulse indicator
-  - [x] High-Intent Prospects card with progress bar
-- [x] Implement Pipeline Chart
-  - [x] SVG area chart for Pipeline Value
-  - [x] SVG line for AI Actions
-  - [x] Legend and tooltip
-- [x] Implement Recent Actions Table
-  - [x] Lead Name column with avatar
-  - [x] Company column
-  - [x] AI Action type badge
-  - [x] Time column
-  - [x] Status column
-
-### Kanban Pipeline Screen
-- [x] Create `app/pipeline/page.tsx`
-- [x] Implement 4-column layout
-  - [x] Inbound column
-  - [x] AI Qualifying column (with loading animation)
-  - [x] High Intent column (with intent badge)
-  - [x] Ready for Human column
-- [x] Create `components/pipeline/LeadCard.tsx`
-  - [x] Basic card layout
-  - [x] Intent score badge
-  - [x] AI glow indicator for processing
-  - [x] Action buttons (Review, Engage)
-- [ ] Implement drag-and-drop functionality
-  - [ ] Move cards between columns
-  - [ ] Update status in database
-
-### Lead Detail View
-- [x] Create `app/leads/[id]/page.tsx`
-- [x] Implement Header Profile Section
-  - [x] Large avatar
-  - [x] Name, title, company
-  - [x] High Intent badge
-  - [x] Lead Score display
-  - [x] "Approve AI Draft" button
-- [x] Implement Left Column (Standard CRM Data)
-  - [x] Contact Info card (email, phone, social)
-  - [x] Firmographics card (company size, revenue, tech stack)
-- [x] Implement Right Column (AI Intelligence)
-  - [x] AI Context Summary card with purple border
-  - [x] Suggested Outreach card with email draft
-  - [x] Regenerate and Send buttons
-
-### AI Agent Workflows Screen
-- [x] Create `app/agents/page.tsx`
-- [x] Create `components/agents/AgentCard.tsx`
-  - [x] Agent icon and name
-  - [x] Status indicator (green dot/gray dot)
-  - [x] Toggle switch (on/off)
-  - [x] "Edit Logic" button
-  - [x] Throughput metrics
-- [x] Implement 3 agent cards
-  - [x] Web Scraper Agent
-  - [x] Intent Scorer Agent
-  - [x] Outreach Drafter Agent
-- [x] Add system health metrics
-  - [x] Uptime indicator
-  - [x] Active tasks counter
+### Phase 3: Backend & AI Integration
+- [x] Multi-source lead ingestion (10 source types)
+- [x] Source normalizer with field mapping
+- [x] Cross-source deduplication and smart merge
+- [x] AI-first enrichment (tries AI before crawling)
+- [x] Modal web crawling with health checks
+- [x] Intent scoring (0-100)
+- [x] Outreach drafting
+- [x] Processing queue with auto-process
+- [x] SMTP email sending with tracking IDs
+- [x] Email sequences with manual/automated modes
+- [x] IMAP email reply listener (background)
+- [x] Sentiment analysis for replies
+- [x] Response viewer popup
+- [x] Auto-actions based on sentiment
+- [x] Notification system with unread count
+- [x] API key authentication (proxy middleware)
+- [x] Encrypted SMTP credentials (AES-256)
 
 ---
 
-## Phase 3: Backend & AI Integration
+## 🔄 In Progress / TODO
 
-### Modal Web Scraping Setup
-- [ ] Create Python environment for Modal
-- [ ] Set up Crawl4AI integration
-  - [ ] Configure async crawling
-  - [ ] Set up polite scraping rules (delays)
-  - [ ] Configure HTML to Markdown conversion
-- [ ] Create scraping functions
-  - [ ] Company website scraping
-  - [ ] LinkedIn profile scraping (public data only)
-  - [ ] Tech stack detection
-- [ ] Set up webhook endpoint
-  - [ ] Receive new lead events
-  - [ ] Trigger enrichment pipeline
+### Phase 4: Polish & Testing
 
-### LangGraph Agent Orchestration
-- [ ] Set up LangGraph environment
-- [ ] Create `LeadEnrichmentAgent`
-  - [ ] Scrape company website
-  - [ ] Extract key information
-  - [ ] Update lead record
-- [ ] Create `IntentScoringAgent`
-  - [ ] Analyze enriched profile
-  - [ ] Calculate intent score (0-100)
-  - [ ] Update lead record
-- [ ] Create `OutreachDrafterAgent`
-  - [ ] Generate personalized email draft
-  - [ ] Include context from enrichment
-  - [ ] Store draft for human review
-- [ ] Implement state machine transitions
-  - [ ] Inbound → AI Qualifying
-  - [ ] AI Qualifying → High Intent / Low Intent
-  - [ ] High Intent → Ready for Human
+#### Bug Fixes
+- [ ] Fix Prisma deprecation warning (migrate to prisma.config.ts for v7)
+- [ ] Add error boundaries for better error handling
+- [ ] Improve mobile responsiveness
 
-### Database Integration
-- [x] Create API routes for CRUD operations
-  - [x] `GET /api/leads` - List all leads
-  - [x] `POST /api/leads` - Create new lead
-  - [x] `GET /api/leads/[id]` - Get lead details
-  - [x] `PUT /api/leads/[id]` - Update lead
-- [x] Implement webhook handler
-  - [x] Parse incoming webhook payload
-  - [x] Create lead record
-  - [ ] Trigger enrichment agent
-
-### n8n Workflow Integration
-- [ ] Set up self-hosted n8n instance
-- [ ] Create webhook trigger workflow
-  - [ ] Receive lead data
-  - [ ] Format for LeadFlowX API
-- [ ] Create enrichment workflow
-  - [ ] Connect to scraping tools
-  - [ ] Process and store results
-- [ ] Create notification workflow
-  - [ ] Trigger on high intent leads
-  - [ ] Send to Slack/email
-
----
-
-## Phase 4: Integration & Testing
-
-### Frontend-Backend Integration
-- [ ] Connect dashboard to real data
-- [ ] Connect pipeline to real data
-- [ ] Connect lead detail view to real data
-- [ ] Implement real-time updates (WebSockets or polling)
-
-### Testing
+#### Testing
 - [ ] Unit tests for AI agents
 - [ ] Integration tests for API endpoints
 - [ ] E2E tests for key user flows
-- [ ] Test webhook ingestion
-- [ ] Test agent orchestration
+- [ ] Load testing for queue processor
+- [ ] Test IMAP listener with various email providers
 
-### Documentation
-- [ ] API documentation
-- [ ] Agent workflow documentation
-- [ ] Deployment guide
-- [ ] User manual
+#### Documentation
+- [ ] API documentation (OpenAPI/Swagger)
+- [ ] User manual / getting started guide
+- [ ] Deployment guide for production
+- [ ] Video walkthrough
+
+#### Features (Post-MVP)
+- [ ] Drag-and-drop for Kanban pipeline
+- [ ] Advanced analytics dashboard
+- [ ] Custom agent creation
+- [ ] Multi-tenant support
+- [ ] Mobile app (React Native)
+- [ ] Calendar integration for scheduling
+- [ ] Slack/Teams notifications
+- [ ] Email template editor
+- [ ] A/B testing for email sequences
+- [ ] Lead scoring model customization
+- [ ] Integration with CRM (Salesforce, HubSpot)
+- [ ] LinkedIn automation
+- [ ] Call tracking and recording
+- [ ] Meeting scheduler (Calendly-like)
 
 ---
 
-## Priority Notes
+## 📋 Recent Changes (Last Session)
 
-### High Priority (MVP)
-1. Database schema with Leads, Organizations, AgentActions
-2. Dashboard with KPI cards and recent actions
-3. Kanban pipeline with 4 columns
-4. Lead detail view with AI context summary
-5. Web scraping agent for lead enrichment
-6. Intent scoring agent
+### Email System
+- Added IMAP email listener for automatic reply detection
+- No webhook configuration needed - just connect email account
+- Checks inbox every 5 minutes for replies
+- Matches replies using tracking ID or sender email
+- AI analyzes sentiment automatically
+- Updates lead stage based on sentiment
+
+### UI/UX Improvements
+- Silent refresh when adding leads (no page reload)
+- Form data persistence to localStorage
+- Scroll position memory per page
+- Toast notifications for all actions
+- Copy buttons with checkmark feedback
+- Search with dropdown results
+
+### Security
+- API key authentication via proxy middleware
+- Email webhook requires valid tracking ID
+- Encrypted SMTP credentials
+
+### DevOps
+- GitHub Actions schema migration workflow
+- Auto-pushes schema changes on commit
+
+---
+
+## 🎯 Priority Notes
+
+### Critical (Do First)
+1. Test IMAP listener with Gmail/Outlook
+2. Verify email reply detection works end-to-end
+3. Test sentiment analysis accuracy
+
+### High Priority
+1. Mobile responsiveness improvements
+2. Error boundaries for better UX
+3. User documentation
 
 ### Medium Priority
-1. Outreach drafter agent
-2. n8n workflow automation
-3. Real-time updates
-4. Agent workflow management UI
+1. Drag-and-drop pipeline
+2. Advanced analytics
+3. Calendar integration
 
 ### Low Priority (Post-MVP)
-1. Advanced analytics
-2. Custom agent creation
-3. Multi-tenant support
-4. Mobile app
+1. Multi-tenant support
+2. Mobile app
+3. Custom agent creation
+
+---
+
+## 📊 Project Stats
+
+- **Total Features:** 50+
+- **API Endpoints:** 22
+- **Database Tables:** 12
+- **Source Types:** 10
+- **Lines of Code:** ~15,000
+
+---
+
+*Last updated: June 26, 2026*

@@ -58,9 +58,9 @@ External Sources (Forms, Ads, LinkedIn, Chat, Email)
 - **Interval Editing** — Inline editor for sequence intervals (minutes/hours/days) for fast testing
 - **Unsubscribe Compliance** — One-click unsubscribe with notification tracking
 - **Email Tracking** — Unique tracking IDs on every email for reply matching
-- **Reply Detection** — Webhook endpoint receives and analyzes lead replies
+- **IMAP Reply Listener** — Automatically checks inbox every 5 minutes for lead replies (no webhook setup needed)
 - **Sentiment Analysis** — AI analyzes reply sentiment (positive/negative/interested/etc.)
-- **Response Viewer** — Popup on lead details shows all replies with AI analysis
+- **Response Viewer** — Popup on lead details shows all replies with AI analysis and "Run Analysis" button
 - **Auto-Actions** — Positive replies move lead to Ready for Human; negative replies cancel sequence
 
 ### Dashboard & Monitoring
@@ -77,6 +77,9 @@ External Sources (Forms, Ads, LinkedIn, Chat, Email)
 - **Search** — Search leads by name, email, or company with dropdown results
 - **Copy to Clipboard** — Email and phone fields have working copy buttons with checkmark feedback
 - **Lead Editing** — Edit all lead fields including company size, revenue, industry, bio, notes, interests
+- **Silent Refresh** — Adding leads doesn't reload the page, uses callback for instant updates
+- **Last Memory** — Form data and scroll position persist across page refreshes
+- **Toast Notifications** — Clean feedback for all user actions (save, delete, copy, etc.)
 
 ### Security
 - **API Key Authentication** — All API routes protected with `x-api-key` header (except public webhooks)
@@ -154,7 +157,13 @@ openssl rand -hex 32  # For ENCRYPTION_KEY and API_SECRET
 | `/api/email-accounts/test` | POST | Verify SMTP connection |
 | `/api/sequences/process` | POST | Send due sequence emails |
 | `/api/leads/[id]/sequence` | GET/POST/PUT/DELETE | Lead email sequences |
+| `/api/leads/[id]/replies` | GET | Get all replies for a lead |
+| `/api/leads/[id]/close` | POST | Close a lead (won/lost) |
+| `/api/email-webhook` | POST | Receive email replies via webhook |
+| `/api/email-webhook/analyze` | GET | Manually trigger reply analysis |
+| `/api/sentiment` | POST | Analyze text sentiment |
 | `/api/settings` | GET/PUT | App settings and KPI targets |
+| `/api/duplicates` | GET/DELETE | View and manage duplicate leads |
 
 ## Lead Sources
 
@@ -216,11 +225,13 @@ npx tsx scripts/reset-database.ts --yes
 
 ## CI/CD
 
-GitHub Actions in `.github/workflows/ci.yml`:
-- **build** — Type check and build verification
-- **deploy-modal** — Deploy crawler to Modal (requires `MODAL_API_ID` and `MODAL_API_SECRET` secrets)
-- **deploy-preview** — Preview deployment placeholder
-- **deploy-production** — Production deployment placeholder
+GitHub Actions workflows:
+- **ci.yml** — Main CI pipeline
+  - **build** — Type check and build verification (Node.js 22)
+  - **deploy-modal** — Deploy crawler to Modal (requires `MODAL_API_ID` and `MODAL_API_SECRET` secrets)
+  - **deploy-preview** — Preview deployment placeholder
+  - **deploy-production** — Production deployment placeholder
+- **schema-migration.yml** — Auto-runs `prisma db push` when schema.prisma changes
 
 ## Security Notes
 
