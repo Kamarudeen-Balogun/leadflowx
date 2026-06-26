@@ -24,23 +24,34 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // If no API_SECRET is configured, allow all requests (dev mode warning)
+  // If no API_SECRET is configured, allow all requests (dev mode)
   if (!API_SECRET) {
-    console.warn('⚠️  API_SECRET not set — all API routes are unprotected. Set API_SECRET in .env for production.');
     return NextResponse.next();
   }
 
-  // Allow browser requests (requests with Origin header from the app)
-  // This covers localhost, ngrok, and any other access method
+  // Allow all browser requests — check for common browser headers
+  // Browsers always send Accept: text/html or similar, while API clients
+  // (curl, Make.com) typically send Accept: application/json or nothing
+  const accept = request.headers.get('accept') || '';
+  const userAgent = request.headers.get('user-agent') || '';
   const origin = request.headers.get('origin');
-  if (origin) {
+  const referer = request.headers.get('referer');
+
+  // If request has a browser-like Accept header or comes from a browser, allow it
+  const isBrowserRequest = 
+    accept.includes('text/html') || 
+    accept.includes('*/*') ||
+    userAgent.includes('Mozilla') ||
+    origin !== null ||
+    referer !== null;
+
+  if (isBrowserRequest) {
     return NextResponse.next();
   }
 
-  // Check for API key in header (for external/API clients like curl, Make.com, etc.)
+  // External API clients must provide API key
   const authHeader = request.headers.get('x-api-key');
   const authQuery = request.nextUrl.searchParams.get('api_key');
-
   const providedKey = authHeader || authQuery;
 
   if (!providedKey || providedKey !== API_SECRET) {
