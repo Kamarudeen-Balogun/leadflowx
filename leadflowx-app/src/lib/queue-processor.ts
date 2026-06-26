@@ -120,6 +120,15 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       });
       lead.aiContextSummary = enriched.contextSummary;
       lead.aiSignals = JSON.stringify(enriched.signals);
+
+      await prisma.notification.create({
+        data: {
+          type: "system",
+          title: "Lead Enriched",
+          message: `${lead.name} (${lead.company}) has been enriched with AI research data.`,
+          leadId: lead.id,
+        },
+      });
     }
 
     // Step 2: Score
@@ -148,6 +157,16 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       });
       lead.intentScore = scored.score;
       lead.pipelineStage = newStage;
+
+      const scoreLabel = scored.score >= 80 ? "High" : scored.score >= 50 ? "Warm" : "Low";
+      await prisma.notification.create({
+        data: {
+          type: scored.score >= 80 ? "high_intent" : "system",
+          title: scored.score >= 80 ? "High Intent Lead Detected" : "Lead Scored",
+          message: `${lead.name} (${lead.company}) scored ${scoreLabel} — ${scored.score}/100.`,
+          leadId: lead.id,
+        },
+      });
     }
 
     // Step 3: Draft (if high intent)
@@ -173,21 +192,15 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
           outreachConfidence: drafted.confidence,
         },
       });
-    }
 
-    // Notification for high-intent
-    if (lead.intentScore >= 80) {
-      const existing = await prisma.notification.findFirst({ where: { leadId: lead.id, type: "high_intent" } });
-      if (!existing) {
-        await prisma.notification.create({
-          data: {
-            type: "high_intent",
-            title: "High Intent Lead Ready",
-            message: `${lead.name} (${lead.company}) scored ${lead.intentScore}/100. Outreach draft ready for review.`,
-            leadId: lead.id,
-          },
-        });
-      }
+      await prisma.notification.create({
+        data: {
+          type: "system",
+          title: "Outreach Draft Ready",
+          message: `AI drafted an outreach email for ${lead.name} (${lead.company}). Ready for review.`,
+          leadId: lead.id,
+        },
+      });
     }
 
     await prisma.processQueue.update({
@@ -208,6 +221,22 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         ...(isFinal && { completedAt: new Date() }),
       },
     });
+
+    // Notify on final failure
+    if (isFinal) {
+      const lead = await prisma.lead.findUnique({ where: { id: queueItem.leadId } });
+      if (lead) {
+        await prisma.notification.create({
+          data: {
+            type: "error",
+            title: "Lead Processing Failed",
+            message: `${lead.name} (${lead.company}) failed after ${MAX_ATTEMPTS} attempts: ${error.message}`,
+            leadId: lead.id,
+            data: JSON.stringify({ error: error.message }),
+          },
+        });
+      }
+    }
 
     return { success: false, error: error.message };
   }

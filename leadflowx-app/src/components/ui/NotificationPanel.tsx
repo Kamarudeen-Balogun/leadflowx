@@ -16,6 +16,7 @@ interface Notification {
 interface NotificationPanelProps {
   isOpen: boolean;
   onClose: () => void;
+  onRead?: () => void;
 }
 
 const typeIcons: Record<string, string> = {
@@ -49,7 +50,7 @@ function timeAgo(dateStr: string): string {
   return `${days}d ago`;
 }
 
-export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
+export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanelProps) {
   const router = useRouter();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -75,10 +76,10 @@ export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
     if (isOpen) fetchNotifications();
   }, [isOpen, fetchNotifications]);
 
-  // Poll every 30 seconds when panel is open
+  // Poll every 10 seconds when panel is open
   useEffect(() => {
     if (!isOpen) return;
-    const interval = setInterval(fetchNotifications, 30000);
+    const interval = setInterval(fetchNotifications, 10000);
     return () => clearInterval(interval);
   }, [isOpen, fetchNotifications]);
 
@@ -90,6 +91,7 @@ export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
         body: JSON.stringify({ id: n.id, read: true }),
       });
     }
+    onRead?.();
     fetchNotifications();
   };
 
@@ -99,6 +101,7 @@ export function NotificationPanel({ isOpen, onClose }: NotificationPanelProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, read: true }),
     });
+    onRead?.();
     fetchNotifications();
   };
 

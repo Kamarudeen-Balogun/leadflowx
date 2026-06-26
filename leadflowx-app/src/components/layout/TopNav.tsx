@@ -23,8 +23,13 @@ export function TopNav() {
 
   useEffect(() => {
     fetchUnread();
-    const interval = setInterval(fetchUnread, 30000);
+    const interval = setInterval(fetchUnread, 10000);
     return () => clearInterval(interval);
+  }, [fetchUnread]);
+
+  // Expose refetch so NotificationPanel can trigger immediate badge update
+  const onNotificationsRead = useCallback(() => {
+    fetchUnread();
   }, [fetchUnread]);
 
   return (
@@ -52,7 +57,7 @@ export function TopNav() {
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full shadow-[0_0_6px_rgba(239,68,68,0.6)]" />
               )}
             </button>
-            <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
+            <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} onRead={onNotificationsRead} />
           </div>
 
           <button
