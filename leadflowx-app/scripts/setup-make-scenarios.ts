@@ -285,25 +285,6 @@ async function updateScenario1() {
         parameters: { authenticationType: "noAuth", tlsType: "" },
         metadata: { designer: { x: 500, y: 0, name: "Create Lead in LeadFlowX" } },
       },
-      {
-        id: 4, module: "http:MakeRequest", version: 4,
-        mapper: {
-          url: `${APP_URL}/api/agents/pipeline`,
-          method: "post",
-          headers: [{ name: "Content-Type", value: "application/json" }],
-          contentType: "json",
-          inputMethod: "dataStructure",
-          bodyDataStructure: 470238,
-          dataStructureBodyContent: {
-            leadId: "{{3.data.leadId}}",
-            companyWebsite: "{{2.companyWebsite}}",
-          },
-          parseResponse: true, allowRedirects: true, stopOnHttpError: false,
-          shareCookies: false, requestCompressedContent: true,
-        },
-        parameters: { authenticationType: "noAuth", tlsType: "" },
-        metadata: { designer: { x: 750, y: 0, name: "Run AI Pipeline (Enrich → Score → Draft)" } },
-      },
     ],
     name: "Lead Capture",
     metadata: {
