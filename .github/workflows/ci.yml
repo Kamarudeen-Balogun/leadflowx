@@ -63,6 +63,18 @@ jobs:
       - name: Install Modal CLI
         run: pip install modal
 
+      - name: Validate Modal secrets
+        run: |
+          if [ -z "$MODAL_TOKEN_ID" ]; then
+            echo "::error::MODAL_TOKEN_ID secret is empty. Go to Settings → Secrets → Actions and add it."
+            exit 1
+          fi
+          if [ -z "$MODAL_TOKEN_SECRET" ]; then
+            echo "::error::MODAL_TOKEN_SECRET secret is empty. Go to Settings → Secrets → Actions and add it."
+            exit 1
+          fi
+          echo "Modal secrets validated (token ID: ${MODAL_TOKEN_ID:0:4}...)"
+
       - name: Configure Modal token
         run: modal token set --token-id "$MODAL_TOKEN_ID" --token-secret "$MODAL_TOKEN_SECRET"
 
