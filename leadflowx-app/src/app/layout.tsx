@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopNav } from "@/components/layout/TopNav";
+import { ThemeProvider } from "@/components/ui/ThemeProvider";
 
 export const metadata: Metadata = {
   title: "LeadFlowX - Autonomous AI CRM",
@@ -28,6 +29,7 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-bg-deep text-text-primary font-sans antialiased">
+        <ThemeProvider />
         <div className="flex min-h-screen">
           <Sidebar />
           <div className="flex-1 flex flex-col ml-sidebar">

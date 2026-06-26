@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  /* Dark mode (default) */
   --color-bg-deep: #0F172A;
   --color-surface-dim: #0b1326;
   --color-surface-container: #171f33;
@@ -38,6 +39,21 @@
   --spacing-grid-gutter: 1.5rem;
   --spacing-card-pad: 1.25rem;
   --spacing-stack-gap: 0.75rem;
+}
+
+/* Light mode variables */
+.light {
+  --color-bg-deep: #F8FAFC;
+  --color-surface-dim: #F1F5F9;
+  --color-surface-container: #FFFFFF;
+  --color-surface-container-high: #F8FAFC;
+  --color-surface-container-highest: #E2E8F0;
+  --color-surface-card: rgba(255, 255, 255, 0.9);
+  --color-border-subtle: #E2E8F0;
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #64748B;
+  --color-ai-glow: rgba(139, 92, 246, 0.15);
+  --color-ai-glow-strong: rgba(139, 92, 246, 0.25);
 }
 
 @layer base {
