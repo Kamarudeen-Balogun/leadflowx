@@ -4,7 +4,7 @@
  */
 
 const MODAL_CRAWLER_URL = process.env.MODAL_CRAWLER_URL || "http://localhost:8000";
-const MODAL_TIMEOUT_MS = 20000; // 20s max for Modal (fail fast)
+const MODAL_TIMEOUT_MS = 120000; // 2 min — Crawl4AI needs time to launch browser + crawl
 const FALLBACK_TIMEOUT_MS = 15000; // 15s for direct fetch
 
 export interface CrawlResult {

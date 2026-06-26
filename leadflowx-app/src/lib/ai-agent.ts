@@ -28,7 +28,7 @@ export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES):
   for (let attempt = 1; attempt <= retries + 1; attempt++) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 60000);
+      const timeout = setTimeout(() => controller.abort(), 120000); // 2 min for AI response
 
       const response = await fetch(AWS_BASE_URL, {
         method: "POST",
