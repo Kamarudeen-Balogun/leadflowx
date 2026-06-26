@@ -151,6 +151,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [sequence, setSequence] = useState<SequenceData | null>(null);
   const [sequenceLoading, setSequenceLoading] = useState(false);
 
+  // Outreach editing state
+  const [outreachEditSubject, setOutreachEditSubject] = useState("");
+  const [outreachEditBody, setOutreachEditBody] = useState("");
+  const [savingOutreach, setSavingOutreach] = useState(false);
+
   // Interval editing state
   const [editingInterval, setEditingInterval] = useState(false);
   const [editIntervalValue, setEditIntervalValue] = useState<number>(1);
@@ -192,6 +197,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       if (!res.ok) throw new Error("Failed to fetch lead");
       const data = await res.json();
       setLead(data);
+      setOutreachEditSubject(data.outreachSubject || "");
+      setOutreachEditBody(data.outreachBody || "");
       setEditData({
         title: data.title ?? "",
         phone: data.phone ?? "",
@@ -384,6 +391,26 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: err.message || "Failed to send email", icon: "error", variant: "info" });
     } finally {
       setSendingEmail(false);
+    }
+  };
+
+  const handleSaveOutreach = async () => {
+    setSavingOutreach(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outreachSubject: outreachEditSubject,
+          outreachBody: outreachEditBody,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      setToast({ message: "Outreach draft saved", icon: "check_circle", variant: "success" });
+    } catch (err) {
+      setToast({ message: "Failed to save outreach", icon: "error", variant: "info" });
+    } finally {
+      setSavingOutreach(false);
     }
   };
 
@@ -1138,12 +1165,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <div className="p-5 flex-1 flex flex-col gap-4">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Subject</label>
-                    <input type="text" defaultValue={lead.outreachSubject}
+                    <input type="text" value={outreachEditSubject} onChange={(e) => setOutreachEditSubject(e.target.value)}
                       className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-secondary focus:border-secondary transition-all" />
                   </div>
                   <div className="flex flex-col gap-1.5 flex-1">
                     <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Message Body</label>
-                    <textarea defaultValue={lead.outreachBody} rows={8}
+                    <textarea value={outreachEditBody} onChange={(e) => setOutreachEditBody(e.target.value)} rows={8}
                       className="w-full flex-1 min-h-[200px] bg-bg-deep border border-border-subtle rounded-lg px-3 py-3 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-secondary focus:border-secondary transition-all resize-none leading-relaxed" />
                   </div>
                 </div>
@@ -1153,6 +1180,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     Agent drafted {lead.outreachConfidence != null ? `\u2022 ${lead.outreachConfidence}% Confidence` : ""}
                   </div>
                   <div className="flex gap-3">
+                    <Button variant="secondary" size="sm" onClick={handleSaveOutreach} disabled={savingOutreach}>
+                      <span className={`material-symbols-outlined text-sm ${savingOutreach ? "animate-spin" : ""}`}>
+                        {savingOutreach ? "progress_activity" : "save"}
+                      </span>
+                      {savingOutreach ? "Saving..." : "Save Edits"}
+                    </Button>
                     <Button variant="secondary" size="sm" onClick={handleDiscard}>Discard</Button>
                     <Button variant="ai" size="sm" onClick={handleSendEmail}>
                       <span className="material-symbols-outlined text-sm">send</span>
