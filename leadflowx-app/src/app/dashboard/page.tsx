@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { QueueControl } from "@/components/ui/QueueControl";
 
 interface Lead {
   id: string;
@@ -270,6 +271,11 @@ export default function DashboardPage() {
           </GlassCard>
         ))}
       </div>
+
+      {/* AI Processing Queue */}
+      <GlassCard>
+        <QueueControl />
+      </GlassCard>
 
       {leads.length === 0 && (
         <GlassCard className="flex flex-col items-center justify-center py-16 text-center">

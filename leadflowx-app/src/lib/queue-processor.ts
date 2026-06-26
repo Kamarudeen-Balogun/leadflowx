@@ -1,0 +1,229 @@
+import { prisma } from "./prisma";
+import { enrichLead, scoreIntent, draftOutreach } from "./ai-agent";
+
+const MAX_CONCURRENT = 3;
+const MAX_ATTEMPTS = 2;
+
+let processing = false;
+
+export async function enqueueLead(leadId: string, priority = 0) {
+  const existing = await prisma.processQueue.findUnique({ where: { leadId } });
+  if (existing) {
+    if (existing.status === "done" || existing.status === "processing") return existing;
+    await prisma.processQueue.update({
+      where: { id: existing.id },
+      data: { status: "pending", priority: Math.max(existing.priority, priority) },
+    });
+    return existing;
+  }
+
+  return prisma.processQueue.create({
+    data: { leadId, priority },
+  });
+}
+
+export async function getQueueStatus() {
+  const [pending, processingCount, done, failed] = await Promise.all([
+    prisma.processQueue.count({ where: { status: "pending" } }),
+    prisma.processQueue.count({ where: { status: "processing" } }),
+    prisma.processQueue.count({ where: { status: "done" } }),
+    prisma.processQueue.count({ where: { status: "failed" } }),
+  ]);
+
+  const recent = await prisma.processQueue.findMany({
+    where: { status: { in: ["processing", "pending"] } },
+    orderBy: { priority: "desc" },
+    take: 10,
+    include: {
+      lead: { select: { id: true, name: true, company: true, email: true, pipelineStage: true, intentScore: true } },
+    },
+  });
+
+  return { pending, processing: processingCount, done, failed, recent };
+}
+
+export async function processQueue() {
+  if (processing) return { skipped: true, reason: "already processing" };
+  processing = true;
+
+  const results = { processed: 0, succeeded: 0, failed: 0 };
+
+  try {
+    while (true) {
+      const batch = await prisma.processQueue.findMany({
+        where: { status: "pending" },
+        orderBy: [{ priority: "desc" }, { enqueuedAt: "asc" }],
+        take: MAX_CONCURRENT,
+      });
+
+      if (batch.length === 0) break;
+
+      const promises = batch.map((item) => processOne(item).then((r) => {
+        if (r.success) results.succeeded++;
+        else results.failed++;
+        results.processed++;
+      }));
+
+      await Promise.allSettled(promises);
+    }
+  } finally {
+    processing = false;
+  }
+
+  return results;
+}
+
+async function processOne(queueItem: { id: string; leadId: string; attempts: number }) {
+  await prisma.processQueue.update({
+    where: { id: queueItem.id },
+    data: { status: "processing", startedAt: new Date(), attempts: queueItem.attempts + 1 },
+  });
+
+  const lead = await prisma.lead.findUnique({ where: { id: queueItem.leadId } });
+  if (!lead || lead.unsubscribed) {
+    await prisma.processQueue.update({
+      where: { id: queueItem.id },
+      data: { status: "done", completedAt: new Date() },
+    });
+    return { success: true };
+  }
+
+  try {
+    const leadInput = {
+      name: lead.name,
+      company: lead.company || "Unknown",
+      email: lead.email,
+      title: lead.title || undefined,
+      linkedin: lead.linkedin || undefined,
+      bio: lead.bio || undefined,
+      notes: lead.notes || undefined,
+      industry: lead.industry || undefined,
+      companySize: lead.companySize || undefined,
+      companyWebsite: lead.companyWebsite || undefined,
+      interests: lead.interests || undefined,
+      phone: lead.phone || undefined,
+      location: lead.location || undefined,
+    };
+
+    // Step 1: Enrich
+    if (!lead.aiContextSummary) {
+      const enriched = await enrichLead(leadInput);
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          aiContextSummary: enriched.contextSummary,
+          aiSignals: JSON.stringify(enriched.signals),
+          aiResearchData: enriched.researchData,
+          pipelineStage: "AI_QUALIFYING",
+          aiProcessing: false,
+        },
+      });
+      lead.aiContextSummary = enriched.contextSummary;
+      lead.aiSignals = JSON.stringify(enriched.signals);
+    }
+
+    // Step 2: Score
+    if (lead.intentScore === 0) {
+      const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : [];
+      const scored = await scoreIntent({
+        name: lead.name,
+        company: lead.company || "Unknown",
+        title: lead.title || undefined,
+        contextSummary: lead.aiContextSummary || "",
+        signals,
+        researchData: lead.aiResearchData || "",
+        bio: lead.bio || undefined,
+        industry: lead.industry || undefined,
+        companySize: lead.companySize || undefined,
+      });
+
+      let newStage = lead.pipelineStage;
+      if (scored.score >= 80) newStage = "HIGH_INTENT";
+      else if (scored.score >= 50) newStage = "AI_QUALIFYING";
+      else newStage = "INBOUND";
+
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: { intentScore: scored.score, pipelineStage: newStage },
+      });
+      lead.intentScore = scored.score;
+      lead.pipelineStage = newStage;
+    }
+
+    // Step 3: Draft (if high intent)
+    if (lead.intentScore >= 80 && !lead.outreachSubject) {
+      const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : [];
+      const drafted = await draftOutreach({
+        name: lead.name,
+        company: lead.company || "Unknown",
+        title: lead.title || undefined,
+        contextSummary: lead.aiContextSummary || "",
+        signals,
+        researchData: lead.aiResearchData || "",
+        bio: lead.bio || undefined,
+        interests: lead.interests || undefined,
+        industry: lead.industry || undefined,
+      });
+
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          outreachSubject: drafted.subject,
+          outreachBody: drafted.body,
+          outreachConfidence: drafted.confidence,
+        },
+      });
+    }
+
+    // Notification for high-intent
+    if (lead.intentScore >= 80) {
+      const existing = await prisma.notification.findFirst({ where: { leadId: lead.id, type: "high_intent" } });
+      if (!existing) {
+        await prisma.notification.create({
+          data: {
+            type: "high_intent",
+            title: "High Intent Lead Ready",
+            message: `${lead.name} (${lead.company}) scored ${lead.intentScore}/100. Outreach draft ready for review.`,
+            leadId: lead.id,
+          },
+        });
+      }
+    }
+
+    await prisma.processQueue.update({
+      where: { id: queueItem.id },
+      data: { status: "done", completedAt: new Date() },
+    });
+
+    return { success: true };
+  } catch (error: any) {
+    const attempts = queueItem.attempts + 1;
+    const isFinal = attempts >= MAX_ATTEMPTS;
+
+    await prisma.processQueue.update({
+      where: { id: queueItem.id },
+      data: {
+        status: isFinal ? "failed" : "pending",
+        lastError: error.message,
+        ...(isFinal && { completedAt: new Date() }),
+      },
+    });
+
+    return { success: false, error: error.message };
+  }
+}
+
+// Auto-process toggle
+export async function getAutoProcess(): Promise<boolean> {
+  const setting = await prisma.appSettings.findUnique({ where: { key: "auto_process" } });
+  return setting?.value === "true";
+}
+
+export async function setAutoProcess(enabled: boolean) {
+  await prisma.appSettings.upsert({
+    where: { key: "auto_process" },
+    update: { value: enabled ? "true" : "false" },
+    create: { key: "auto_process", value: enabled ? "true" : "false" },
+  });
+  return enabled;
+}

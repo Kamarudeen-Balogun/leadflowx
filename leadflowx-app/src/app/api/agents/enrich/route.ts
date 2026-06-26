@@ -4,7 +4,7 @@ import { enrichLead } from "@/lib/ai-agent";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { leadId, name, company, email, title, linkedin } = body;
+  const { leadId, name, company, email, title, linkedin, companyWebsite } = body;
 
   if (!leadId && !name) {
     return NextResponse.json({ error: "leadId or name is required" }, { status: 400 });
@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
     email: lead?.email || email,
     title: lead?.title || title,
     linkedin: lead?.linkedin || linkedin,
+    companyWebsite: companyWebsite || undefined,
   };
 
   const actionId = `action-${Date.now()}`;
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
         data: {
           aiContextSummary: result.contextSummary,
           aiSignals: JSON.stringify(result.signals),
+          aiResearchData: result.researchData,
           aiProcessing: false,
           pipelineStage: "AI_QUALIFYING",
         },
@@ -74,6 +76,7 @@ export async function POST(request: NextRequest) {
       leadId: lead?.id,
       contextSummary: result.contextSummary,
       signals: result.signals,
+      researchData: result.researchData,
     });
   } catch (error: any) {
     await prisma.agentAction.update({

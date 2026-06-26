@@ -4,5 +4,13 @@
       "Bash(git add *)"
     ]
   },
+  "mcpServers": {
+    "make": {
+      "url": "https://eu1.make.com/mcp/stateless",
+      "headers": {
+        "Authorization": "Bearer e2f0da75-127f-42c9-895f-a0e13f6b0ede"
+      }
+    }
+  },
   "$version": 4
 }

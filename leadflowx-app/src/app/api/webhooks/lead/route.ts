@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { triggerAgentsForLead } from "@/app/api/agents/run/route";
+import { triggerEnrichment } from "@/lib/make-webhooks";
+import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { name, email, company, source, phone, title, linkedin, location, campaignId } = body;
+  const {
+    name, email, company, source, phone, title, linkedin, location, campaignId,
+    bio, notes, industry, companySize, companyWebsite, interests,
+  } = body;
 
   if (!name || !email) {
     return NextResponse.json({ error: "name and email are required" }, { status: 400 });
@@ -45,6 +50,12 @@ export async function POST(request: NextRequest) {
         ...(linkedin && { linkedin }),
         ...(location && { location }),
         ...(campaignId && { campaignId }),
+        ...(bio && { bio }),
+        ...(notes && { notes }),
+        ...(industry && { industry }),
+        ...(companySize && { companySize }),
+        ...(companyWebsite && { companyWebsite }),
+        ...(interests && { interests }),
       },
     });
 
@@ -67,6 +78,7 @@ export async function POST(request: NextRequest) {
   const lead = await prisma.lead.create({
     data: {
       name, email, phone, title, company, location, linkedin,
+      bio, notes, industry, companySize, companyWebsite, interests,
       source: source || "WEBHOOK",
       pipelineStage: "INBOUND",
       aiProcessing: true,
@@ -83,9 +95,31 @@ export async function POST(request: NextRequest) {
     data: { type: "WEBHOOK_RECEIVED", title: `New lead via webhook: ${name}`, data: JSON.stringify(body), leadId: lead.id },
   });
 
-  // Auto-run agents if configured
+  // Enqueue for AI processing
+  await enqueueLead(lead.id, lead.intentScore >= 80 ? 10 : 5);
+
+  // If auto-process is on, trigger immediately (no Make.com delay)
+  getAutoProcess().then((autoOn) => {
+    if (autoOn) {
+      processQueue().catch((err) =>
+        console.error(`[Queue] Auto-process failed:`, err.message)
+      );
+    }
+  }).catch(() => {});
+
   triggerAgentsForLead(lead.id).catch((err) =>
     console.error(`[Webhook] Auto-run trigger failed:`, err.message)
+  );
+
+  triggerEnrichment({
+    leadId: lead.id,
+    name: lead.name,
+    company: lead.company || undefined,
+    email: lead.email,
+    title: lead.title || undefined,
+    linkedin: lead.linkedin || undefined,
+  }).catch((err) =>
+    console.error(`[Webhook] Make.com enrichment trigger failed:`, err)
   );
 
   return NextResponse.json({ status: "created", leadId: lead.id }, { status: 201 });

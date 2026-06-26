@@ -1,3 +1,5 @@
+import { smartCrawl, extractCompanyInfo } from "./crawler";
+
 const AWS_MODEL = process.env.AWS_MODEL || "";
 const AWS_API_KEY = process.env.AWS_API_KEY || "";
 const AWS_BASE_URL = process.env.AWS_BASE_URL || "";
@@ -7,78 +9,236 @@ interface ChatMessage {
   content: string;
 }
 
-export async function callAI(messages: ChatMessage[]): Promise<string> {
+const MAX_AI_RETRIES = 2;
+const AI_RETRY_DELAY_MS = 1000;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES): Promise<string> {
   if (!AWS_BASE_URL || !AWS_API_KEY) {
     throw new Error("AI provider not configured. Set AWS_BASE_URL and AWS_API_KEY in .env");
   }
 
-  const response = await fetch(AWS_BASE_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${AWS_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: AWS_MODEL,
-      messages,
-      temperature: 0.7,
-      max_tokens: 2048,
-    }),
-  });
+  for (let attempt = 1; attempt <= retries + 1; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60000);
 
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`AI provider error (${response.status}): ${error}`);
+      const response = await fetch(AWS_BASE_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${AWS_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: AWS_MODEL,
+          messages,
+          temperature: 0.7,
+          max_tokens: 2048,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const error = await response.text();
+        if (attempt <= retries) {
+          console.log(`[AI] Attempt ${attempt} failed (${response.status}), retrying...`);
+          await sleep(AI_RETRY_DELAY_MS * attempt);
+          continue;
+        }
+        throw new Error(`AI provider error (${response.status}): ${error}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content || data.message?.content?.[0]?.text || "";
+      if (content) return content;
+
+      if (attempt <= retries) {
+        console.log(`[AI] Attempt ${attempt} returned empty, retrying...`);
+        await sleep(AI_RETRY_DELAY_MS * attempt);
+        continue;
+      }
+
+      throw new Error("AI returned empty response after retries");
+    } catch (error: any) {
+      if (attempt <= retries && error.name !== "AbortError") {
+        console.log(`[AI] Attempt ${attempt} error: ${error.message}, retrying...`);
+        await sleep(AI_RETRY_DELAY_MS * attempt);
+        continue;
+      }
+      throw error;
+    }
   }
 
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || data.message?.content?.[0]?.text || "";
+  throw new Error("AI call failed after all retries");
 }
 
-export async function enrichLead(leadData: {
+function parseJSON(response: string): any {
+  const cleaned = response.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try { return JSON.parse(match[0]); } catch {}
+    }
+    return null;
+  }
+}
+
+function guessCompanyDomain(company: string): string | null {
+  const cleaned = company.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!cleaned || cleaned.length < 2) return null;
+  return `https://www.${cleaned}.com`;
+}
+
+// =============================================
+// LEAD DATA TYPE — all fields the AI can use
+// =============================================
+
+export interface LeadInput {
   name: string;
   company: string;
   email: string;
   title?: string;
   linkedin?: string;
-}): Promise<{ contextSummary: string; signals: string[] }> {
+  bio?: string;
+  notes?: string;
+  industry?: string;
+  companySize?: string;
+  companyWebsite?: string;
+  interests?: string;
+  phone?: string;
+  location?: string;
+}
+
+function buildLeadProfile(lead: LeadInput): string {
+  const parts: string[] = [];
+
+  parts.push(`PERSON: ${lead.name}${lead.title ? `, ${lead.title}` : ""}`);
+  if (lead.company) parts.push(`COMPANY: ${lead.company}`);
+  if (lead.industry) parts.push(`INDUSTRY: ${lead.industry}`);
+  if (lead.companySize) parts.push(`COMPANY SIZE: ${lead.companySize}`);
+  if (lead.location) parts.push(`LOCATION: ${lead.location}`);
+  if (lead.bio) parts.push(`LEAD BIO: ${lead.bio}`);
+  if (lead.interests) parts.push(`INTERESTS: ${lead.interests}`);
+  if (lead.linkedin) parts.push(`LINKEDIN: ${lead.linkedin}`);
+  if (lead.notes) parts.push(`NOTES: ${lead.notes}`);
+
+  return parts.join("\n");
+}
+
+// =============================================
+// ENRICHMENT — Research + AI analysis
+// =============================================
+
+export async function enrichLead(leadData: LeadInput): Promise<{
+  contextSummary: string;
+  signals: string[];
+  researchData: string;
+}> {
+  let websiteContent = "";
+  let companyInfo: ReturnType<typeof extractCompanyInfo> = {};
+  let crawledUrl = "";
+
+  // Step 1: Crawl company website (with retries + fallback)
+  const domain = leadData.companyWebsite
+    ? (leadData.companyWebsite.startsWith("http") ? leadData.companyWebsite : `https://${leadData.companyWebsite}`)
+    : guessCompanyDomain(leadData.company);
+
+  if (domain) {
+    const crawlResult = await smartCrawl(domain, leadData.company);
+    if (crawlResult.success && crawlResult.markdown) {
+      websiteContent = crawlResult.markdown.slice(0, 4000);
+      crawledUrl = crawlResult.url || domain;
+      companyInfo = extractCompanyInfo(crawlResult.markdown);
+    }
+  }
+
+  // Step 2: Build the full research prompt
+  const websiteSection = websiteContent
+    ? `\n\nCOMPANY WEBSITE CONTENT (from ${crawledUrl}):\n${websiteContent}`
+    : "\n\n[Website not available — analyze based on provided data only]";
+
+  const techSection = companyInfo.techStack?.length
+    ? `\n\nDETECTED TECH STACK: ${companyInfo.techStack.join(", ")}`
+    : "";
+
+  const hiringSection = companyInfo.hiring
+    ? "\n\nHIRING SIGNAL: Company appears to be actively hiring"
+    : "";
+
+  const productsSection = companyInfo.products?.length
+    ? `\n\nPRODUCTS/SERVICES: ${companyInfo.products.join("; ")}`
+    : "";
+
+  // Step 3: Deep AI analysis
   const result = await callAI([
     {
       role: "system",
-      content: `You are a B2B sales intelligence analyst. Given lead information, generate:
-1. A concise context summary (2-3 sentences) about the lead's likely needs, buying signals, and fit.
-2. An array of 2-4 signal tags (short phrases like "Enterprise Buyer", "Tech Stack Match", "Funding Signal").
+      content: `You are a senior B2B sales intelligence researcher. Your job is to deeply analyze a lead and produce actionable intelligence that will be used to score their intent and write personalized outreach.
 
-Respond in valid JSON format:
-{"contextSummary": "...", "signals": ["...", "..."]}`,
+Analyze ALL available data and produce:
+
+1. **contextSummary** (4-6 sentences): Who is this person? What does their company do? What are their likely pain points, current projects, or needs? What signals indicate they might be a good fit for our services? Be SPECIFIC — reference actual data from their website, their role, their industry, their bio.
+
+2. **signals** (4-8 signal tags): Short phrases capturing key intelligence. Examples:
+   - "Hiring Engineers" — if website mentions job openings
+   - "Series A Funded" — if recent funding detected
+   - "Tech Stack: React + AWS" — from website analysis
+   - "Enterprise Buyer" — based on title/company size
+   - "Pain Point: Scaling Infrastructure" — inferred from company stage
+   - "Looking for Automation" — if website mentions manual processes
+   - "Decision Maker" — C-level, VP, Director
+   - "Budget Authority" — based on seniority
+   - "Project: [specific project]" — if mentioned on website
+   - "Potential Customer" — if they could use our product
+   - "Needs to Hire" — if they're hiring for roles we fill
+
+3. **researchData** (3-4 sentences): Raw factual findings from website research — what the company does, their size, industry, notable projects, clients, recent news, tech stack. This is factual, not interpretive.
+
+Think about WHY this person would buy from us:
+- Are they working on a project we can help with?
+- Are they hiring for a role we could fill?
+- Are they a potential customer for our product?
+- Do they have a problem we can solve?
+- Is their company growing and need our services?
+
+Respond in valid JSON: {"contextSummary": "...", "signals": ["...", "..."], "researchData": "..."}`,
     },
     {
       role: "user",
-      content: `Analyze this B2B lead:
-Name: ${leadData.name}
-Title: ${leadData.title || "Unknown"}
-Company: ${leadData.company || "Unknown"}
-Email: ${leadData.email}
-LinkedIn: ${leadData.linkedin || "Not available"}
+      content: `Research this B2B lead:
 
-Provide your analysis in the specified JSON format.`,
+${buildLeadProfile(leadData)}${techSection}${hiringSection}${productsSection}${websiteSection}
+
+Provide deep, actionable intelligence. Be specific — don't be generic.`,
     },
   ]);
 
-  try {
-    const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+  const parsed = parseJSON(result);
+  if (parsed) {
     return {
       contextSummary: parsed.contextSummary || "Analysis pending.",
       signals: parsed.signals || [],
-    };
-  } catch {
-    return {
-      contextSummary: result || "Analysis could not be parsed.",
-      signals: [],
+      researchData: parsed.researchData || "",
     };
   }
+
+  return {
+    contextSummary: result.slice(0, 500) || "Analysis could not be parsed.",
+    signals: [],
+    researchData: "",
+  };
 }
+
+// =============================================
+// INTENT SCORING — Evidence-based
+// =============================================
 
 export async function scoreIntent(leadData: {
   name: string;
@@ -86,43 +246,81 @@ export async function scoreIntent(leadData: {
   title?: string;
   contextSummary?: string;
   signals?: string[];
+  researchData?: string;
+  bio?: string;
+  industry?: string;
+  companySize?: string;
 }): Promise<{ score: number; reasoning: string }> {
   const result = await callAI([
     {
       role: "system",
-      content: `You are a B2B lead intent scorer. Given lead data and AI context, assign an intent score from 0-100.
+      content: `You are a B2B lead intent scorer. Analyze ALL available data and assign a score from 0-100.
 
-Scoring criteria:
-- 90-100: Strong buying signals, direct engagement, budget authority
-- 70-89: Good fit, some engagement signals, potential budget
-- 50-69: Moderate fit, indirect signals
-- 0-49: Weak fit or no clear signals
+SCORING FRAMEWORK:
 
-Respond in valid JSON format:
-{"score": 85, "reasoning": "Brief explanation of the score"}`,
+**90-100 — Hot Lead (Act Now)**
+- Direct buying signals: requested demo, filled pricing form, responded to outreach
+- Decision maker (C-level, VP, Director) at a company that clearly needs our service
+- Company is actively hiring for roles related to our offering
+- Recent funding round = budget available
+- Specific project or pain point we can solve
+- Lead bio shows clear alignment with what we offer
+
+**70-89 — Warm Lead (High Priority)**
+- Good title fit (manager+ at relevant company)
+- Company in our target market
+- Some engagement signals
+- Growing company (hiring, expanding)
+- Tech stack overlap with our solution
+- Industry alignment
+
+**50-69 — Cool Lead (Nurture)**
+- Relevant industry but unclear need
+- Junior title but at good company
+- Generic interest signals
+- Company might benefit but no urgent trigger
+
+**0-49 — Cold Lead (Low Priority)**
+- No clear fit with our offering
+- Wrong industry or company size
+- No buying signals detected
+- Student, job seeker, or competitor
+
+IMPORTANT: Base your score on EVIDENCE, not assumptions. If data is limited, score conservatively (40-55 range).
+
+Respond in JSON: {"score": 85, "reasoning": "Specific evidence-based explanation"}`,
     },
     {
       role: "user",
-      content: `Score this lead's purchase intent:
+      content: `Score this lead:
+
 Name: ${leadData.name}
 Title: ${leadData.title || "Unknown"}
 Company: ${leadData.company || "Unknown"}
-Context: ${leadData.contextSummary || "No context available"}
-Signals: ${(leadData.signals || []).join(", ") || "None"}`,
+${leadData.industry ? `Industry: ${leadData.industry}` : ""}
+${leadData.companySize ? `Company Size: ${leadData.companySize}` : ""}
+${leadData.bio ? `Bio: ${leadData.bio}` : ""}
+
+AI Analysis: ${leadData.contextSummary || "No context"}
+Signals: ${(leadData.signals || []).join(", ") || "None"}
+Research: ${leadData.researchData || "No research data"}`,
     },
   ]);
 
-  try {
-    const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+  const parsed = parseJSON(result);
+  if (parsed) {
     return {
       score: Math.min(100, Math.max(0, parsed.score || 50)),
       reasoning: parsed.reasoning || "",
     };
-  } catch {
-    return { score: 50, reasoning: "Score could not be parsed." };
   }
+
+  return { score: 50, reasoning: "Score could not be parsed." };
 }
+
+// =============================================
+// OUTREACH DRAFTING — Hyper-personalized
+// =============================================
 
 export async function draftOutreach(leadData: {
   name: string;
@@ -130,42 +328,59 @@ export async function draftOutreach(leadData: {
   title?: string;
   contextSummary?: string;
   signals?: string[];
+  researchData?: string;
+  bio?: string;
+  interests?: string;
+  industry?: string;
 }): Promise<{ subject: string; body: string; confidence: number }> {
   const result = await callAI([
     {
       role: "system",
-      content: `You are an expert B2B sales outreach writer. Write a personalized, concise cold email for a lead.
+      content: `You are an elite B2B sales outreach specialist. Write a cold email that feels like it was written by someone who DID THEIR HOMEWORK.
 
-Rules:
-- Subject line: specific, relevant, under 50 chars
-- Body: 3-4 short paragraphs, reference specific context about the lead
-- Tone: professional but warm, not salesy
-- Include a clear, low-pressure CTA
-- Sign off as "Alex Mercer, Director of Sales at LeadFlowX"
+RULES:
+1. **Subject line** (under 50 chars): Reference something SPECIFIC — their company, a project, their industry challenge, something from their bio. NEVER use generic subjects like "Quick question" or "Following up".
 
-Respond in valid JSON format:
-{"subject": "...", "body": "...", "confidence": 85}`,
+2. **Opening** (1-2 sentences): Show you researched them. Reference their company's work, a specific challenge, their bio, or something from their website. Make them think "this person gets us."
+
+3. **Value prop** (2-3 sentences): Connect THEIR specific situation to what we offer. Reference their project, their tech stack, their industry challenge. Don't list features — show how you solve THEIR problem.
+
+4. **CTA** (1 sentence): Low-pressure, specific. Not "let's chat" — instead "Would a 15-min call next Tuesday work to walk through how [specific thing] could help [their company]?"
+
+5. **Sign off**: Alex Mercer, Director of Sales at LeadFlowX
+
+TONE: Professional but human. Like a smart colleague reaching out, not a salesperson. No buzzwords. No "I hope this email finds you well." No "synergy." No "leverage."
+
+LENGTH: Under 200 words total. Busy people don't read long emails.
+
+Respond in JSON: {"subject": "...", "body": "...", "confidence": 85}`,
     },
     {
       role: "user",
       content: `Write outreach for this lead:
-Name: ${leadData.name}
-Title: ${leadData.title || "Unknown"}
-Company: ${leadData.company || "Unknown"}
-Context: ${leadData.contextSummary || "Limited context"}
-Signals: ${(leadData.signals || []).join(", ") || "None"}`,
+
+${buildLeadProfile(leadData as LeadInput)}
+
+WHAT WE LEARNED FROM RESEARCH:
+${leadData.contextSummary || "Limited context"}
+
+KEY SIGNALS: ${(leadData.signals || []).join(", ") || "None"}
+
+RESEARCH FINDINGS:
+${leadData.researchData || "No research data available"}
+
+Write an email that shows we've done our homework. Reference SPECIFIC details about their company, their situation, or their needs.`,
     },
   ]);
 
-  try {
-    const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    const parsed = JSON.parse(cleaned);
+  const parsed = parseJSON(result);
+  if (parsed) {
     return {
       subject: parsed.subject || "Quick question",
       body: parsed.body || result,
       confidence: Math.min(100, Math.max(0, parsed.confidence || 70)),
     };
-  } catch {
-    return { subject: "Quick question", body: result, confidence: 50 };
   }
+
+  return { subject: "Quick question", body: result, confidence: 50 };
 }

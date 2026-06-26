@@ -1,107 +1,121 @@
 # LeadFlowX
 
-B2B CRM with built-in AI agents that ingest, enrich, score, and route leads. Built for the IBM AI Builders Challenge.
+Autonomous AI-powered B2B CRM that captures, enriches, scores, and drafts outreach for leads — fully automated.
 
-Sales teams spend hours researching prospects instead of selling. LeadFlowX puts AI agents directly into the data layer. When a lead enters the system, agents automatically build a context profile, assign an intent score, and draft personalized outreach. Humans only touch leads that are ready to close.
+## Architecture
 
-## What it does
+```
+External Sources (Forms, Ads, LinkedIn, Socials)
+        │
+        ▼
+┌─────────────────────────────────────────────┐
+│  Make.com Scenarios                          │
+│  1. Lead Capture (webhook, real-time)        │
+│  2. Lead Prospector (scheduled, backup)      │
+└──────────────────┬──────────────────────────┘
+                   │ POST /api/webhooks/lead
+                   ▼
+┌─────────────────────────────────────────────┐
+│  LeadFlowX (Next.js 16)                      │
+│                                              │
+│  Queue System → AI Pipeline                  │
+│    ├── Enrich (web crawl + AI analysis)      │
+│    ├── Score (intent 0-100)                  │
+│    └── Draft (personalized outreach)         │
+│                                              │
+│  SMTP Email → Sequences → Unsubscribe        │
+│  Dashboard → Notifications → Queue Control   │
+│  SQLite / PostgreSQL (Prisma)                │
+└─────────────────────────────────────────────┘
+```
 
-- Captures leads from web forms, campaigns, LinkedIn, referrals, webhooks, and Make.com
-- AI agents analyze each lead and build a context profile
-- Assigns an intent score (0 to 100) and moves leads through the pipeline
-- Drafts personalized outreach emails for high-intent leads
-- SDRs review and send with one click
+## Key Features
 
-## Tech stack
+- **AI Enrichment** — Crawls company websites (Modal Crawl4AI with direct-fetch fallback), extracts tech stack, hiring signals, products, then generates deep intelligence profiles
+- **Intent Scoring** — Evidence-based scoring (0-100) using AI analysis of lead data, website content, and buying signals
+- **Outreach Drafting** — Hyper-personalized cold emails referencing specific company details, projects, and pain points
+- **Processing Queue** — Priority-based queue with auto-process toggle, 3 concurrent processors, and retry logic
+- **SMTP Email System** — Send sequences via Gmail/Outlook with AES-256 encrypted credentials and unsubscribe compliance
+- **Dashboard Notifications** — Real-time alerts for unsubscribes, high-intent leads, and system events
+- **Make.com Integration** — MCP-connected for scenario management, 141 tools available
+- **Duplicate Detection** — Catches matching leads and stores them separately for review
+
+## Tech Stack
 
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
-| Database | SQLite (dev), PostgreSQL (prod) via Prisma ORM |
+| Database | SQLite (dev), PostgreSQL (prod) via Prisma ORM v6 |
 | AI | Any OpenAI-compatible endpoint (AWS Bedrock, proxies, etc.) |
-| Automation | Make.com scenarios |
+| Email | Nodemailer (SMTP), AES-256 encryption |
+| Crawling | Modal-hosted Crawl4AI with direct-fetch fallback |
+| Automation | Make.com MCP integration (141 tools) |
 | UI | Dark glassmorphism, Inter font, Material Symbols |
-
-## Project structure
-
-```
-leadflowx-app/             The Next.js application
-├── src/app/               Pages and API routes
-├── src/components/        Shared UI components
-├── src/lib/               Prisma client, AI agent service, mock data
-├── prisma/                Database schema and seed script
-└── docs/                  Make.com workflow guide
-
-stitch_comprehensive_ui_design_system/   HTML design references
-```
 
 ## Setup
 
 ```bash
 cd leadflowx-app
-
 npm install
-cp .env.example .env
-# Add your AI provider credentials to .env
-
-npx prisma generate
+cp .env.example .env   # Configure your API keys
 npx prisma db push
-npm run db:seed
-
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. Use ngrok for Make.com webhook testing.
 
-## Environment variables
+## Environment Variables
 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | SQLite for dev, PostgreSQL for prod |
-| `AWS_MODEL` | AI model name |
+| `AWS_BASE_URL` | AI chat completions endpoint |
 | `AWS_API_KEY` | AI provider API key |
-| `AWS_BASE_URL` | Chat completions endpoint |
-| `MAKE_WEBHOOK_SECRET` | Verifies Make.com webhooks |
+| `AWS_MODEL` | AI model name |
+| `MAKE_MCP_TOKEN` | Make.com MCP integration token |
+| `NEXT_PUBLIC_APP_URL` | Public URL (ngrok for local dev) |
+| `MODAL_CRAWLER_URL` | Web crawling service URL |
+| `ENCRYPTION_KEY` | AES-256 key for SMTP password storage |
 
-## Commands
+## API Endpoints
 
-```bash
-npm run dev          # Dev server
-npm run build        # Production build
-npm run db:seed      # Re-seed database
-npm run db:studio    # Prisma Studio (database browser)
-```
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/webhooks/lead` | POST | Create lead from external source (15 fields) |
+| `/api/agents/pipeline` | GET/POST | List unprocessed leads / Run full AI pipeline |
+| `/api/agents/enrich` | POST | Enrich lead only |
+| `/api/agents/score` | POST | Score intent only |
+| `/api/agents/draft` | POST | Draft outreach only |
+| `/api/queue` | GET/POST | Queue status / Process now / Toggle auto-process |
+| `/api/notifications` | GET/POST/PUT | Dashboard notifications |
+| `/api/unsubscribe` | GET/POST/HEAD | Unsubscribe handling |
+| `/api/email-accounts` | CRUD | Manage SMTP accounts |
+| `/api/email-accounts/test` | POST | Verify SMTP connection |
+| `/api/sequences/process` | POST | Send due sequence emails |
 
-## Lead sources
+## Lead Fields
 
-Each lead carries a source tag so you can track and test each channel:
+| Field | Required | Purpose |
+|---|---|---|
+| name | Yes | Personalization |
+| email | Yes | Contact + unsubscribe |
+| company | No | AI crawls website for research |
+| title | No | Decision-making power for scoring |
+| bio | No | Lead's own description — used by AI |
+| companyWebsite | No | AI crawls this for deep research |
+| industry | No | Market context |
+| companySize | No | Scoring factor |
+| interests | No | Shapes outreach angle |
+| linkedin, phone, location, notes, source, campaignId | No | Additional context |
 
-| Source | Where it comes from |
-|---|---|
-| `WEB_FORM` | Website contact or demo form |
-| `CAMPAIGN` | Email or marketing campaign |
-| `LINKEDIN` | LinkedIn ads or organic |
-| `REFERRAL` | Existing customer referral |
-| `CONFERENCE` | Trade show or event |
-| `COLD_OUTREACH` | Outbound prospecting |
-| `WEBHOOK` | Generic webhook |
-| `MAKE_COM` | Make.com scenario |
+## Documentation
 
-## Automation
-
-The Make.com setup is in `leadflowx-app/docs/MAKE_COM_WORKFLOW_GUIDE.md`. Five scenarios cover the complete pipeline:
-
-1. Lead capture from forms, ads, email, and webhooks
-2. AI enrichment via `/api/agents/enrich`
-3. Intent scoring via `/api/agents/score`
-4. Outreach drafting via `/api/agents/draft`
-5. Team notifications (Slack, email, SMS)
-
-The guide includes exact Make.com module configs, curl test commands for each endpoint, and ngrok setup for local testing.
+- [Make.com Workflow Guide](leadflowx-app/docs/MAKE_COM_WORKFLOW_GUIDE.md) — Scenario architecture and data flow
+- [Make.com Setup Guide](leadflowx-app/docs/MAKE_COM_SETUP_GUIDE.md) — Configuration, testing, and troubleshooting
 
 ## CI/CD
 
-GitHub Actions pipeline in `.github/workflows/ci.yml` runs type checking and build verification on every push and pull request to `main`.
+GitHub Actions in `.github/workflows/ci.yml` runs type checking and build verification on every push and PR.
 
 ## License
 

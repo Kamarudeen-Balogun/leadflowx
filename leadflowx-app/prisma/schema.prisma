@@ -34,11 +34,19 @@ model Lead {
   company          String?
   location         String?
   linkedin         String?
+  bio              String?
+  notes            String?
+  industry         String?
+  companySize      String?
+  companyWebsite   String?
+  interests        String?
   source           LeadSource    @default(WEB_FORM)
   pipelineStage    PipelineStage @default(INBOUND)
   intentScore      Int           @default(0)
   aiContextSummary String?
   aiSignals        String        @default("[]")
+  aiResearchData   String?
+  aiBio            String?
   outreachSubject  String?
   outreachBody     String?
   outreachConfidence Int?
@@ -59,6 +67,8 @@ model Lead {
 
   events       Event[]
   agentActions AgentAction[]
+  unsubscribes Unsubscribe[]
+  queueItem    ProcessQueue?
 
   @@index([source])
   @@index([pipelineStage])
@@ -248,6 +258,8 @@ model Unsubscribe {
   reason      String?
   unsubscribedAt DateTime @default(now())
 
+  lead Lead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
   @@index([email])
   @@map("unsubscribes")
 }
@@ -259,4 +271,37 @@ model AppSettings {
   updatedAt   DateTime @updatedAt
 
   @@map("app_settings")
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  type        String   // unsubscribe, high_intent, system, error
+  title       String
+  message     String
+  leadId      String?
+  data        String?  // JSON extra data
+  read        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([type])
+  @@index([read])
+  @@map("notifications")
+}
+
+model ProcessQueue {
+  id          String   @id @default(cuid())
+  leadId      String   @unique
+  status      String   @default("pending") // pending, processing, done, failed
+  priority    Int      @default(0) // higher = processed first
+  attempts    Int      @default(0)
+  lastError   String?
+  enqueuedAt  DateTime @default(now())
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([priority])
+  @@map("process_queue")
 }

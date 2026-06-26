@@ -1,14 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { NewLeadModal } from "@/components/ui/NewLeadModal";
 import { NotificationPanel } from "@/components/ui/NotificationPanel";
-import { notifications } from "@/lib/mock-data";
 
 export function TopNav() {
   const [showNewLead, setShowNewLead] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const fetchUnread = useCallback(async () => {
+    try {
+      const res = await fetch("/api/notifications?unread=true");
+      if (res.ok) {
+        const data = await res.json();
+        setUnreadCount(data.unreadCount ?? 0);
+      }
+    } catch {
+      // silently fail — badge just stays at 0
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => clearInterval(interval);
+  }, [fetchUnread]);
 
   return (
     <>

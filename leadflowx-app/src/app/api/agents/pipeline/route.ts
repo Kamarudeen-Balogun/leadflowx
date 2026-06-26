@@ -1,0 +1,229 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
+
+// GET: List leads ready for processing (for Make.com polling)
+export async function GET(request: NextRequest) {
+  const stage = request.nextUrl.searchParams.get("stage") || "INBOUND";
+
+  const leads = await prisma.lead.findMany({
+    where: {
+      pipelineStage: stage as any,
+      unsubscribed: false,
+      ...(stage === "INBOUND" ? { aiProcessing: true } : {}),
+    },
+    take: 5,
+    orderBy: { createdAt: "asc" },
+  });
+
+  return NextResponse.json({ leads: leads.map((l) => ({
+    leadId: l.id,
+    name: l.name,
+    email: l.email,
+    company: l.company,
+    title: l.title,
+    linkedin: l.linkedin,
+    bio: l.bio,
+    industry: l.industry,
+    companySize: l.companySize,
+    companyWebsite: l.companyWebsite,
+    interests: l.interests,
+    stage: l.pipelineStage,
+    intentScore: l.intentScore,
+    aiContextSummary: l.aiContextSummary,
+  }))});
+}
+
+// POST: Run full pipeline for a lead (enrich → score → draft)
+export async function POST(request: NextRequest) {
+  const body = await request.json();
+  const { leadId, step, companyWebsite } = body;
+
+  if (!leadId) {
+    return NextResponse.json({ error: "leadId is required" }, { status: 400 });
+  }
+
+  const lead = await prisma.lead.findUnique({ where: { id: leadId } });
+  if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+
+  if (lead.unsubscribed) {
+    return NextResponse.json({ error: "Lead is unsubscribed", skipped: true });
+  }
+
+  const result: Record<string, any> = { leadId, steps: [] };
+  let researchData = lead.aiResearchData || "";
+
+  // Common lead input for AI calls
+  const leadInput = {
+    name: lead.name,
+    company: lead.company || "Unknown",
+    email: lead.email,
+    title: lead.title || undefined,
+    linkedin: lead.linkedin || undefined,
+    bio: lead.bio || undefined,
+    notes: lead.notes || undefined,
+    industry: lead.industry || undefined,
+    companySize: lead.companySize || undefined,
+    companyWebsite: companyWebsite || lead.companyWebsite || undefined,
+    interests: lead.interests || undefined,
+    phone: lead.phone || undefined,
+    location: lead.location || undefined,
+  };
+
+  // Step 1: Enrich (if not yet enriched)
+  if (!step || step === "enrich") {
+    if (!lead.aiContextSummary) {
+      try {
+        await prisma.agentAction.create({
+          data: {
+            agentType: "WEB_SCRAPER",
+            action: "ENRICHMENT",
+            status: "RUNNING",
+            input: JSON.stringify({ leadId }),
+            leadId: lead.id,
+          },
+        });
+
+        const enriched = await enrichLead(leadInput);
+
+        await prisma.lead.update({
+          where: { id: lead.id },
+          data: {
+            aiContextSummary: enriched.contextSummary,
+            aiSignals: JSON.stringify(enriched.signals),
+            aiResearchData: enriched.researchData,
+            pipelineStage: "AI_QUALIFYING",
+            aiProcessing: false,
+          },
+        });
+
+        result.steps.push({
+          step: "enrich",
+          status: "done",
+          contextSummary: enriched.contextSummary,
+          signals: enriched.signals,
+        });
+        lead.aiContextSummary = enriched.contextSummary;
+        lead.aiSignals = JSON.stringify(enriched.signals);
+        lead.pipelineStage = "AI_QUALIFYING";
+        researchData = enriched.researchData;
+      } catch (error: any) {
+        result.steps.push({ step: "enrich", status: "error", error: error.message });
+        // Continue to scoring even if enrichment partially fails
+        if (!lead.aiContextSummary) {
+          lead.aiContextSummary = "Enrichment failed — scoring with available data.";
+        }
+      }
+    } else {
+      result.steps.push({ step: "enrich", status: "skipped", reason: "already enriched" });
+      researchData = lead.aiResearchData || "";
+    }
+  }
+
+  // Step 2: Score intent (if not yet scored)
+  if (!step || step === "score") {
+    if (lead.intentScore === 0) {
+      try {
+        const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : (lead.aiSignals || []);
+
+        const scored = await scoreIntent({
+          name: lead.name,
+          company: lead.company || "Unknown",
+          title: lead.title || undefined,
+          contextSummary: lead.aiContextSummary || "",
+          signals,
+          researchData,
+          bio: lead.bio || undefined,
+          industry: lead.industry || undefined,
+          companySize: lead.companySize || undefined,
+        });
+
+        let newStage = lead.pipelineStage;
+        if (scored.score >= 80) newStage = "HIGH_INTENT";
+        else if (scored.score >= 50) newStage = "AI_QUALIFYING";
+        else newStage = "INBOUND";
+
+        await prisma.lead.update({
+          where: { id: lead.id },
+          data: { intentScore: scored.score, pipelineStage: newStage },
+        });
+
+        result.steps.push({ step: "score", status: "done", score: scored.score, reasoning: scored.reasoning });
+        lead.intentScore = scored.score;
+        lead.pipelineStage = newStage;
+      } catch (error: any) {
+        result.steps.push({ step: "score", status: "error", error: error.message });
+      }
+    } else {
+      result.steps.push({ step: "score", status: "skipped", reason: "already scored", score: lead.intentScore });
+    }
+  }
+
+  // Step 3: Draft outreach (if high intent and no draft yet)
+  if (!step || step === "draft") {
+    if (lead.intentScore >= 80 && !lead.outreachSubject) {
+      try {
+        const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : (lead.aiSignals || []);
+
+        const drafted = await draftOutreach({
+          name: lead.name,
+          company: lead.company || "Unknown",
+          title: lead.title || undefined,
+          contextSummary: lead.aiContextSummary || "",
+          signals,
+          researchData,
+          bio: lead.bio || undefined,
+          interests: lead.interests || undefined,
+          industry: lead.industry || undefined,
+        });
+
+        await prisma.lead.update({
+          where: { id: lead.id },
+          data: {
+            outreachSubject: drafted.subject,
+            outreachBody: drafted.body,
+            outreachConfidence: drafted.confidence,
+          },
+        });
+
+        result.steps.push({ step: "draft", status: "done", subject: drafted.subject, confidence: drafted.confidence });
+      } catch (error: any) {
+        result.steps.push({ step: "draft", status: "error", error: error.message });
+      }
+    } else {
+      result.steps.push({
+        step: "draft",
+        status: "skipped",
+        reason: lead.intentScore < 80 ? "score below 80" : "draft exists",
+      });
+    }
+  }
+
+  // Create notification for high-intent leads
+  if (lead.intentScore >= 80) {
+    const existingNotif = await prisma.notification.findFirst({
+      where: { leadId: lead.id, type: "high_intent" },
+    });
+    if (!existingNotif) {
+      await prisma.notification.create({
+        data: {
+          type: "high_intent",
+          title: "High Intent Lead Ready",
+          message: `${lead.name} (${lead.company}) scored ${lead.intentScore}/100. Outreach draft ready for review.`,
+          leadId: lead.id,
+        },
+      });
+    }
+  }
+
+  const updatedLead = await prisma.lead.findUnique({ where: { id: lead.id } });
+
+  return NextResponse.json({
+    ...result,
+    score: updatedLead?.intentScore ?? lead.intentScore,
+    stage: updatedLead?.pipelineStage ?? lead.pipelineStage,
+    name: lead.name,
+    email: lead.email,
+    company: lead.company,
+  });
+}
