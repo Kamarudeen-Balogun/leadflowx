@@ -21,6 +21,11 @@ interface Settings {
   webhookUrl: string;
   highIntentTarget: number;
   enrichmentRateTarget: number;
+  notifyEmailReply: boolean;
+  notifyPositiveReply: boolean;
+  notifyNegativeReply: boolean;
+  notifySequenceComplete: boolean;
+  notifyDailyDigest: boolean;
 }
 
 const defaultSettings: Settings = {
@@ -38,6 +43,11 @@ const defaultSettings: Settings = {
   webhookUrl: "",
   highIntentTarget: 10,
   enrichmentRateTarget: 80,
+  notifyEmailReply: true,
+  notifyPositiveReply: true,
+  notifyNegativeReply: true,
+  notifySequenceComplete: false,
+  notifyDailyDigest: false,
 };
 
 export default function SettingsPage() {
@@ -53,7 +63,7 @@ export default function SettingsPage() {
         const data = await res.json();
         setSettings((prev) => {
           const merged = { ...prev };
-          const boolKeys: (keyof Settings)[] = ["autoEnrich", "autoOutreach", "pushNotifications", "darkMode"];
+          const boolKeys: (keyof Settings)[] = ["autoEnrich", "autoOutreach", "pushNotifications", "darkMode", "notifyEmailReply", "notifyPositiveReply", "notifyNegativeReply", "notifySequenceComplete", "notifyDailyDigest"];
           const numKeys: (keyof Settings)[] = ["intentThreshold", "highIntentTarget", "enrichmentRateTarget"];
           for (const key of Object.keys(merged) as (keyof Settings)[]) {
             if (key in data) {
@@ -266,6 +276,51 @@ export default function SettingsPage() {
                 <p className="text-xs text-text-secondary">Receive alerts for high-intent leads and agent actions</p>
               </div>
               <Toggle enabled={settings.pushNotifications} onChange={(v) => update("pushNotifications", v)} />
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* Email Reply Notifications */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-secondary-light text-lg">mail</span>
+            Email Reply Notifications
+          </h2>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">All Email Replies</p>
+                <p className="text-xs text-text-secondary">Notify when leads reply to any email</p>
+              </div>
+              <Toggle enabled={settings.notifyEmailReply} onChange={(v) => update("notifyEmailReply", v)} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Positive Replies</p>
+                <p className="text-xs text-text-secondary">Notify when leads show interest or want to move forward</p>
+              </div>
+              <Toggle enabled={settings.notifyPositiveReply} onChange={(v) => update("notifyPositiveReply", v)} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Negative Replies</p>
+                <p className="text-xs text-text-secondary">Notify when leads are not interested or respond negatively</p>
+              </div>
+              <Toggle enabled={settings.notifyNegativeReply} onChange={(v) => update("notifyNegativeReply", v)} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Sequence Complete</p>
+                <p className="text-xs text-text-secondary">Notify when an email sequence finishes</p>
+              </div>
+              <Toggle enabled={settings.notifySequenceComplete} onChange={(v) => update("notifySequenceComplete", v)} />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Daily Digest</p>
+                <p className="text-xs text-text-secondary">Receive a daily summary of all lead activity</p>
+              </div>
+              <Toggle enabled={settings.notifyDailyDigest} onChange={(v) => update("notifyDailyDigest", v)} />
             </div>
           </div>
         </GlassCard>
