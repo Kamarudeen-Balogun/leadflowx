@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <!-- Background circle -->
+  <circle cx="20" cy="20" r="20" fill="url(#logo-gradient)"/>
+
+  <!-- Flow lines representing lead flow -->
+  <path d="M12 20C12 16 15 13 20 13C25 13 28 16 28 20" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M12 20C12 24 15 27 20 27C25 27 28 24 28 20" stroke="white" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.6"/>
+
+  <!-- AI spark/center dot -->
+  <circle cx="20" cy="20" r="3" fill="white"/>
+
+  <!-- Connection dots -->
+  <circle cx="12" cy="20" r="2" fill="white" opacity="0.8"/>
+  <circle cx="28" cy="20" r="2" fill="white" opacity="0.8"/>
+
+  <defs>
+    <linearGradient id="logo-gradient" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+</svg>

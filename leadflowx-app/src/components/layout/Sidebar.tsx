@@ -32,8 +32,8 @@ export function Sidebar() {
     <aside className="fixed left-0 top-0 bottom-0 w-sidebar bg-surface-container border-r border-border-subtle flex flex-col z-40">
       <div className="p-6 border-b border-border-subtle">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-            <span className="material-symbols-outlined text-white text-lg">bolt</span>
+          <div className="w-9 h-9 flex items-center justify-center">
+            <img src="/logo.svg" alt="LeadFlowX" className="w-9 h-9" />
           </div>
           <span className="text-headline-lg font-bold tracking-tight">LeadFlowX</span>
         </div>
