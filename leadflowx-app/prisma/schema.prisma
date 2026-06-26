@@ -203,6 +203,7 @@ model EmailSequence {
   id              String   @id @default(cuid())
   leadId          String
   status          String   @default("draft")
+  sendMode        String   @default("automated")
   templateStyle   String   @default("professional")
   intervalValue   Int      @default(2)
   intervalUnit    String   @default("days")

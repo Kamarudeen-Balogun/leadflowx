@@ -133,6 +133,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [editIntervalUnit, setEditIntervalUnit] = useState<string>("days");
   const [savingInterval, setSavingInterval] = useState(false);
 
+  // Send mode state
+  const [sendMode, setSendMode] = useState<string>("automated");
+
   // Sequence builder state
   const [builderStyle, setBuilderStyle] = useState<string>("professional");
   const [builderIntervalValue, setBuilderIntervalValue] = useState<number>(1);
@@ -438,11 +441,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "activate" }),
+        body: JSON.stringify({ action: "activate", sendMode }),
       });
       if (!res.ok) throw new Error("Failed to activate sequence");
       await fetchSequence();
-      setToast({ message: "Sequence activated", icon: "schedule_send", variant: "success" });
+      setToast({ message: sendMode === "automated" ? "Sequence activated — first email sending now" : "Sequence activated — send emails manually", icon: "schedule_send", variant: "success" });
     } catch {
       setToast({ message: "Failed to activate sequence", icon: "error", variant: "info" });
     } finally {
@@ -1244,6 +1247,29 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 )}
 
+                {/* Send mode toggle */}
+                <div className="flex items-center gap-3 bg-bg-deep rounded-lg border border-border-subtle p-3">
+                  <span className="material-symbols-outlined text-sm text-text-secondary">send</span>
+                  <span className="text-xs font-medium text-text-secondary">Send Mode:</span>
+                  <div className="flex gap-1 bg-surface-container-highest rounded-lg p-0.5">
+                    <button
+                      onClick={() => setSendMode("automated")}
+                      className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all ${sendMode === "automated" ? "bg-primary text-white shadow" : "text-text-secondary hover:text-text-primary"}`}
+                    >
+                      Automated
+                    </button>
+                    <button
+                      onClick={() => setSendMode("manual")}
+                      className={`text-xs px-3 py-1.5 rounded-md font-medium transition-all ${sendMode === "manual" ? "bg-primary text-white shadow" : "text-text-secondary hover:text-text-primary"}`}
+                    >
+                      Manual
+                    </button>
+                  </div>
+                  <span className="text-xs text-text-secondary ml-auto">
+                    {sendMode === "automated" ? "Emails send automatically on interval" : "Click Send for each email"}
+                  </span>
+                </div>
+
                 {/* Action buttons */}
                 <div className="flex gap-3 pt-2">
                   <Button variant="ai" size="sm" onClick={handleRegenerateSequence} disabled={sequenceLoading}>
@@ -1357,7 +1383,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           <ConfirmModal
             isOpen={showActivateModal}
             title="Activate Sequence"
-            message="This will schedule all emails in the sequence for delivery. Once activated, emails will be sent according to the configured intervals. Are you sure?"
+            message={sendMode === "automated" ? "This will activate the sequence and send the first email immediately. Subsequent emails will be sent automatically based on the configured interval." : "This will activate the sequence. You will need to manually click Send for each email."}
             confirmLabel="Activate"
             variant="info"
             onConfirm={handleActivateSequence}

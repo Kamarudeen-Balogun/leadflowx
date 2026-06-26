@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { callAI } from "@/lib/ai-agent";
+import { sendEmail } from "@/lib/email-sender";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,6 +16,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return NextResponse.json({
     id: sequence.id,
     status: sequence.status,
+    sendMode: sequence.sendMode,
     templateStyle: sequence.templateStyle,
     intervalValue: sequence.intervalValue,
     intervalUnit: sequence.intervalUnit,
@@ -109,6 +111,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   return NextResponse.json({
     id: sequence.id,
     status: sequence.status,
+    sendMode: sequence.sendMode,
     templateStyle: sequence.templateStyle,
     intervalValue: sequence.intervalValue,
     intervalUnit: sequence.intervalUnit,
@@ -127,7 +130,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!sequence) return NextResponse.json({ error: "No sequence found" }, { status: 404 });
 
   // Update sequence settings
-  if (body.templateStyle || body.intervalValue || body.intervalUnit || body.emailAccountId || body.senderName) {
+  if (body.templateStyle || body.intervalValue || body.intervalUnit || body.emailAccountId || body.senderName || body.sendMode) {
     await prisma.emailSequence.update({
       where: { id: sequence.id },
       data: {
@@ -138,6 +141,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         ...(body.senderName && { senderName: body.senderName }),
         ...(body.senderTitle && { senderTitle: body.senderTitle }),
         ...(body.senderCompany && { senderCompany: body.senderCompany }),
+        ...(body.sendMode && { sendMode: body.sendMode }),
       },
     });
   }
@@ -155,33 +159,78 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   // Activate sequence
   if (body.action === "activate") {
+    const sendMode = body.sendMode || sequence.sendMode || "automated";
+
     await prisma.emailSequence.update({
       where: { id: sequence.id },
-      data: { status: "active" },
+      data: { status: "active", sendMode },
     });
-    await prisma.sequenceEmail.updateMany({
+
+    const firstEmail = await prisma.sequenceEmail.findFirst({
       where: { sequenceId: sequence.id, step: 1 },
-      data: { status: "ready" },
     });
+
+    if (firstEmail && sendMode === "automated") {
+      const lead = await prisma.lead.findUnique({ where: { id } });
+      if (lead) {
+        const htmlBody = firstEmail.htmlBody || `<p>${firstEmail.body.replace(/\n/g, "<br>")}</p>`;
+        const result = await sendEmail({
+          to: lead.email,
+          subject: firstEmail.subject,
+          html: htmlBody,
+          accountId: sequence.emailAccountId || undefined,
+          leadId: lead.id,
+          sequenceId: sequence.id,
+          sequenceEmailId: firstEmail.id,
+        });
+
+        if (result.success) {
+          await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "sent", sentAt: new Date() } });
+          const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: sequence.id, step: 2, status: "draft" } });
+          if (nextEmail) {
+            const intervalMs = getIntervalMs(nextEmail.intervalValue || sequence.intervalValue, nextEmail.intervalUnit || sequence.intervalUnit);
+            await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
+          }
+        } else {
+          await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "failed" } });
+        }
+      }
+    } else if (firstEmail) {
+      await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "ready" } });
+    }
   }
 
-  // Send specific email
+  // Send specific email (manual send — actually delivers via SMTP)
   if (body.action === "send" && body.emailId) {
-    await prisma.sequenceEmail.update({
-      where: { id: body.emailId },
-      data: { status: "sent", sentAt: new Date() },
-    });
+    const email = await prisma.sequenceEmail.findUnique({ where: { id: body.emailId } });
+    const seq = email ? await prisma.emailSequence.findUnique({ where: { id: email.sequenceId } }) : null;
+    const lead = seq ? await prisma.lead.findUnique({ where: { id: seq.leadId } }) : null;
 
-    const sentEmail = await prisma.sequenceEmail.findUnique({ where: { id: body.emailId } });
-    if (sentEmail) {
-      const nextEmail = await prisma.sequenceEmail.findFirst({
-        where: { sequenceId: sequence.id, step: { gt: sentEmail.step }, status: "draft" },
+    if (email && lead && seq) {
+      const htmlBody = email.htmlBody || `<p>${email.body.replace(/\n/g, "<br>")}</p>`;
+      const result = await sendEmail({
+        to: lead.email,
+        subject: email.subject,
+        html: htmlBody,
+        accountId: seq.emailAccountId || undefined,
+        leadId: lead.id,
+        sequenceId: seq.id,
+        sequenceEmailId: email.id,
       });
-      if (nextEmail) {
-        await prisma.sequenceEmail.update({
-          where: { id: nextEmail.id },
-          data: { status: "ready" },
-        });
+
+      if (result.success) {
+        await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "sent", sentAt: new Date() } });
+        if (seq.sendMode === "automated") {
+          const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: seq.id, step: { gt: email.step }, status: "draft" }, orderBy: { step: "asc" } });
+          if (nextEmail) {
+            const intervalMs = getIntervalMs(nextEmail.intervalValue || seq.intervalValue, nextEmail.intervalUnit || seq.intervalUnit);
+            await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
+          } else {
+            await prisma.emailSequence.update({ where: { id: seq.id }, data: { status: "completed" } });
+          }
+        }
+      } else {
+        await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "failed" } });
       }
     }
   }

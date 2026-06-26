@@ -107,6 +107,12 @@ export async function POST(request: NextRequest) {
         lead.aiSignals = JSON.stringify(enriched.signals);
         lead.pipelineStage = "AI_QUALIFYING";
         researchData = enriched.researchData;
+
+        // Update AgentAction to COMPLETED
+        await prisma.agentAction.updateMany({
+          where: { leadId: lead.id, agentType: "WEB_SCRAPER", status: "RUNNING" },
+          data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ contextSummary: enriched.contextSummary }) },
+        });
       } catch (error: any) {
         result.steps.push({ step: "enrich", status: "error", error: error.message });
         // Continue to scoring even if enrichment partially fails

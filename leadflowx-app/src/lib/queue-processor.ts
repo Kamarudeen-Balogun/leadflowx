@@ -121,6 +121,12 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       lead.aiContextSummary = enriched.contextSummary;
       lead.aiSignals = JSON.stringify(enriched.signals);
 
+      // Update AgentAction status to COMPLETED
+      await prisma.agentAction.updateMany({
+        where: { leadId: lead.id, agentType: "WEB_SCRAPER", status: "RUNNING" },
+        data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ contextSummary: enriched.contextSummary, signals: enriched.signals }) },
+      });
+
       await prisma.notification.create({
         data: {
           type: "system",
@@ -158,6 +164,12 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       lead.intentScore = scored.score;
       lead.pipelineStage = newStage;
 
+      // Update AgentAction status for INTENT_SCORER
+      await prisma.agentAction.updateMany({
+        where: { leadId: lead.id, agentType: "INTENT_SCORER", status: "RUNNING" },
+        data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ score: scored.score, reasoning: scored.reasoning }) },
+      });
+
       const scoreLabel = scored.score >= 80 ? "High" : scored.score >= 50 ? "Warm" : "Low";
       await prisma.notification.create({
         data: {
@@ -193,6 +205,12 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         },
       });
 
+      // Update AgentAction status for OUTREACH_DRAFTER
+      await prisma.agentAction.updateMany({
+        where: { leadId: lead.id, agentType: "OUTREACH_DRAFTER", status: "RUNNING" },
+        data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ subject: drafted.subject, confidence: drafted.confidence }) },
+      });
+
       await prisma.notification.create({
         data: {
           type: "system",
@@ -226,6 +244,12 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
     if (isFinal) {
       const lead = await prisma.lead.findUnique({ where: { id: queueItem.leadId } });
       if (lead) {
+        // Mark all running AgentActions as failed
+        await prisma.agentAction.updateMany({
+          where: { leadId: lead.id, status: "RUNNING" },
+          data: { status: "FAILED", completedAt: new Date(), output: JSON.stringify({ error: error.message }) },
+        });
+
         await prisma.notification.create({
           data: {
             type: "error",
