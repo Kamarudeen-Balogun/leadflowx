@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { triggerAgentsForLead } from "@/app/api/agents/run/route";
 import { triggerEnrichment } from "@/lib/make-webhooks";
 import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
 import {
@@ -98,7 +97,7 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // ── New lead ─────────────────────────────────────────────────────────────
+  // ── New lead ────────────────────────────────────────────────────────────
   let orgId: string | null = null;
   if (company) {
     const existingOrg = await prisma.organization.findFirst({ where: { name: company } });
@@ -109,6 +108,17 @@ export async function POST(request: NextRequest) {
         data: { id: `org-${company.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`, name: company },
       });
       orgId = org.id;
+    }
+  }
+
+  // Validate campaignId — only set if the campaign exists in DB
+  let validCampaignId: string | null = null;
+  if (campaignId) {
+    const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
+    if (campaign) {
+      validCampaignId = campaignId;
+    } else {
+      console.log(`[Webhook] campaignId "${campaignId}" not found in DB, skipping`);
     }
   }
 
@@ -123,7 +133,7 @@ export async function POST(request: NextRequest) {
       pipelineStage: "INBOUND",
       aiProcessing: true,
       organizationId: orgId,
-      campaignId,
+      campaignId: validCampaignId,
       allSources: JSON.stringify([sourceId]),
     },
   });
@@ -141,8 +151,16 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  // ── Processing pipeline (Modal crawl retry + fallback chain) ─────────────
-  // 1. Queue processor — primary path (immediate if auto_process is on)
+  // ── Processing pipeline ────────────────────────────────────────────────
+  // Retry chain for Modal crawl failures:
+  //   1. Queue processor (primary, 2 attempts with priority ordering)
+  //   2. Modal crawler (3 retries with exponential backoff)
+  //   3. Direct fetch fallback (if Modal is down)
+  //   4. Make.com enrichment (external fallback, if configured)
+  //
+  // Agent auto-run is NOT triggered here — it's available as a manual
+  // retry from the /agents page if the queue fails.
+
   await enqueueLead(lead.id, lead.intentScore >= 80 ? 10 : 5);
 
   getAutoProcess().then((autoOn) => {
@@ -153,12 +171,7 @@ export async function POST(request: NextRequest) {
     }
   }).catch(() => {});
 
-  // 2. Agent auto-run — retry path (runs enabled autoRun agents)
-  triggerAgentsForLead(lead.id).catch((err) =>
-    console.error(`[Webhook] Auto-run trigger failed:`, err.message),
-  );
-
-  // 3. Make.com enrichment — external fallback (Modal crawl via Make.com if direct fails)
+  // Make.com enrichment — external fallback (only if webhook URLs are configured)
   triggerEnrichment({
     leadId: lead.id,
     name: lead.name,

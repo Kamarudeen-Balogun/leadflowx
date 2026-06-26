@@ -2,7 +2,11 @@ import { smartCrawl, extractCompanyInfo } from "./crawler";
 
 const AWS_MODEL = process.env.AWS_MODEL || "";
 const AWS_API_KEY = process.env.AWS_API_KEY || "";
-const AWS_BASE_URL = process.env.AWS_BASE_URL || "";
+const AWS_BASE_URL_RAW = process.env.AWS_BASE_URL || "";
+// Ensure the URL ends with /chat/completions for OpenAI-compatible APIs
+const AWS_BASE_URL = AWS_BASE_URL_RAW.endsWith("/chat/completions")
+  ? AWS_BASE_URL_RAW
+  : `${AWS_BASE_URL_RAW.replace(/\/$/, "")}/chat/completions`;
 
 interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -45,7 +49,9 @@ export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES):
 
       if (!response.ok) {
         const error = await response.text();
-        if (attempt <= retries) {
+        // Don't retry client errors (4xx) — they won't resolve with retries
+        // Only retry on 5xx server errors or timeouts
+        if (response.status >= 500 && attempt <= retries) {
           console.log(`[AI] Attempt ${attempt} failed (${response.status}), retrying...`);
           await sleep(AI_RETRY_DELAY_MS * attempt);
           continue;

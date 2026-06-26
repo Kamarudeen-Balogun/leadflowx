@@ -1,10 +1,11 @@
 /**
- * Web Crawler Client with retry logic and fallbacks
+ * Web Crawler Client — single-attempt with immediate fallback
+ * No retry loops on Modal to control costs. One shot, then fallback.
  */
 
 const MODAL_CRAWLER_URL = process.env.MODAL_CRAWLER_URL || "http://localhost:8000";
-const MAX_RETRIES = 3;
-const RETRY_DELAY_MS = 2000;
+const MODAL_TIMEOUT_MS = 20000; // 20s max for Modal (fail fast)
+const FALLBACK_TIMEOUT_MS = 15000; // 15s for direct fetch
 
 export interface CrawlResult {
   success: boolean;
@@ -27,13 +28,10 @@ export interface CrawlOptions {
   screenshot?: boolean;
 }
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /**
- * Crawl a single URL with retry logic
- * Retries up to 3 times with exponential backoff
+ * Crawl a single URL via Modal — ONE attempt only, no retries.
+ * If it fails for any reason, return the error immediately.
+ * The caller (smartCrawl) handles fallback to direct fetch.
  */
 export async function crawlWebsite(url: string, options?: CrawlOptions): Promise<CrawlResult> {
   const emptyResult: CrawlResult = {
@@ -45,58 +43,38 @@ export async function crawlWebsite(url: string, options?: CrawlOptions): Promise
     word_count: 0,
   };
 
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), MODAL_TIMEOUT_MS);
 
-      const response = await fetch(`${MODAL_CRAWLER_URL}/crawl`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(process.env.MODAL_API_ID && {
-            "X-Modal-API-ID": process.env.MODAL_API_ID,
-          }),
-        },
-        body: JSON.stringify({ url, ...options }),
-        signal: controller.signal,
-      });
+    const response = await fetch(`${MODAL_CRAWLER_URL}/crawl`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(process.env.MODAL_API_ID && {
+          "X-Modal-API-ID": process.env.MODAL_API_ID,
+        }),
+      },
+      body: JSON.stringify({ url, ...options }),
+      signal: controller.signal,
+    });
 
-      clearTimeout(timeout);
+    clearTimeout(timeout);
 
-      if (!response.ok) {
-        const error = await response.text();
-        if (attempt < MAX_RETRIES) {
-          console.log(`[Crawler] Attempt ${attempt} failed (HTTP ${response.status}), retrying...`);
-          await sleep(RETRY_DELAY_MS * attempt);
-          continue;
-        }
-        return { ...emptyResult, error: `HTTP ${response.status}: ${error}` };
-      }
-
-      const result = await response.json();
-      if (result.success && result.markdown) {
-        return result;
-      }
-
-      if (attempt < MAX_RETRIES) {
-        console.log(`[Crawler] Attempt ${attempt} returned empty, retrying...`);
-        await sleep(RETRY_DELAY_MS * attempt);
-        continue;
-      }
-
-      return { ...emptyResult, error: result.error || "Empty response after retries" };
-    } catch (error: any) {
-      if (attempt < MAX_RETRIES) {
-        console.log(`[Crawler] Attempt ${attempt} error: ${error.message}, retrying...`);
-        await sleep(RETRY_DELAY_MS * attempt);
-        continue;
-      }
-      return { ...emptyResult, error: error.message || "Failed to connect to crawler" };
+    if (!response.ok) {
+      const error = await response.text();
+      return { ...emptyResult, error: `HTTP ${response.status}: ${error}` };
     }
-  }
 
-  return emptyResult;
+    const result = await response.json();
+    if (result.success && result.markdown) {
+      return result;
+    }
+
+    return { ...emptyResult, error: result.error || "Empty response from Modal" };
+  } catch (error: any) {
+    return { ...emptyResult, error: error.message || "Failed to connect to Modal crawler" };
+  }
 }
 
 /**
@@ -118,7 +96,7 @@ export async function fallbackCompanyResearch(company: string, domain?: string):
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    const timeout = setTimeout(() => controller.abort(), FALLBACK_TIMEOUT_MS);
 
     const response = await fetch(url, {
       headers: {
@@ -179,24 +157,25 @@ export async function fallbackCompanyResearch(company: string, domain?: string):
 }
 
 /**
- * Smart crawl: Try Modal first, fallback to direct fetch
+ * Smart crawl: Try Modal once. On any failure, immediately fall back to direct fetch.
+ * No retry loops — cost-conscious design.
  */
 export async function smartCrawl(url: string, company?: string): Promise<CrawlResult> {
-  // Try Modal crawler first
   const modalResult = await crawlWebsite(url);
+
   if (modalResult.success && modalResult.word_count > 50) {
     return modalResult;
   }
 
-  // Fallback to direct fetch
-  console.log(`[Crawler] Modal failed for ${url}, trying direct fetch fallback...`);
+  // Modal failed — go straight to direct fetch
+  console.log(`[Crawler] Modal failed (${modalResult.error}), using direct fetch fallback`);
   const fallbackResult = await fallbackCompanyResearch(company || "", url);
   if (fallbackResult.success) {
     return { ...fallbackResult, error: "fallback" };
   }
 
-  // Both failed — return whatever we have
-  return modalResult.word_count > 0 ? modalResult : fallbackResult;
+  // Both failed — return Modal result (has the error details)
+  return modalResult;
 }
 
 /**
