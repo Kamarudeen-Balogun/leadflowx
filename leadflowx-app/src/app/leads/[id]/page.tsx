@@ -125,6 +125,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showResponses, setShowResponses] = useState(false);
+  const [showEngageModal, setShowEngageModal] = useState(false);
+  const [selectedStyle, setSelectedStyle] = useState("professional");
+  const [selectedAccount, setSelectedAccount] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
 
   const copyToClipboard = async (text: string, field: string) => {
     try {
@@ -333,12 +337,54 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   };
 
   const handleSendEmail = () => {
-    setConfirmSend(true);
+    // Fetch email accounts if not already loaded
+    if (emailAccounts.length === 0) {
+      fetch("/api/email-accounts")
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          const accts = Array.isArray(data) ? data : [];
+          setEmailAccounts(accts);
+          if (accts.length > 0) {
+            setSelectedAccount(accts[0].id);
+          }
+        })
+        .catch(() => {});
+    }
+    setShowEngageModal(true);
   };
 
-  const confirmSendEmail = () => {
-    setConfirmSend(false);
-    setToast({ message: "Email sent to " + lead.email, icon: "send", variant: "ai" });
+  const confirmSendEmail = async () => {
+    if (!selectedAccount) {
+      setToast({ message: "Please select an email account", icon: "error", variant: "info" });
+      return;
+    }
+
+    setSendingEmail(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          templateStyle: selectedStyle,
+          emailAccountId: selectedAccount,
+          intervalValue: 2,
+          intervalUnit: "days",
+          useAI: true,
+        }),
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || "Failed to send");
+      }
+
+      setToast({ message: `Email sent to ${lead.email}`, icon: "send", variant: "success" });
+      setShowEngageModal(false);
+    } catch (err: any) {
+      setToast({ message: err.message || "Failed to send email", icon: "error", variant: "info" });
+    } finally {
+      setSendingEmail(false);
+    }
   };
 
   const handleDiscard = () => {
@@ -1545,6 +1591,100 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             onClose={() => setShowResponses(false)}
             leadId={resolved.id}
           />
+
+          {/* Engage Modal */}
+          {showEngageModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center">
+              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowEngageModal(false)} />
+              <div className="relative glass-card w-full max-w-lg p-6 mx-4 border-border-subtle shadow-2xl animate-scale-in">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-sm font-bold">
+                      {getInitials(lead.name)}
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-semibold">Send Email — {lead.name}</h2>
+                      <p className="text-xs text-text-secondary">{lead.company} • Intent: {lead.intentScore}/100</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setShowEngageModal(false)} className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
+                    <span className="material-symbols-outlined">close</span>
+                  </button>
+                </div>
+
+                {lead.outreachSubject && lead.outreachBody ? (
+                  <>
+                    <div className="bg-bg-deep rounded-lg p-4 border border-border-subtle mb-4">
+                      <p className="text-xs text-text-secondary mb-1 font-semibold">Subject:</p>
+                      <p className="text-sm font-medium mb-3">{lead.outreachSubject}</p>
+                      <p className="text-sm text-text-secondary leading-relaxed whitespace-pre-line">{lead.outreachBody}</p>
+                    </div>
+
+                    {/* Email Style Selection */}
+                    <div className="mb-4">
+                      <p className="text-xs text-text-secondary font-semibold mb-2">Email Style:</p>
+                      <div className="grid grid-cols-5 gap-2">
+                        {[
+                          { id: "professional", name: "Professional", color: "#3B82F6" },
+                          { id: "minimal", name: "Minimal", color: "#6B7280" },
+                          { id: "bold", name: "Bold", color: "#EF4444" },
+                          { id: "elegant", name: "Elegant", color: "#8B5CF6" },
+                          { id: "friendly", name: "Friendly", color: "#10B981" },
+                        ].map((style) => (
+                          <button
+                            key={style.id}
+                            onClick={() => setSelectedStyle(style.id)}
+                            className={`p-2 rounded-lg border-2 transition-all text-center ${
+                              selectedStyle === style.id
+                                ? "border-primary bg-primary/10"
+                                : "border-border-subtle hover:border-text-secondary/40"
+                            }`}
+                          >
+                            <div className="w-4 h-4 rounded-full mx-auto mb-1" style={{ background: style.color }} />
+                            <span className="text-[10px] font-medium">{style.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Email Account Selection */}
+                    {emailAccounts.length > 0 && (
+                      <div className="mb-4">
+                        <p className="text-xs text-text-secondary font-semibold mb-2">Send From:</p>
+                        <select
+                          value={selectedAccount}
+                          onChange={(e) => setSelectedAccount(e.target.value)}
+                          className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                        >
+                          {emailAccounts.map((acct: any) => (
+                            <option key={acct.id} value={acct.id}>
+                              {acct.email} ({acct.provider})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="flex gap-3">
+                      <Button variant="secondary" onClick={() => setShowEngageModal(false)} disabled={sendingEmail}>Cancel</Button>
+                      <Button variant="ai" className="flex-1 justify-center" onClick={confirmSendEmail} disabled={sendingEmail}>
+                        <span className={`material-symbols-outlined text-base ${sendingEmail ? "animate-spin" : ""}`}>
+                          {sendingEmail ? "progress_activity" : "send"}
+                        </span>
+                        {sendingEmail ? "Sending..." : "Send Now"}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center py-6">
+                    <span className="material-symbols-outlined text-4xl text-secondary/40 mb-3 block animate-spin-slow">psychology</span>
+                    <p className="text-sm text-text-secondary mb-4">No outreach draft ready yet.</p>
+                    <Button variant="primary" onClick={() => setShowEngageModal(false)}>Close</Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
