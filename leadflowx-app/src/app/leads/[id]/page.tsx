@@ -122,6 +122,25 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const copyToClipboard = async (text: string, field: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 1500);
+    } catch {
+      // Fallback for older browsers
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 1500);
+    }
+  };
   const [isDeleting, setIsDeleting] = useState(false);
   const [sequence, setSequence] = useState<SequenceData | null>(null);
   const [sequenceLoading, setSequenceLoading] = useState(false);
@@ -826,8 +845,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   ) : (
                     <span className="text-sm text-text-primary truncate">{lead.email}</span>
                   )}
-                  <button className="text-text-secondary hover:text-primary transition-colors cursor-pointer">
-                    <span className="material-symbols-outlined text-sm">content_copy</span>
+                  <button
+                    onClick={() => copyToClipboard(lead.email, "email")}
+                    className="text-text-secondary hover:text-primary transition-colors cursor-pointer relative"
+                    title="Copy email"
+                  >
+                    <span className="material-symbols-outlined text-sm">
+                      {copiedField === "email" ? "check" : "content_copy"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -839,8 +864,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   ) : (
                     <span className="text-sm text-text-primary">{lead.phone || "\u2014"}</span>
                   )}
-                  <button className="text-text-secondary hover:text-primary transition-colors cursor-pointer">
-                    <span className="material-symbols-outlined text-sm">content_copy</span>
+                  <button
+                    onClick={() => copyToClipboard(lead.phone || "", "phone")}
+                    className="text-text-secondary hover:text-primary transition-colors cursor-pointer relative"
+                    title="Copy phone"
+                  >
+                    <span className="material-symbols-outlined text-sm">
+                      {copiedField === "phone" ? "check" : "content_copy"}
+                    </span>
                   </button>
                 </div>
               </div>
