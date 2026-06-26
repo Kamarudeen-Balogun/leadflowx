@@ -56,7 +56,7 @@ async function getTransporter(accountId?: string) {
     }
   }
 
-  const password = decrypt(account.smtpPass);
+  const password = decrypt(account.smtpPass).replace(/\s+/g, ''); // Strip spaces from app passwords
 
   const transporter = nodemailer.createTransport({
     host: account.smtpHost!,

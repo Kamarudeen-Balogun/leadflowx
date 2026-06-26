@@ -21,8 +21,8 @@ export async function POST(request: NextRequest) {
   const existing = await prisma.emailAccount.findUnique({ where: { email } });
   if (existing) return NextResponse.json({ error: "Email account already exists" }, { status: 409 });
 
-  // Encrypt password before storing
-  const encryptedPass = encrypt(smtpPass);
+  // Encrypt password before storing (strip spaces from app passwords)
+  const encryptedPass = encrypt(smtpPass.replace(/\s+/g, ''));
 
   const account = await prisma.emailAccount.create({
     data: {
@@ -53,8 +53,8 @@ export async function PUT(request: NextRequest) {
     }
   }
 
-  // Encrypt new password if provided
-  const encryptedPass = smtpPass ? encrypt(smtpPass) : undefined;
+  // Encrypt new password if provided (strip spaces from app passwords)
+  const encryptedPass = smtpPass ? encrypt(smtpPass.replace(/\s+/g, '')) : undefined;
 
   const account = await prisma.emailAccount.update({
     where: { id },
