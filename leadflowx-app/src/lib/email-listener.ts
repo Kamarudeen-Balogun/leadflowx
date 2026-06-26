@@ -1,3 +1,5 @@
+export const runtime = 'nodejs';
+
 import Imap from 'imap';
 import { simpleParser } from 'mailparser';
 import { prisma } from './prisma';
