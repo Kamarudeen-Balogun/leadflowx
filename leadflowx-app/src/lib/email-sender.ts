@@ -71,6 +71,45 @@ async function getTransporter(accountId?: string) {
   return { transporter, account };
 }
 
+function wrapEmailHTML(content: string): string {
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f4f4f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:40px 20px;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
+          <tr>
+            <td style="background:linear-gradient(135deg,#3B82F6,#8B5CF6);padding:24px 32px;">
+              <table width="100%" cellpadding="0" cellspacing="0">
+                <tr>
+                  <td>
+                    <span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">LeadFlowX</span>
+                  </td>
+                  <td align="right">
+                    <span style="color:rgba(255,255,255,0.7);font-size:12px;">Autonomous CRM</span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              ${content}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 function injectUnsubscribeLink(html: string, email: string, leadId?: string): string {
   const params = new URLSearchParams({ email });
   if (leadId) params.set('leadId', leadId);
@@ -102,8 +141,14 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
   try {
     const { transporter, account } = await getTransporter(options.accountId);
 
+    // Wrap in template if not already a full HTML document
+    let html = options.html;
+    if (!html.includes('<!DOCTYPE html>') && !html.includes('<body')) {
+      html = wrapEmailHTML(html);
+    }
+
     const htmlWithUnsubscribe = injectUnsubscribeLink(
-      options.html,
+      html,
       options.to,
       options.leadId,
     );

@@ -40,7 +40,9 @@ export async function PUT(
     "name", "email", "phone", "title", "company", "location",
     "linkedin", "source", "pipelineStage", "intentScore",
     "aiContextSummary", "outreachSubject", "outreachBody",
-    "outreachConfidence", "aiProcessing",
+    "outreachConfidence", "aiProcessing", "companySize",
+    "revenue", "industry", "bio", "notes", "interests",
+    "companyWebsite",
   ];
 
   for (const field of allowedFields) {

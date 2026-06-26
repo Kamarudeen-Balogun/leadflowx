@@ -30,6 +30,13 @@ interface LeadData {
   lastActive: string | null;
   createdAt: string;
   techStack: string[];
+  industry: string | null;
+  companySize: string | null;
+  revenue: string | null;
+  bio: string | null;
+  notes: string | null;
+  interests: string | null;
+  companyWebsite: string | null;
   organization: {
     id: string;
     name: string;
@@ -109,7 +116,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
-  const [editData, setEditData] = useState({ title: "", phone: "", email: "" });
+  const [editData, setEditData] = useState({
+    title: "", phone: "", email: "", company: "", location: "",
+    linkedin: "", companySize: "", revenue: "", industry: "",
+    bio: "", notes: "", interests: "", companyWebsite: "",
+  });
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
   const [approved, setApproved] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -172,6 +183,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         title: data.title ?? "",
         phone: data.phone ?? "",
         email: data.email ?? "",
+        company: data.company ?? "",
+        location: data.location ?? "",
+        linkedin: data.linkedin ?? "",
+        companySize: data.companySize ?? "",
+        revenue: data.revenue ?? "",
+        industry: data.industry ?? "",
+        bio: data.bio ?? "",
+        notes: data.notes ?? "",
+        interests: data.interests ?? "",
+        companyWebsite: data.companyWebsite ?? "",
       });
     } catch {
       setNotFound(true);
@@ -268,9 +289,21 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const initials = getInitials(lead.name);
   const org = lead.organization;
 
-  const handleSaveEdit = () => {
-    setIsEditing(false);
-    setToast({ message: "Lead details updated successfully", icon: "check_circle", variant: "success" });
+  const handleSaveEdit = async () => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editData),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      const updated = await res.json();
+      setLead(updated);
+      setIsEditing(false);
+      setToast({ message: "Lead details updated successfully", icon: "check_circle", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to save lead details", icon: "error", variant: "info" });
+    }
   };
 
   const handleApproveDraft = () => {
@@ -837,14 +870,23 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </h3>
             <div className="grid grid-cols-2 gap-4">
               {[
-                { label: "Company", value: lead.company || "\u2014" },
-                { label: "Industry", value: org?.industry || "\u2014" },
-                { label: "Company Size", value: org?.companySize || "\u2014" },
-                { label: "Revenue", value: org?.revenue || "\u2014" },
+                { label: "Company", value: lead.company || "\u2014", key: "company" },
+                { label: "Industry", value: lead.industry || org?.industry || "\u2014", key: "industry" },
+                { label: "Company Size", value: lead.companySize || org?.companySize || "\u2014", key: "companySize" },
+                { label: "Revenue", value: lead.revenue || org?.revenue || "\u2014", key: "revenue" },
               ].map((item) => (
                 <div key={item.label} className="flex flex-col gap-1">
                   <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">{item.label}</span>
-                  <span className="text-sm text-text-primary">{item.value}</span>
+                  {isEditing ? (
+                    <input
+                      value={(editData as any)[item.key] ?? ""}
+                      onChange={(e) => setEditData({ ...editData, [item.key]: e.target.value })}
+                      className="bg-bg-deep border border-border-subtle rounded px-2 py-1 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                      placeholder={`Enter ${item.label.toLowerCase()}`}
+                    />
+                  ) : (
+                    <span className="text-sm text-text-primary">{item.value}</span>
+                  )}
                 </div>
               ))}
             </div>
@@ -858,6 +900,68 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Additional Info */}
+          <div className="glass-card rounded-xl p-5">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary">info</span>
+              Additional Info
+            </h3>
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Company Website</span>
+                {isEditing ? (
+                  <input
+                    value={editData.companyWebsite}
+                    onChange={(e) => setEditData({ ...editData, companyWebsite: e.target.value })}
+                    className="bg-bg-deep border border-border-subtle rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                    placeholder="https://example.com"
+                  />
+                ) : (
+                  <span className="text-sm text-text-primary">{lead.companyWebsite || "\u2014"}</span>
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Bio</span>
+                {isEditing ? (
+                  <textarea
+                    value={editData.bio}
+                    onChange={(e) => setEditData({ ...editData, bio: e.target.value })}
+                    className="bg-bg-deep border border-border-subtle rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container min-h-[80px]"
+                    placeholder="Brief bio or description"
+                  />
+                ) : (
+                  <span className="text-sm text-text-primary whitespace-pre-wrap">{lead.bio || "\u2014"}</span>
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Interests</span>
+                {isEditing ? (
+                  <input
+                    value={editData.interests}
+                    onChange={(e) => setEditData({ ...editData, interests: e.target.value })}
+                    className="bg-bg-deep border border-border-subtle rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                    placeholder="Comma-separated interests"
+                  />
+                ) : (
+                  <span className="text-sm text-text-primary">{lead.interests || "\u2014"}</span>
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Notes</span>
+                {isEditing ? (
+                  <textarea
+                    value={editData.notes}
+                    onChange={(e) => setEditData({ ...editData, notes: e.target.value })}
+                    className="bg-bg-deep border border-border-subtle rounded px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container min-h-[80px]"
+                    placeholder="Internal notes"
+                  />
+                ) : (
+                  <span className="text-sm text-text-primary whitespace-pre-wrap">{lead.notes || "\u2014"}</span>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
