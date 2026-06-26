@@ -103,7 +103,7 @@
 
 @layer components {
   .glass-card {
-    background: rgba(30, 41, 59, 0.7);
+    background: var(--color-surface-card);
     backdrop-filter: blur(12px);
     border: 1px solid var(--color-border-subtle);
     border-radius: 0.5rem;
@@ -113,21 +113,21 @@
     border-color: rgba(139, 92, 246, 0.15);
   }
   .ai-insight-card {
-    background: rgba(139, 92, 246, 0.05);
+    background: var(--color-ai-glow);
     backdrop-filter: blur(12px);
     border: 1px solid var(--color-secondary);
-    box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+    box-shadow: 0 0 10px var(--color-ai-glow-strong);
     border-radius: 0.5rem;
   }
   .glow-border {
-    box-shadow: 0 0 10px rgba(139, 92, 246, 0.2), 0 0 20px rgba(139, 92, 246, 0.1);
+    box-shadow: 0 0 10px var(--color-ai-glow), 0 0 20px var(--color-ai-glow-strong);
   }
   .ai-text-glow {
     text-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
   }
   /* Heavy glass for overlays */
   .glass-overlay {
-    background: rgba(11, 19, 38, 0.97);
+    background: var(--color-surface-dim);
     backdrop-filter: blur(32px) saturate(1.4);
     border: 1px solid var(--color-border-subtle);
     border-radius: 0.75rem;
