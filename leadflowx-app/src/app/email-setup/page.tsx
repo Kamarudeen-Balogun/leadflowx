@@ -133,9 +133,13 @@ export default function EmailSetupPage() {
         setForm(emptyForm);
         setShowAddForm(false);
         fetchAccounts();
+      } else if (res.status === 409) {
+        setToast({ message: "Email account already exists", variant: "info", icon: "info" });
+      } else {
+        setToast({ message: "Failed to add email account", variant: "info", icon: "error" });
       }
     } catch {
-      // fail silently
+      setToast({ message: "Failed to add email account", variant: "info", icon: "error" });
     } finally {
       setAdding(false);
     }
@@ -165,14 +169,18 @@ export default function EmailSetupPage() {
   const handleSaveSender = async () => {
     setSavingSender(true);
     try {
-      await fetch("/api/settings", {
+      const res = await fetch("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...sender, emailTemplateStyle: selectedStyle }),
       });
-      setToast({ message: "Sender profile saved", variant: "success", icon: "check_circle" });
+      if (res.ok) {
+        setToast({ message: "Sender profile saved", variant: "success", icon: "check_circle" });
+      } else {
+        setToast({ message: "Failed to save sender profile", variant: "info", icon: "error" });
+      }
     } catch {
-      // fail silently
+      setToast({ message: "Failed to save sender profile", variant: "info", icon: "error" });
     } finally {
       setSavingSender(false);
     }

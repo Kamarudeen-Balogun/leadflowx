@@ -46,10 +46,11 @@ export default function SettingsPage() {
   const [toastMessage, setToastMessage] = useState("Settings saved successfully");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/settings")
-      .then((res) => (res.ok ? res.json() : {}))
-      .then((data: Record<string, string>) => {
+  const fetchSettings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings");
+      if (res.ok) {
+        const data = await res.json();
         setSettings((prev) => {
           const merged = { ...prev };
           const boolKeys: (keyof Settings)[] = ["autoEnrich", "autoOutreach", "pushNotifications", "darkMode"];
@@ -68,9 +69,13 @@ export default function SettingsPage() {
           }
           return merged;
         });
-      })
-      .catch(() => {});
+      }
+    } catch (err) {
+      console.error("Failed to fetch settings:", err);
+    }
   }, []);
+
+  useEffect(() => { fetchSettings(); }, [fetchSettings]);
 
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -89,6 +94,8 @@ export default function SettingsPage() {
       }
       setToastMessage("Settings saved successfully");
       setShowToast(true);
+      // Re-fetch to confirm save
+      await fetchSettings();
     } catch (err) {
       console.error("Failed to save settings:", err);
       setToastMessage("Failed to save settings");
