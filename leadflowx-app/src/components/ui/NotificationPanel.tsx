@@ -113,8 +113,10 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
     fetchNotifications();
   };
 
-  const handleClick = (notif: Notification) => {
-    if (!notif.read) markRead(notif.id);
+  const handleClick = async (notif: Notification) => {
+    if (!notif.read) {
+      await markRead(notif.id);
+    }
     if (notif.leadId) {
       router.push(`/leads/${notif.leadId}`);
       onClose();

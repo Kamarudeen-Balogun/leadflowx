@@ -94,20 +94,8 @@ function getInitials(name: string): string {
     .slice(0, 2);
 }
 
-function formatLastActive(dateStr: string | null): string {
-  if (!dateStr) return "Never";
-  const date = new Date(dateStr);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return "Just now";
-  if (diffMins < 60) return `${diffMins}m ago`;
-  const diffHours = Math.floor(diffMins / 60);
-  if (diffHours < 24) return `${diffHours}h ago`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 30) return `${diffDays}d ago`;
-  return date.toLocaleDateString();
-}
+
+
 
 export default function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolved = React.use(params);
@@ -306,9 +294,21 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     }
   };
 
-  const handleApproveDraft = () => {
-    setApproved(true);
-    setToast({ message: "AI draft approved \u2014 sending to " + lead.email, icon: "send", variant: "ai" });
+  const handleApproveDraft = async () => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pipelineStage: "READY_FOR_HUMAN" }),
+      });
+      if (!res.ok) throw new Error("Failed to update");
+      const updated = await res.json();
+      setLead(updated);
+      setApproved(true);
+      setToast({ message: "Draft approved — lead moved to Ready for Human", icon: "check_circle", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to approve draft", icon: "error", variant: "info" });
+    }
   };
 
   const handleSendEmail = () => {
@@ -799,13 +799,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </span>
           </div>
           <div className="flex gap-4 mt-auto pt-4 border-t border-border-subtle w-full">
-            <div className="flex-1 flex flex-col">
+            <div className="flex flex-col">
               <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold mb-1">Lead Score</span>
               <span className="text-xl font-bold text-emerald-400">{lead.intentScore}/100</span>
-            </div>
-            <div className="flex-1 flex flex-col border-l border-border-subtle pl-4">
-              <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold mb-1">Last Active</span>
-              <span className="text-sm text-text-primary">{formatLastActive(lead.lastActive)}</span>
             </div>
           </div>
         </div>

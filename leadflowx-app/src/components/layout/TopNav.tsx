@@ -1,13 +1,26 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { NewLeadModal } from "@/components/ui/NewLeadModal";
 import { NotificationPanel } from "@/components/ui/NotificationPanel";
 
+interface SearchResult {
+  id: string;
+  name: string;
+  company: string | null;
+  email: string;
+}
+
 export function TopNav() {
+  const router = useRouter();
   const [showNewLead, setShowNewLead] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   const fetchUnread = useCallback(async () => {
     try {
@@ -27,6 +40,47 @@ export function TopNav() {
     return () => clearInterval(interval);
   }, [fetchUnread]);
 
+  // Close search results when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+        setShowSearchResults(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // Search leads
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/leads?search=${encodeURIComponent(searchQuery)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSearchResults(Array.isArray(data) ? data.slice(0, 5) : []);
+          setShowSearchResults(true);
+        }
+      } catch {
+        // silently fail
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const handleSelectResult = (leadId: string) => {
+    router.push(`/leads/${leadId}`);
+    setSearchQuery("");
+    setShowSearchResults(false);
+  };
+
   // Expose refetch so NotificationPanel can trigger immediate badge update
   const onNotificationsRead = useCallback(() => {
     fetchUnread();
@@ -35,15 +89,38 @@ export function TopNav() {
   return (
     <>
       <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center justify-between px-8">
-        <div className="relative w-80">
+        <div className="relative w-80" ref={searchRef}>
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-lg">
             search
           </span>
           <input
             type="text"
             placeholder="Search leads, companies, actions..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full bg-surface-container border border-border-subtle rounded-full pl-10 pr-4 py-2 text-sm text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-colors"
           />
+          {showSearchResults && searchResults.length > 0 && (
+            <div className="absolute top-full left-0 right-0 mt-2 glass-overlay shadow-2xl shadow-black/40 z-50 rounded-lg overflow-hidden">
+              {searchResults.map((result) => (
+                <button
+                  key={result.id}
+                  onClick={() => handleSelectResult(result.id)}
+                  className="w-full px-4 py-3 text-left hover:bg-surface-container-high transition-colors border-b border-border-subtle last:border-b-0"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold">
+                      {result.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-text-primary truncate">{result.name}</p>
+                      <p className="text-xs text-text-secondary truncate">{result.company || result.email}</p>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-4">
@@ -54,7 +131,9 @@ export function TopNav() {
             >
               <span className="material-symbols-outlined">notifications</span>
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full shadow-[0_0_6px_rgba(239,68,68,0.6)]" />
+                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center px-1">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
               )}
             </button>
             <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} onRead={onNotificationsRead} />

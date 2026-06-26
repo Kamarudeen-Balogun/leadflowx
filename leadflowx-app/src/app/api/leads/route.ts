@@ -5,11 +5,22 @@ import { triggerAgentsForLead } from "@/app/api/agents/run/route";
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const stage = searchParams.get("stage");
+  const search = searchParams.get("search");
   const limit = parseInt(searchParams.get("limit") || "50");
 
-  const where = stage
-    ? { pipelineStage: stage.toUpperCase().replace("AI_QUALIFYING", "AI_QUALIFYING") as any }
-    : {};
+  const where: any = {};
+
+  if (stage) {
+    where.pipelineStage = stage.toUpperCase();
+  }
+
+  if (search) {
+    where.OR = [
+      { name: { contains: search, mode: "insensitive" } },
+      { email: { contains: search, mode: "insensitive" } },
+      { company: { contains: search, mode: "insensitive" } },
+    ];
+  }
 
   const leads = await prisma.lead.findMany({
     where,

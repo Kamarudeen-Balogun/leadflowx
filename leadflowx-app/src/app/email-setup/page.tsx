@@ -19,12 +19,6 @@ interface EmailAccount {
   smtpPass?: string;
 }
 
-interface SenderProfile {
-  senderName: string;
-  senderTitle: string;
-  senderCompany: string;
-}
-
 interface NewAccountForm {
   email: string;
   provider: string;
@@ -56,14 +50,6 @@ export default function EmailSetupPage() {
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<EmailAccount | null>(null);
 
-  // Sender profile
-  const [sender, setSender] = useState<SenderProfile>({
-    senderName: "",
-    senderTitle: "",
-    senderCompany: "",
-  });
-  const [savingSender, setSavingSender] = useState(false);
-
   // Template style
   const [selectedStyle, setSelectedStyle] = useState("professional");
 
@@ -90,7 +76,7 @@ export default function EmailSetupPage() {
     }
   }, []);
 
-  // ── Fetch settings (sender profile + selected style) ────────────────────
+  // ── Fetch settings (selected style) ─────────────────────────────────────
 
   useEffect(() => {
     fetchAccounts();
@@ -98,11 +84,6 @@ export default function EmailSetupPage() {
     fetch("/api/settings")
       .then((res) => (res.ok ? res.json() : {}))
       .then((data: Record<string, string>) => {
-        setSender((prev) => ({
-          senderName: data.senderName ?? prev.senderName,
-          senderTitle: data.senderTitle ?? prev.senderTitle,
-          senderCompany: data.senderCompany ?? prev.senderCompany,
-        }));
         if (data.emailTemplateStyle && data.emailTemplateStyle in TEMPLATE_STYLES) {
           setSelectedStyle(data.emailTemplateStyle);
         }
@@ -185,27 +166,8 @@ export default function EmailSetupPage() {
     }
   };
 
-  // ── Save sender profile ─────────────────────────────────────────────────
 
-  const handleSaveSender = async () => {
-    setSavingSender(true);
-    try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...sender, emailTemplateStyle: selectedStyle }),
-      });
-      if (res.ok) {
-        setToast({ message: "Sender profile saved", variant: "success", icon: "check_circle" });
-      } else {
-        setToast({ message: "Failed to save sender profile", variant: "info", icon: "error" });
-      }
-    } catch {
-      setToast({ message: "Failed to save sender profile", variant: "info", icon: "error" });
-    } finally {
-      setSavingSender(false);
-    }
-  };
+
 
   // ── Render ──────────────────────────────────────────────────────────────
 
@@ -415,60 +377,6 @@ export default function EmailSetupPage() {
               ))}
             </div>
           )}
-        </GlassCard>
-
-        {/* ── Sender Profile ──────────────────────────────────────────────── */}
-        <GlassCard>
-          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-secondary-light text-lg">badge</span>
-            Sender Profile
-          </h2>
-          <p className="text-xs text-text-secondary mb-4">
-            These details are used as defaults when creating outreach sequences.
-          </p>
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
-                Sender Name
-              </label>
-              <input
-                type="text"
-                value={sender.senderName}
-                onChange={(e) => setSender((s) => ({ ...s, senderName: e.target.value }))}
-                placeholder="John Doe"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
-                Sender Title
-              </label>
-              <input
-                type="text"
-                value={sender.senderTitle}
-                onChange={(e) => setSender((s) => ({ ...s, senderTitle: e.target.value }))}
-                placeholder="Head of Sales"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
-                Sender Company
-              </label>
-              <input
-                type="text"
-                value={sender.senderCompany}
-                onChange={(e) => setSender((s) => ({ ...s, senderCompany: e.target.value }))}
-                placeholder="Acme Inc."
-                className={inputClass}
-              />
-            </div>
-          </div>
-          <div className="flex justify-end mt-4">
-            <Button variant="primary" onClick={handleSaveSender} disabled={savingSender}>
-              {savingSender ? "Saving..." : "Save Profile"}
-            </Button>
-          </div>
         </GlassCard>
 
         {/* ── Template Style Preview ──────────────────────────────────────── */}
