@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { ResponseViewer } from "@/components/ui/ResponseViewer";
 
 interface LeadData {
   id: string;
@@ -123,6 +124,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [showResponses, setShowResponses] = useState(false);
 
   const copyToClipboard = async (text: string, field: string) => {
     try {
@@ -733,6 +735,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </>
           ) : (
             <>
+              <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)}>
+                <span className="material-symbols-outlined text-sm">mail</span>
+                Check Responses
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
                 <span className="material-symbols-outlined text-sm">edit</span>
                 Edit
@@ -1531,6 +1537,13 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             variant="danger"
             onConfirm={handleCancelSequence}
             onCancel={() => setShowCancelSequenceModal(false)}
+          />
+
+          {/* Email Responses Viewer */}
+          <ResponseViewer
+            isOpen={showResponses}
+            onClose={() => setShowResponses(false)}
+            leadId={resolved.id}
           />
         </div>
       </div>

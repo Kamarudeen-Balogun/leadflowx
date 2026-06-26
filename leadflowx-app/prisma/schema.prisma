@@ -70,6 +70,7 @@ model Lead {
   agentActions AgentAction[]
   unsubscribes Unsubscribe[]
   queueItem    ProcessQueue?
+  replies      EmailReply[]
 
   @@index([source])
   @@index([pipelineStage])
@@ -233,12 +234,41 @@ model SequenceEmail {
   intervalUnit  String?
   scheduledAt DateTime?
   sentAt      DateTime?
+  trackingId  String?   @unique
   createdAt   DateTime  @default(now())
 
   sequence EmailSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
+  replies  EmailReply[]
 
   @@index([sequenceId])
+  @@index([trackingId])
   @@map("sequence_emails")
+}
+
+model EmailReply {
+  id              String   @id @default(cuid())
+  sequenceEmailId String?
+  leadId          String
+  fromEmail       String
+  fromName        String?
+  subject         String?
+  body            String
+  sentiment       String?  // positive, negative, neutral, interested, etc.
+  confidence      Int?     // 0-100
+  summary         String?
+  suggestedAction String?  // schedule_call, send_info, follow_up_later, etc.
+  urgency         String?  // low, medium, high
+  keyPoints       String?  // JSON array
+  analyzed        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  sequenceEmail SequenceEmail? @relation(fields: [sequenceEmailId], references: [id], onDelete: SetNull)
+  lead          Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([sequenceEmailId])
+  @@index([analyzed])
+  @@map("email_replies")
 }
 
 model EmailAccount {

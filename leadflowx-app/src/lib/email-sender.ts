@@ -12,11 +12,13 @@ interface SendEmailOptions {
   leadId?: string;
   sequenceId?: string;
   sequenceEmailId?: string;
+  trackingId?: string; // Unique ID to track replies
 }
 
 interface SendResult {
   success: boolean;
   messageId?: string;
+  trackingId?: string;
   error?: string;
 }
 
@@ -141,14 +143,22 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
   try {
     const { transporter, account } = await getTransporter(options.accountId);
 
+    // Generate tracking ID if not provided
+    const trackingId = options.trackingId || `trk_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
     // Wrap in template if not already a full HTML document
     let html = options.html;
     if (!html.includes('<!DOCTYPE html>') && !html.includes('<body')) {
       html = wrapEmailHTML(html);
     }
 
+    // Add tracking reference to email body
+    const htmlWithTracking = html.includes('</body>')
+      ? html.replace('</body>', `<!-- tracking:${trackingId} --></body>`)
+      : `${html}<!-- tracking:${trackingId} -->`;
+
     const htmlWithUnsubscribe = injectUnsubscribeLink(
-      html,
+      htmlWithTracking,
       options.to,
       options.leadId,
     );
@@ -158,6 +168,10 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
       to: options.to,
       subject: options.subject,
       html: htmlWithUnsubscribe,
+      headers: {
+        'X-LeadFlowX-Tracking': trackingId,
+        'X-LeadFlowX-Lead': options.leadId || '',
+      },
     });
 
     await prisma.emailAccount.update({
@@ -182,12 +196,13 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
             subject: options.subject,
             messageId: info.messageId,
             sequenceId: options.sequenceId,
+            trackingId,
           }),
         },
       });
     }
 
-    return { success: true, messageId: info.messageId };
+    return { success: true, messageId: info.messageId, trackingId };
   } catch (error: any) {
     console.error('Email send failed:', error.message);
 
