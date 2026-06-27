@@ -279,6 +279,10 @@ model EmailAccount {
   smtpPort        Int?
   smtpUser        String?
   smtpPass        String?  // Encrypted before storing
+  imapHost        String?
+  imapPort        Int?
+  imapUser        String?
+  imapPass        String?  // Encrypted before storing
   isActive        Boolean  @default(true)
   isDefault       Boolean  @default(false)
   dailyLimit      Int      @default(500)

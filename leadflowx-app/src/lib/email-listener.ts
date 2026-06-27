@@ -13,6 +13,10 @@ interface EmailAccount {
   smtpPort: number | null;
   smtpUser: string | null;
   smtpPass: string | null;
+  imapHost: string | null;
+  imapPort: number | null;
+  imapUser: string | null;
+  imapPass: string | null;
 }
 
 export async function checkEmailReplies(): Promise<{ checked: number; replies: number }> {
@@ -37,20 +41,19 @@ export async function checkEmailReplies(): Promise<{ checked: number; replies: n
 }
 
 async function checkAccountReplies(account: EmailAccount): Promise<{ checked: number; replies: number }> {
-  // Skip accounts without password
-  if (!account.smtpPass) {
+  // Skip accounts without IMAP credentials
+  if (!account.imapHost || !account.imapPass) {
+    console.log(`[EmailListener] Skipping ${account.email} — no IMAP credentials configured`);
     return { checked: 0, replies: 0 };
   }
 
-  // Get IMAP settings from SMTP settings (usually same server)
-  const imapHost = account.smtpHost?.replace('smtp.', 'imap.') || `imap.${account.email.split('@')[1]}`;
-  const imapPort = 993; // Standard IMAP SSL port
-
-  const password = decrypt(account.smtpPass).replace(/\s+/g, '');
+  const imapHost = account.imapHost;
+  const imapPort = account.imapPort || 993;
+  const password = decrypt(account.imapPass).replace(/\s+/g, '');
 
   return new Promise((resolve, reject) => {
     const imap = new Imap({
-      user: account.smtpUser || account.email,
+      user: account.imapUser || account.email,
       password: password,
       host: imapHost,
       port: imapPort,

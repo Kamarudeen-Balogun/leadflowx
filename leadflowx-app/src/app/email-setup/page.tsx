@@ -17,6 +17,10 @@ interface EmailAccount {
   smtpPort?: number;
   smtpUser?: string;
   smtpPass?: string;
+  imapHost?: string;
+  imapPort?: number;
+  imapUser?: string;
+  imapPass?: string;
 }
 
 interface NewAccountForm {
@@ -26,6 +30,10 @@ interface NewAccountForm {
   smtpPort: string;
   smtpUser: string;
   smtpPass: string;
+  imapHost: string;
+  imapPort: string;
+  imapUser: string;
+  imapPass: string;
 }
 
 const emptyForm: NewAccountForm = {
@@ -35,6 +43,10 @@ const emptyForm: NewAccountForm = {
   smtpPort: "",
   smtpUser: "",
   smtpPass: "",
+  imapHost: "",
+  imapPort: "",
+  imapUser: "",
+  imapPass: "",
 };
 
 // ── Page ─────────────────────────────────────────────────────────────────────
@@ -110,6 +122,10 @@ export default function EmailSetupPage() {
           smtpPort: form.smtpPort ? Number(form.smtpPort) : undefined,
           smtpUser: form.smtpUser || undefined,
           smtpPass: form.smtpPass || undefined,
+          imapHost: form.imapHost || undefined,
+          imapPort: form.imapPort ? Number(form.imapPort) : undefined,
+          imapUser: form.imapUser || undefined,
+          imapPass: form.imapPass || undefined,
         }),
       });
       if (res.ok) {
@@ -143,6 +159,10 @@ export default function EmailSetupPage() {
       smtpPort: acct.smtpPort ? String(acct.smtpPort) : "",
       smtpUser: acct.smtpUser || "",
       smtpPass: "", // Don't load password for security
+      imapHost: acct.imapHost || "",
+      imapPort: acct.imapPort ? String(acct.imapPort) : "",
+      imapUser: acct.imapUser || "",
+      imapPass: "", // Don't load password for security
     });
     setShowAddForm(true);
   };
@@ -307,7 +327,69 @@ export default function EmailSetupPage() {
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-1">
+
+              {/* IMAP Settings for Reply Detection */}
+              <div className="mt-6 pt-6 border-t border-border-subtle">
+                <h4 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-base text-secondary">inbox</span>
+                  IMAP Settings (for reply detection)
+                </h4>
+                <p className="text-xs text-text-secondary mb-4">
+                  Required for detecting email replies. Use the same credentials as SMTP if unsure.
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
+                      IMAP Host
+                    </label>
+                    <input
+                      type="text"
+                      value={form.imapHost}
+                      onChange={(e) => setForm((f) => ({ ...f, imapHost: e.target.value }))}
+                      placeholder="imap.example.com"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
+                      IMAP Port
+                    </label>
+                    <input
+                      type="text"
+                      value={form.imapPort}
+                      onChange={(e) => setForm((f) => ({ ...f, imapPort: e.target.value }))}
+                      placeholder="993"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
+                      IMAP User
+                    </label>
+                    <input
+                      type="text"
+                      value={form.imapUser}
+                      onChange={(e) => setForm((f) => ({ ...f, imapUser: e.target.value }))}
+                      placeholder="username"
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
+                      IMAP Password
+                    </label>
+                    <input
+                      type="password"
+                      value={form.imapPass}
+                      onChange={(e) => setForm((f) => ({ ...f, imapPass: e.target.value }))}
+                      placeholder="••••••••"
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4">
                 <Button 
                   variant="secondary" 
                   size="sm" 
