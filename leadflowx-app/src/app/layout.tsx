@@ -48,9 +48,9 @@ export default function RootLayout({
         <ToastProvider>
           <div className="flex min-h-screen">
             <Sidebar />
-            <div className="flex-1 flex flex-col">
+            <div className="flex-1 flex flex-col pl-sidebar-icon">
               <TopNav />
-              <main className="flex-1 p-4 sm:p-6 lg:p-8 pl-sidebar-icon">
+              <main className="flex-1 p-4 sm:p-6 lg:p-8">
                 {children}
               </main>
             </div>
