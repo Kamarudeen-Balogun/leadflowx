@@ -2,7 +2,7 @@
 
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 
 export default function SignupPage() {
@@ -13,6 +13,21 @@ export default function SignupPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [dark, setDark] = useState(true);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    const isDark = saved ? saved === 'dark' : true;
+    setDark(isDark);
+    document.documentElement.classList.toggle('light', !isDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    localStorage.setItem('theme', next ? 'dark' : 'light');
+    document.documentElement.classList.toggle('light', !next);
+  };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +74,15 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg-deep px-4">
+    <div className="min-h-screen flex flex-col bg-bg-deep px-4">
+      {/* Theme toggle */}
+      <div className="flex justify-end pt-4 pr-4 sm:pr-8">
+        <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors text-text-secondary" title="Toggle theme">
+          <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
+        </button>
+      </div>
+
+      <div className="flex-1 flex items-center justify-center">
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
@@ -148,6 +171,7 @@ export default function SignupPage() {
         <p className="text-center text-xs text-text-secondary/60 mt-6">
           <Link href="/" className="hover:text-text-secondary">← Back to home</Link>
         </p>
+      </div>
       </div>
     </div>
   );

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from 'next/link';
+import { useState, useEffect } from 'react';
 
 const plans = [
   {
@@ -43,25 +46,46 @@ const features = [
 ];
 
 export default function LandingPage() {
+  const [dark, setDark] = useState(true);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    const isDark = saved ? saved === 'dark' : true;
+    setDark(isDark);
+    document.documentElement.classList.toggle('light', !isDark);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    localStorage.setItem('theme', next ? 'dark' : 'light');
+    document.documentElement.classList.toggle('light', !next);
+  };
   return (
     <div className="min-h-screen bg-bg-deep text-text-primary">
       {/* Navigation */}
-      <nav className="sticky top-0 z-50 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle">
+      <nav className="bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src="/logo.svg" alt="LeadFlowX" className="w-8 h-8" />
             <span className="text-lg font-bold">LeadFlowX</span>
           </div>
-          <div className="hidden sm:flex items-center gap-6 text-sm text-text-secondary">
+          <div className="hidden sm:flex items-center gap-4 text-sm text-text-secondary">
             <a href="#features" className="hover:text-text-primary transition-colors">Features</a>
             <a href="#pricing" className="hover:text-text-primary transition-colors">Pricing</a>
             <Link href="/auth/login" className="hover:text-text-primary transition-colors">Sign In</Link>
+            <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors" title="Toggle theme">
+              <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
+            </button>
             <Link href="/auth/signup" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
               Get Started
             </Link>
           </div>
-          <div className="flex sm:hidden items-center gap-3">
-            <Link href="/auth/login" className="text-sm text-text-secondary">Sign In</Link>
+          <div className="flex sm:hidden items-center gap-2">
+            <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors">
+              <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
+            </button>
+            <Link href="/auth/login" className="text-sm text-text-secondary px-2">Sign In</Link>
             <Link href="/auth/signup" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold">
               Get Started
             </Link>
