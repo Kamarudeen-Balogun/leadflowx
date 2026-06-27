@@ -111,7 +111,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     bio: "", notes: "", interests: "", companyWebsite: "",
   });
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
-  const [approved, setApproved] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmSend, setConfirmSend] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -129,6 +128,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [selectedStyle, setSelectedStyle] = useState("professional");
   const [selectedAccount, setSelectedAccount] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
+
+  // Derived state - draft is approved if lead is in READY_FOR_HUMAN stage
+  const isDraftApproved = lead?.pipelineStage === "READY_FOR_HUMAN";
 
   const copyToClipboard = async (text: string, field: string) => {
     try {
@@ -336,7 +338,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       if (!res.ok) throw new Error("Failed to update");
       const updated = await res.json();
       setLead(updated);
-      setApproved(true);
       setToast({ message: "Draft approved — lead moved to Ready for Human", icon: "check_circle", variant: "success" });
     } catch {
       setToast({ message: "Failed to approve draft", icon: "error", variant: "info" });
@@ -816,9 +817,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <span className="material-symbols-outlined text-sm">edit</span>
                 Edit
               </Button>
-              <Button variant="primary" size="sm" onClick={handleApproveDraft} disabled={approved}>
-                <span className="material-symbols-outlined text-sm">{approved ? "check_circle" : "robot_2"}</span>
-                {approved ? "Draft Approved" : "Approve AI Draft"}
+              <Button variant="primary" size="sm" onClick={handleApproveDraft} disabled={isDraftApproved}>
+                <span className="material-symbols-outlined text-sm">{isDraftApproved ? "check_circle" : "robot_2"}</span>
+                {isDraftApproved ? "Draft Approved" : "Approve AI Draft"}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} disabled={leadClosed}>
                 <span className="material-symbols-outlined text-sm">{leadClosed ? "check_circle" : "close"}</span>

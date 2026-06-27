@@ -1,0 +1,522 @@
+{
+  ".qwen/settings.json": {
+    "mtime": 1782438128.2242055,
+    "ast_hash": "61f823ac6b5101654fc03caeb768dee0",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/modal/crawler.py": {
+    "mtime": 1782414490.3989832,
+    "ast_hash": "65854aa678f3d0670b0d554775e591ed",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/next.config.js": {
+    "mtime": 1782404244.2624402,
+    "ast_hash": "433773de3617441217b6f592df0a2c00",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/package.json": {
+    "mtime": 1782501768.1804218,
+    "ast_hash": "c3a4800a91f6d2af5ce981f919b56985",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/postcss.config.js": {
+    "mtime": 1782386478.787163,
+    "ast_hash": "369d12f26928ae8a937b1a35a83c844d",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/prisma/seed.ts": {
+    "mtime": 1782400863.214517,
+    "ast_hash": "9ef5b91468cdc65994c98b65f73071ea",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/check-db.ts": {
+    "mtime": 1782462261.359822,
+    "ast_hash": "e46f58457e945f53c37623e158c56840",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/clear-db.ts": {
+    "mtime": 1782406154.2885017,
+    "ast_hash": "55515ab8e4ab87a73c2a92b615fbc076",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/debug-smtp.ts": {
+    "mtime": 1782466866.0049348,
+    "ast_hash": "cecf1706ac5bcb51644604df04b2d62d",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/list-scenarios.ts": {
+    "mtime": 1782416837.3157823,
+    "ast_hash": "31907d9e274328562e82cbcac6234d10",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/push-schema.ts": {
+    "mtime": 1782408290.7978148,
+    "ast_hash": "5a295515cde4395353a151b95b612aaa",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/reset-database.ts": {
+    "mtime": 1782455887.483902,
+    "ast_hash": "ce3d71cc7a36fab26ed400952db016d9",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/setup-make-scenarios.ts": {
+    "mtime": 1782448210.333288,
+    "ast_hash": "ca681df5e514775ae860b3ed9452b058",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/test-local-sources.ts": {
+    "mtime": 1782467937.3067825,
+    "ast_hash": "48f456797b59b158cf649d2ae63a77f5",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/test-make-mcp.ts": {
+    "mtime": 1782416451.0318773,
+    "ast_hash": "069c3c6e86ec2fccc0cf07242dec4dbb",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/scripts/test-webhook.ts": {
+    "mtime": 1782463319.881742,
+    "ast_hash": "6a983bf52b550f5fb094932cd473a153",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/agents/page.tsx": {
+    "mtime": 1782504254.6685169,
+    "ast_hash": "108d8b0037d6a0a39ad57701fb9efd07",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/agents/config/route.ts": {
+    "mtime": 1782411694.105515,
+    "ast_hash": "cfa3f8d403dc07bb2380544011f8aec2",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/agents/draft/route.ts": {
+    "mtime": 1782400500.9890194,
+    "ast_hash": "da8e5d15f723080d5be2f3aed1e10346",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/agents/enrich/route.ts": {
+    "mtime": 1782441081.9637132,
+    "ast_hash": "f06da53dfc8f9af6c7a41d2c7e21d521",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/agents/pipeline/route.ts": {
+    "mtime": 1782452031.5806465,
+    "ast_hash": "2de6963bf1c93b732590317e9e517c98",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/agents/run/route.ts": {
+    "mtime": 1782411656.478529,
+    "ast_hash": "99575d2b8d51da2323dd233e45d12d29",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/agents/score/route.ts": {
+    "mtime": 1782400500.9318037,
+    "ast_hash": "a0e4e96366026eea3ef4ad95d767140d",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/duplicates/route.ts": {
+    "mtime": 1782405043.2960823,
+    "ast_hash": "dad7f54fdc9e468993148ea61e67c3fb",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/email-accounts/route.ts": {
+    "mtime": 1782506306.0271313,
+    "ast_hash": "83e065a0dacbc7b217b1f32125d97203",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/email-accounts/test/route.ts": {
+    "mtime": 1782437837.1730359,
+    "ast_hash": "dfffacf152c2b54d052ddef4590bc699",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/email-replies/route.ts": {
+    "mtime": 1782494578.655102,
+    "ast_hash": "90f719b08efaddf98e12f8788a18fc90",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/email-webhook/route.ts": {
+    "mtime": 1782500264.9603312,
+    "ast_hash": "743487ec686116eb9d1d2b6324d4bac8",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/leads/[id]/close/route.ts": {
+    "mtime": 1782408411.4939253,
+    "ast_hash": "e8c8172b4524ae4968b40342658fea7d",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/leads/[id]/replies/route.ts": {
+    "mtime": 1782498761.8234537,
+    "ast_hash": "9ee54da4957b0e268d0920d9519837d2",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/leads/[id]/route.ts": {
+    "mtime": 1782498230.36483,
+    "ast_hash": "ed32886b0d8257ceb812d0b14f4b3f5d",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/leads/[id]/sequence/route.ts": {
+    "mtime": 1782465287.8386273,
+    "ast_hash": "9550a1068d745c07e89e3681cddcdfb8",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/leads/route.ts": {
+    "mtime": 1782496467.6143556,
+    "ast_hash": "2c46c75ad4757791a168652a07136354",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/notifications/route.ts": {
+    "mtime": 1782437877.7304199,
+    "ast_hash": "58113eb85bd485e5549aca4b764eae14",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/queue/route.ts": {
+    "mtime": 1782441664.474776,
+    "ast_hash": "848b44541725465665c3d4737a992626",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/sentiment/route.ts": {
+    "mtime": 1782494468.815904,
+    "ast_hash": "e8fb8ee592d6b244186c0bb748d52236",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/sequences/process/route.ts": {
+    "mtime": 1782437877.6609757,
+    "ast_hash": "fc637d47db1f06cc249082d1e4327510",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/settings/route.ts": {
+    "mtime": 1782408411.5733147,
+    "ast_hash": "495e70febd637a2333bfcd15ae8d75ae",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/sources/route.ts": {
+    "mtime": 1782444253.5162678,
+    "ast_hash": "6c339814f2ac1e5289fb730cb995acad",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/unsubscribe/route.ts": {
+    "mtime": 1782437932.077889,
+    "ast_hash": "35b899bf36fd7350f2f249bbc151efb4",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/api/webhooks/lead/route.ts": {
+    "mtime": 1782448409.4456873,
+    "ast_hash": "82e4ddfcda863560a27f5bc21783c717",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/dashboard/page.tsx": {
+    "mtime": 1782521677.7512784,
+    "ast_hash": "9b01bde8b2811a6c88123215e80eb90e",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/duplicates/page.tsx": {
+    "mtime": 1782405089.7429233,
+    "ast_hash": "cd5a6427d4e780a4e3aa9cc1ded4516b",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/email-setup/page.tsx": {
+    "mtime": 1782496144.9543169,
+    "ast_hash": "a5611b55c8c5e6b777ce9d6d955d9a03",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/layout.tsx": {
+    "mtime": 1782520549.6658201,
+    "ast_hash": "3f91560c07deed8bbade58a7974d88b5",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/leads/[id]/page.tsx": {
+    "mtime": 1782521886.3377924,
+    "ast_hash": "00ede35cdbaf68887edbbca55be8f53b",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/page.tsx": {
+    "mtime": 1782386529.8714387,
+    "ast_hash": "cfd4842cc6996290e7d8ef4b709fcecd",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/pipeline/page.tsx": {
+    "mtime": 1782504614.0773807,
+    "ast_hash": "2636722a9c8fc9ae9390eb477eeb12bc",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/app/settings/page.tsx": {
+    "mtime": 1782504054.9427235,
+    "ast_hash": "a0cbecfcd32ea03a17b92926caf85b66",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/layout/Sidebar.tsx": {
+    "mtime": 1782508070.9808989,
+    "ast_hash": "86143ad22b816dd2d8d215bc196d6bc3",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/layout/TopNav.tsx": {
+    "mtime": 1782502127.9236505,
+    "ast_hash": "bedca6794e227a8d8db09d78e780996c",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/Button.tsx": {
+    "mtime": 1782389172.2897007,
+    "ast_hash": "9013e7239ce9095489b7cb0fc6240e2c",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/ConfirmModal.tsx": {
+    "mtime": 1782466500.2543998,
+    "ast_hash": "767960bec7b7577d5d3a27e477ec42d5",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/GlassCard.tsx": {
+    "mtime": 1782386731.6790268,
+    "ast_hash": "8282fc95eab46590515db1f97c8a9939",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/NewLeadModal.tsx": {
+    "mtime": 1782502096.9793468,
+    "ast_hash": "0b35ba7e72bcd5fa900c9edbc0ecc0de",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/NotificationPanel.tsx": {
+    "mtime": 1782498274.3005028,
+    "ast_hash": "be8c31ab74bae065736ffd32619d3351",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/QueueControl.tsx": {
+    "mtime": 1782441730.2073588,
+    "ast_hash": "afd5128556789a3faebe007548b18995",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/ResponseViewer.tsx": {
+    "mtime": 1782498747.8511682,
+    "ast_hash": "49d7dd60654dae2887b29693fd1a08aa",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/ShimmerCard.tsx": {
+    "mtime": 1782493815.4233737,
+    "ast_hash": "b3fb8f876d94eacb93bdef43ccba96db",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/StatusBadge.tsx": {
+    "mtime": 1782386731.7444823,
+    "ast_hash": "7a85b423c319f03217e6bcf1eeb49746",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/ThemeProvider.tsx": {
+    "mtime": 1782504011.4160385,
+    "ast_hash": "9a909a54d8112b33928c80b2ec1c01c0",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/Toast.tsx": {
+    "mtime": 1782389172.695156,
+    "ast_hash": "42d85996bd9a6d4736785a0d6add2c03",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/ToastContainer.tsx": {
+    "mtime": 1782502916.3647041,
+    "ast_hash": "345905806f8c49425844e58e43fcce3e",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/ToastProvider.tsx": {
+    "mtime": 1782503048.0587585,
+    "ast_hash": "fccde9a431c14a3449ed0291b068a8f6",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/components/ui/Toggle.tsx": {
+    "mtime": 1782386731.780538,
+    "ast_hash": "1021b94a6769735594430ed4fcf90254",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/hooks/useLastMemory.ts": {
+    "mtime": 1782502155.0349207,
+    "ast_hash": "b93755dd45a06c55d6f39c47c9b4255b",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/hooks/useLoading.ts": {
+    "mtime": 1782493912.4991555,
+    "ast_hash": "1998b1d281b548f6ddcf61b9b20dd4e5",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/hooks/useToast.ts": {
+    "mtime": 1782502896.7593694,
+    "ast_hash": "c89fae60070ac0701079d43d219d7129",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/instrumentation.ts": {
+    "mtime": 1782468198.7351875,
+    "ast_hash": "d72e8d73da757c69daf4e868d261d5a2",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/ai-agent.ts": {
+    "mtime": 1782465621.5736182,
+    "ast_hash": "4dbe7f0f591ad2732b771f0ad34669b8",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/api-client.ts": {
+    "mtime": 1782453671.26023,
+    "ast_hash": "b3fb1d7af88c3ef52f54b8543ab01474",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/background-tasks.ts": {
+    "mtime": 1782505909.6953678,
+    "ast_hash": "23cac7a141b4be877de8cac15b46f5f1",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/crawler.ts": {
+    "mtime": 1782450542.7341745,
+    "ast_hash": "10277493a873a1d1691ad09699ac9acd",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/email-listener.ts": {
+    "mtime": 1782505969.7596607,
+    "ast_hash": "14be934ef8b8044f2d5a3eedc854cd7b",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/email-sender.ts": {
+    "mtime": 1782498977.8130014,
+    "ast_hash": "9016f89fe0c37e801e6fd2a4dc7b1747",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/email-styles.ts": {
+    "mtime": 1782410109.464733,
+    "ast_hash": "170a5d5cd3465e8a748f3bff47ec11bd",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/email-templates.ts": {
+    "mtime": 1782414453.5851877,
+    "ast_hash": "9a4c27596f5d499225bfbb89e5d377ac",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/encryption.ts": {
+    "mtime": 1782453363.0989392,
+    "ast_hash": "7101618d7cc432d0dd5d33fbc5c36a1f",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/make-webhooks.ts": {
+    "mtime": 1782438498.6202383,
+    "ast_hash": "d37b9045206e744737b17e3c1404c93a",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/mock-data.ts": {
+    "mtime": 1782387825.5503674,
+    "ast_hash": "e6f3f1ba15253eb98e277f7d51f49fa1",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/prisma.ts": {
+    "mtime": 1782399056.710906,
+    "ast_hash": "17c6d8d5eb9460cc2a4a2aa6aa6de6c6",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/queue-processor.ts": {
+    "mtime": 1782465839.9072835,
+    "ast_hash": "bc4b52e1bb94776b380729f13b045ed5",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/sequence-processor.ts": {
+    "mtime": 1782437863.482026,
+    "ast_hash": "346544b59c1101f190840c794434b43c",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/lib/source-normalizer.ts": {
+    "mtime": 1782444146.0700667,
+    "ast_hash": "516c7802a5b234e0375334049ba4e327",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/src/proxy.ts": {
+    "mtime": 1782462063.2347324,
+    "ast_hash": "0913ff86d04fa16d29022c6b556ec58f",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/test-smtp.ts": {
+    "mtime": 1782453844.357852,
+    "ast_hash": "9694c46771f56d43f7ba5dcc0ecdd9c2",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/tsconfig.json": {
+    "mtime": 1782386979.614803,
+    "ast_hash": "93962c3d164f01fbbcf7c14a1084050d",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1782457832.901708,
+    "ast_hash": "9fe68bb2301c2e438f06b34fe4bcf403",
+    "semantic_hash": ""
+  },
+  ".github/workflows/schema-migration.yml": {
+    "mtime": 1782500308.7008736,
+    "ast_hash": "a2d12de0212db582dd0bc726296339df",
+    "semantic_hash": ""
+  },
+  "BRAND_GUIDELINES.md": {
+    "mtime": 1782520478.8245287,
+    "ast_hash": "80fb9e8b57b9a4f8ae869b550dec8250",
+    "semantic_hash": ""
+  },
+  "LeadFlowX_Project_Brief.md": {
+    "mtime": 1782382284.1546443,
+    "ast_hash": "d71b8eda4d4a45bb304c8e3a6ffdf343",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1782502651.370853,
+    "ast_hash": "15b5e693076ced32910bf5ff65725b81",
+    "semantic_hash": ""
+  },
+  "TODO.md": {
+    "mtime": 1782502795.9148908,
+    "ast_hash": "f8ccd2f97738ec05bb38090f6186fe12",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/.github/workflows/ci.yml": {
+    "mtime": 1782444369.5307283,
+    "ast_hash": "88dc1ca41173a191366a32356f32d9a9",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/README.md": {
+    "mtime": 1782502706.583409,
+    "ast_hash": "1283b72cbea4f0cf216a1cb56c23bbbe",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/docs/EMAIL_AUTH_RESEARCH.md": {
+    "mtime": 1782412790.755493,
+    "ast_hash": "caadf4f7dde102d56db0b9455d546ab6",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/docs/MAKE_COM_SETUP_GUIDE.md": {
+    "mtime": 1782439724.35445,
+    "ast_hash": "bf1cd0149e9fb33feb4aedf1f6d4ea16",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/docs/MAKE_COM_WORKFLOW_GUIDE.md": {
+    "mtime": 1782439420.7506618,
+    "ast_hash": "6c317d60152585b4e05b0d6a4da85dc7",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/docs/SMTP_AND_CRAWLER_SETUP.md": {
+    "mtime": 1782414591.558826,
+    "ast_hash": "ebf23ed875390def489e674b19c4c7bd",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/docs/WEBHOOK_FIELDS.md": {
+    "mtime": 1782411540.822924,
+    "ast_hash": "accd8c96abae1452f7dd1cc58608d11e",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/docs/WEB_CRAWLING_RESEARCH.md": {
+    "mtime": 1782412842.639915,
+    "ast_hash": "53ee858c0bc101a539e5fea476193ea9",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/modal/README.md": {
+    "mtime": 1782414512.558667,
+    "ast_hash": "c3ac86319b2a250d688c6b5709fa5125",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/public/favicon.svg": {
+    "mtime": 1782520534.4299786,
+    "ast_hash": "52742fa95768ee21ba8e99e291b25758",
+    "semantic_hash": ""
+  },
+  "leadflowx-app/public/logo.svg": {
+    "mtime": 1782520514.5027134,
+    "ast_hash": "ac6581c6fbb0c91eeb3e82a940a2cb4b",
+    "semantic_hash": ""
+  }
+}

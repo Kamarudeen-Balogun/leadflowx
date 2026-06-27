@@ -109,7 +109,7 @@ function InteractiveChart({ leads }: { leads: Lead[] }) {
         </defs>
         {/* Grid */}
         {[0, 1, 2, 3, 4].map((i) => (
-          <line key={i} x1="0" y1={i * 50 + 10} x2={w} y2={i * 50 + 10} stroke="#1E293B" strokeWidth="1" />
+          <line key={i} x1="0" y1={i * 50 + 10} x2={w} y2={i * 50 + 10} stroke="var(--color-border-subtle)" strokeWidth="1" />
         ))}
         {/* Areas */}
         <path d={leadsArea} fill="url(#blueGrad)" />
