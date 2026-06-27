@@ -17,7 +17,7 @@ const testLeads = [
     linkedin: "linkedin.com/in/kamarudeen-balogun",
     location: "Remote",
     companyWebsite: "https://www.codeflowx.dev/",
-    bio: "Full-stack developer specializing in AI-powered applications. Built LeadFlowX for IBM AI Builders Challenge.",
+    bio: "Full-stack developer specializing in AI-powered applications. Building automation workflows example is (Building a Zero-Downtime Voice-to-WhatsApp Dispatch System for Mama Tee's Kitchen).",
   },
   {
     name: "Sarah Chen",

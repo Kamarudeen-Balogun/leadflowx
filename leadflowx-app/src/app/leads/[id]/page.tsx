@@ -815,40 +815,41 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         <div className="flex gap-1.5 sm:gap-3 overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible">
           {isEditing ? (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setIsEditing(false)}>
+              <Button variant="secondary" size="sm" onClick={() => setIsEditing(false)} title="Cancel editing">
                 <span className="material-symbols-outlined text-sm">close</span>
                 <span className="hidden sm:inline">Cancel</span>
               </Button>
-              <Button variant="primary" size="sm" onClick={handleSaveEdit}>
+              <Button variant="primary" size="sm" onClick={handleSaveEdit} title="Save changes">
                 <span className="material-symbols-outlined text-sm">save</span>
                 <span className="hidden sm:inline">Save</span>
               </Button>
             </>
           ) : (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)}>
+              <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)} title="Check email responses">
                 <span className="material-symbols-outlined text-sm">mail</span>
                 <span className="hidden sm:inline">Responses</span>
               </Button>
-              <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)}>
+              <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)} title="Send outreach email">
                 <span className="material-symbols-outlined text-sm">send</span>
                 <span className="hidden sm:inline">Reach Out</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
+              <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)} title="Edit lead details">
                 <span className="material-symbols-outlined text-sm">edit</span>
                 <span className="hidden sm:inline">Edit</span>
               </Button>
-              <Button variant="primary" size="sm" onClick={handleApproveDraft} disabled={isDraftApproved}>
+              <Button variant="primary" size="sm" onClick={handleApproveDraft} disabled={isDraftApproved} title={isDraftApproved ? "Draft already approved" : "Approve AI-generated draft"}>
                 <span className="material-symbols-outlined text-sm">{isDraftApproved ? "check_circle" : "robot_2"}</span>
                 <span className="hidden sm:inline">{isDraftApproved ? "Approved" : "Approve Draft"}</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} disabled={leadClosed}>
+              <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} disabled={leadClosed} title={leadClosed ? "Lead already closed" : "Close this lead"}>
                 <span className="material-symbols-outlined text-sm">{leadClosed ? "check_circle" : "close"}</span>
                 <span className="hidden sm:inline">{leadClosed ? "Closed" : "Close"}</span>
               </Button>
               <button
                 type="button"
                 onClick={openDeleteModal}
+                title="Delete this lead"
                 className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-2 sm:px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50 shrink-0"
               >
                 <span className="material-symbols-outlined text-sm">delete</span>
@@ -884,14 +885,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       )}
 
       {/* Profile Header */}
-      <div className="glass-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-48 h-48 sm:w-64 sm:h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-        <div className="w-16 h-16 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-2xl sm:text-3xl font-bold shrink-0 relative z-10 border-2 border-border-subtle">
+      <div className="glass-card rounded-xl p-3 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-32 h-32 sm:w-64 sm:h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+        <div className="w-14 h-14 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-xl sm:text-3xl font-bold shrink-0 relative z-10 border-2 border-border-subtle">
           {initials}
         </div>
         <div className="flex-1 flex flex-col items-center sm:items-start text-center sm:text-left z-10 w-full min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2 w-full">
-            <h1 className="text-lg sm:text-headline-xl font-bold text-text-primary truncate">{lead.name}</h1>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 mb-1 sm:mb-2 w-full">
+            <h1 className="text-base sm:text-headline-xl font-bold text-text-primary truncate">{lead.name}</h1>
             {lead.intentScore >= 80 && (
               <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] sm:text-xs font-semibold flex items-center gap-1 w-max shrink-0">
                 <span className="material-symbols-outlined text-sm">bolt</span>
