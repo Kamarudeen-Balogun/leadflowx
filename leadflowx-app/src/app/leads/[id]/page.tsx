@@ -807,52 +807,52 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       )}
 
       {/* Back Navigation & Actions */}
-      <div className="flex justify-between items-center">
-        <Link href="/pipeline" className="flex items-center gap-2 text-text-secondary hover:text-text-primary transition-colors text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <Link href="/pipeline" className="flex items-center gap-1.5 text-text-secondary hover:text-text-primary transition-colors text-xs sm:text-sm shrink-0">
           <span className="material-symbols-outlined text-sm">arrow_back</span>
-          Back to Pipeline
+          <span className="hidden sm:inline">Back to Pipeline</span>
         </Link>
-        <div className="flex gap-3">
+        <div className="flex gap-1.5 sm:gap-3 overflow-x-auto pb-1 sm:pb-0 sm:overflow-visible">
           {isEditing ? (
             <>
               <Button variant="secondary" size="sm" onClick={() => setIsEditing(false)}>
                 <span className="material-symbols-outlined text-sm">close</span>
-                Cancel
+                <span className="hidden sm:inline">Cancel</span>
               </Button>
               <Button variant="primary" size="sm" onClick={handleSaveEdit}>
                 <span className="material-symbols-outlined text-sm">save</span>
-                Save Changes
+                <span className="hidden sm:inline">Save</span>
               </Button>
             </>
           ) : (
             <>
               <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)}>
                 <span className="material-symbols-outlined text-sm">mail</span>
-                Check Responses
+                <span className="hidden sm:inline">Responses</span>
               </Button>
               <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)}>
                 <span className="material-symbols-outlined text-sm">send</span>
-                Reach Out
+                <span className="hidden sm:inline">Reach Out</span>
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
                 <span className="material-symbols-outlined text-sm">edit</span>
-                Edit
+                <span className="hidden sm:inline">Edit</span>
               </Button>
               <Button variant="primary" size="sm" onClick={handleApproveDraft} disabled={isDraftApproved}>
                 <span className="material-symbols-outlined text-sm">{isDraftApproved ? "check_circle" : "robot_2"}</span>
-                {isDraftApproved ? "Draft Approved" : "Approve AI Draft"}
+                <span className="hidden sm:inline">{isDraftApproved ? "Approved" : "Approve Draft"}</span>
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} disabled={leadClosed}>
                 <span className="material-symbols-outlined text-sm">{leadClosed ? "check_circle" : "close"}</span>
-                {leadClosed ? "Closed" : "Close Lead"}
+                <span className="hidden sm:inline">{leadClosed ? "Closed" : "Close"}</span>
               </Button>
               <button
                 type="button"
                 onClick={openDeleteModal}
-                className="inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-2 sm:px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50 shrink-0"
               >
                 <span className="material-symbols-outlined text-sm">delete</span>
-                Delete Lead
+                <span className="hidden sm:inline">Delete</span>
               </button>
             </>
           )}
@@ -884,16 +884,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       )}
 
       {/* Profile Header */}
-      <div className="glass-card rounded-xl p-5 flex flex-col sm:flex-row items-center sm:items-start gap-6 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-        <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-3xl font-bold shrink-0 relative z-10 border-2 border-border-subtle">
+      <div className="glass-card rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-48 h-48 sm:w-64 sm:h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
+        <div className="w-16 h-16 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-2xl sm:text-3xl font-bold shrink-0 relative z-10 border-2 border-border-subtle">
           {initials}
         </div>
-        <div className="flex-1 flex flex-col items-center sm:items-start text-center sm:text-left z-10 w-full">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-2">
-            <h1 className="text-headline-xl font-bold text-text-primary">{lead.name}</h1>
+        <div className="flex-1 flex flex-col items-center sm:items-start text-center sm:text-left z-10 w-full min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-2 w-full">
+            <h1 className="text-lg sm:text-headline-xl font-bold text-text-primary truncate">{lead.name}</h1>
             {lead.intentScore >= 80 && (
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-semibold flex items-center gap-1 w-max">
+              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] sm:text-xs font-semibold flex items-center gap-1 w-max shrink-0">
                 <span className="material-symbols-outlined text-sm">bolt</span>
                 High Intent
               </span>
