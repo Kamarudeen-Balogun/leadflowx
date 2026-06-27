@@ -31,6 +31,8 @@ const typeIcons: Record<string, string> = {
   reply_negative: "thumb_down",
   reply_questions: "help",
   reply_received: "mail",
+  duplicate_rejected: "block",
+  duplicate_merged: "merge_type",
 };
 
 const typeColors: Record<string, string> = {
@@ -45,6 +47,8 @@ const typeColors: Record<string, string> = {
   reply_negative: "bg-red-500/15 text-red-400",
   reply_questions: "bg-blue-500/15 text-blue-400",
   reply_received: "bg-surface-container-highest text-text-secondary",
+  duplicate_rejected: "bg-red-500/15 text-red-400",
+  duplicate_merged: "bg-blue-500/15 text-blue-400",
 };
 
 function timeAgo(dateStr: string): string {

@@ -27,58 +27,66 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await params;
-  const body = await request.json();
+  try {
+    const { id } = await params;
+    const body = await request.json();
 
-  const existing = await prisma.lead.findUnique({ where: { id } });
-  if (!existing) {
-    return NextResponse.json({ error: "Lead not found" }, { status: 404 });
-  }
-
-  const updateData: any = {};
-  const allowedFields = [
-    "name", "email", "phone", "title", "company", "location",
-    "linkedin", "source", "pipelineStage", "intentScore",
-    "aiContextSummary", "outreachSubject", "outreachBody",
-    "outreachConfidence", "aiProcessing", "companySize",
-    "revenue", "industry", "bio", "notes", "interests",
-    "companyWebsite",
-  ];
-
-  for (const field of allowedFields) {
-    const value = body[field];
-    // Only update if value is provided and not empty string (for strings)
-    if (value !== undefined && value !== "") {
-      updateData[field] = value;
-    } else if (value === null) {
-      // Allow explicit null to clear a field
-      updateData[field] = null;
+    const existing = await prisma.lead.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
+
+    const updateData: any = {};
+    const allowedFields = [
+      "name", "email", "phone", "title", "company", "location",
+      "linkedin", "source", "pipelineStage", "intentScore",
+      "aiContextSummary", "outreachSubject", "outreachBody",
+      "outreachConfidence", "aiProcessing", "companySize",
+      "revenue", "industry", "bio", "notes", "interests",
+      "companyWebsite",
+    ];
+
+    for (const field of allowedFields) {
+      const value = body[field];
+      // Only update if value is provided and not empty string (for strings)
+      if (value !== undefined && value !== "") {
+        updateData[field] = value;
+      } else if (value === null) {
+        // Allow explicit null to clear a field
+        updateData[field] = null;
+      }
+    }
+
+    if (body.aiSignals) updateData.aiSignals = JSON.stringify(body.aiSignals);
+
+    // Don't update if there's nothing to update
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json(serializeLead(existing));
+    }
+
+    const lead = await prisma.lead.update({
+      where: { id },
+      data: updateData,
+      include: { organization: true },
+    });
+
+    await prisma.event.create({
+      data: {
+        type: "LEAD_UPDATED",
+        title: `Lead updated: ${lead.name}`,
+        data: JSON.stringify(body),
+        leadId: id,
+      },
+    });
+
+    return NextResponse.json(serializeLead(lead));
+  } catch (error: any) {
+    console.error("Failed to update lead:", error);
+    return NextResponse.json(
+      { error: error.message || "Failed to update lead" },
+      { status: 500 }
+    );
   }
-
-  if (body.aiSignals) updateData.aiSignals = JSON.stringify(body.aiSignals);
-
-  // Don't update if there's nothing to update
-  if (Object.keys(updateData).length === 0) {
-    return NextResponse.json(serializeLead(existing));
-  }
-
-  const lead = await prisma.lead.update({
-    where: { id },
-    data: updateData,
-    include: { organization: true },
-  });
-
-  await prisma.event.create({
-    data: {
-      type: "LEAD_UPDATED",
-      title: `Lead updated: ${lead.name}`,
-      data: JSON.stringify(body),
-      leadId: id,
-    },
-  });
-
-  return NextResponse.json(serializeLead(lead));
 }
 
 export async function DELETE(

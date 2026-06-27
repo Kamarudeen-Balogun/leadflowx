@@ -34,17 +34,17 @@ export async function POST(request: NextRequest) {
     companyWebsite, bio, notes, industry, companySize, interests, campaignId,
   } = normalized;
 
-  // ── Check for existing lead by email (cross-source dedup) ────────────────
+  // ── Check for existing lead by email (strict dedup) ──────────────────────
   const existing = await prisma.lead.findUnique({ where: { email } });
 
   if (existing) {
-    // ── Full duplicate check: same name + company + phone → reject ──────
-    const isFullDuplicate =
-      existing.name === name &&
-      existing.company === (company || null) &&
-      (existing.phone || null) === (phone || null);
+    // ── Check if existing lead is in advanced stage ──────────────────────
+    const isAdvancedStage =
+      existing.pipelineStage === "HIGH_INTENT" ||
+      existing.pipelineStage === "READY_FOR_HUMAN";
 
-    if (isFullDuplicate) {
+    if (isAdvancedStage) {
+      // Reject duplicate - existing lead is already qualified
       await prisma.duplicateLead.create({
         data: {
           name, email, phone, title, company, location, linkedin,
@@ -55,23 +55,29 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      await prisma.event.create({
+      await prisma.notification.create({
         data: {
-          type: "DUPLICATE_REJECTED",
-          title: `Duplicate lead rejected: ${name}`,
-          data: JSON.stringify({ source: sourceId, email, matchedLeadId: existing.id }),
+          type: "duplicate_rejected",
+          title: `Duplicate rejected: ${name}`,
+          message: `Lead already in ${existing.pipelineStage.replace("_", " ")} stage. New lead from ${getSourceLabel(sourceId)} was rejected.`,
           leadId: existing.id,
+          data: JSON.stringify({
+            source: sourceId,
+            email,
+            matchedLeadId: existing.id,
+            reason: "existing_lead_advanced_stage",
+          }),
         },
       });
 
       return NextResponse.json({
-        status: "duplicate",
-        message: "Lead already exists with matching details — sent to duplicates",
+        status: "duplicate_rejected",
+        message: "Lead already exists in advanced stage — sent to duplicates",
         matchedLeadId: existing.id,
       });
     }
 
-    // ── Partial match: merge data from multiple sources ──────────────────
+    // ── Merge: existing lead is in early stage, update with richer data ──
     const existingData = {
       name: existing.name,
       phone: existing.phone,
@@ -92,6 +98,11 @@ export async function POST(request: NextRequest) {
     // Track all sources this lead came from
     const allSources = addSourceToList(existing.allSources, sourceId);
 
+    // Check if we actually updated any fields
+    const updatedFields = Object.keys(merged).filter(
+      (k) => merged[k as keyof typeof merged] !== existingData[k as keyof typeof existingData]
+    );
+
     await prisma.lead.update({
       where: { id: existing.id },
       data: {
@@ -101,13 +112,19 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Log the multi-source merge event
-    await prisma.event.create({
+    await prisma.notification.create({
       data: {
-        type: "LEAD_MERGED",
-        title: `Lead merged from ${getSourceLabel(sourceId)}`,
-        data: JSON.stringify({ source: sourceId, email, mergedFields: Object.keys(merged).filter(k => merged[k] !== existingData[k as keyof typeof existingData]) }),
+        type: "duplicate_merged",
+        title: `Lead updated: ${name}`,
+        message: `Existing lead enriched with data from ${getSourceLabel(sourceId)}. Updated: ${updatedFields.join(", ") || "none"}.`,
         leadId: existing.id,
+        data: JSON.stringify({
+          source: sourceId,
+          email,
+          matchedLeadId: existing.id,
+          updatedFields,
+          reason: "merged_richer_data",
+        }),
       },
     });
 
@@ -127,6 +144,7 @@ export async function POST(request: NextRequest) {
       leadId: existing.id,
       source: sourceId,
       allSources: JSON.parse(allSources),
+      updatedFields,
     });
   }
 
