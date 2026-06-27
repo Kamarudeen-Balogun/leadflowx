@@ -8,8 +8,16 @@ import { ToastProvider } from "@/components/ui/ToastProvider";
 export const metadata: Metadata = {
   title: "LeadFlowX - AI-Powered B2B CRM",
   description: "Autonomous lead intelligence platform. Capture, enrich, score, and engage leads with AI-driven automation.",
+  manifest: "/manifest.json",
+  themeColor: "#3B82F6",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "LeadFlowX",
+  },
   icons: {
     icon: "/favicon.svg",
+    apple: "/logo.svg",
   },
 };
 
@@ -39,7 +47,7 @@ export default function RootLayout({
             <Sidebar />
             <div className="flex-1 flex flex-col">
               <TopNav />
-              <main className="flex-1 p-8 pl-24">
+              <main className="flex-1 p-4 sm:p-6 lg:p-8 pl-20 sm:pl-24">
                 {children}
               </main>
             </div>

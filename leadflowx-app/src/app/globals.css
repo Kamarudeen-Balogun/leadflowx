@@ -203,6 +203,37 @@
   from { opacity: 0; transform: translateX(-20px); }
   to { opacity: 1; transform: translateX(0); }
 }
+
+/* Mobile Responsive */
+@media (max-width: 768px) {
+  .text-headline-xl {
+    font-size: 24px;
+  }
+  .text-headline-lg {
+    font-size: 20px;
+  }
+  .text-headline-md {
+    font-size: 18px;
+  }
+  .text-metric {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 640px) {
+  .text-headline-xl {
+    font-size: 20px;
+  }
+  .text-headline-lg {
+    font-size: 18px;
+  }
+  .text-headline-md {
+    font-size: 16px;
+  }
+  .text-metric {
+    font-size: 24px;
+  }
+}
 @keyframes skeleton {
   0%, 100% { opacity: 0.4; }
   50% { opacity: 0.7; }
