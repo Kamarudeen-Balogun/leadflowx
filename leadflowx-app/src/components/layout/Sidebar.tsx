@@ -48,7 +48,7 @@ export function Sidebar() {
 
   // ── Mobile: bottom nav bar ──────────────────────────────────────────────
   const MobileBottomNav = () => (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around py-2 sm:hidden safe-area-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around py-1.5 sm:hidden">
       {navItems.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
         return (
@@ -56,14 +56,14 @@ export function Sidebar() {
             key={item.href}
             href={item.href}
             onClick={handleNavClick}
-            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg transition-colors ${
+            className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors min-w-0 ${
               isActive ? "text-primary-light" : "text-text-secondary"
             }`}
           >
             <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
               {item.icon}
             </span>
-            <span className="text-[10px] font-medium">{item.label}</span>
+            <span className="text-[9px] font-medium truncate max-w-[60px]">{item.label}</span>
           </Link>
         );
       })}

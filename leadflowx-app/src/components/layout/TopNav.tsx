@@ -94,8 +94,15 @@ export function TopNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center justify-between pr-4 sm:pr-8">
-        <div className="relative w-48 sm:w-80 lg:w-96">
+      <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center gap-3 pr-2 sm:pr-8 sm:pl-0">
+        {/* Mobile: logo */}
+        <div className="flex items-center gap-2 shrink-0 sm:hidden">
+          <img src="/logo.svg" alt="LeadFlowX" className="w-7 h-7" />
+          <span className="text-sm font-bold text-text-primary whitespace-nowrap">LeadFlowX</span>
+        </div>
+
+        {/* Search bar — centered on mobile */}
+        <div className="relative flex-1 sm:flex-none sm:w-80 lg:w-96">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-lg">
             search
           </span>

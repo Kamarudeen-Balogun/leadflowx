@@ -323,30 +323,30 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:pb-0 snap-x snap-mandatory">
         {kpis.map((kpi) => (
-          <GlassCard key={kpi.label} className={`${kpi.aiGlow ? "glow-border" : ""} hover:border-primary/20 transition-all duration-200`}>
+          <GlassCard key={kpi.label} className={`${kpi.aiGlow ? "glow-border" : ""} hover:border-primary/20 transition-all duration-200 snap-center shrink-0 w-[280px] sm:w-auto sm:shrink`}>
             <div className="flex items-start justify-between">
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
-                <span className="material-symbols-outlined text-xl">{kpi.icon}</span>
+              <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
+                <span className="material-symbols-outlined text-lg sm:text-xl">{kpi.icon}</span>
               </div>
               {kpi.trend !== undefined && (
-                <span className={`text-xs font-semibold flex items-center gap-0.5 ${kpi.trend >= 0 ? 'text-tertiary' : 'text-red-400'}`}>
-                  <span className="material-symbols-outlined text-sm">{kpi.trend >= 0 ? 'trending_up' : 'trending_down'}</span>
+                <span className={`text-[10px] sm:text-xs font-semibold flex items-center gap-0.5 ${kpi.trend >= 0 ? 'text-tertiary' : 'text-red-400'}`}>
+                  <span className="material-symbols-outlined text-xs sm:text-sm">{kpi.trend >= 0 ? 'trending_up' : 'trending_down'}</span>
                   {Math.abs(kpi.trend)}%
                 </span>
               )}
             </div>
-            <p className="text-text-secondary text-xs uppercase tracking-wider font-semibold mt-4">{kpi.label}</p>
-            <p className="text-metric font-bold tracking-tight mt-1">{kpi.value}</p>
-            <p className="text-xs text-text-secondary mt-2">{kpi.sub}</p>
+            <p className="text-text-secondary text-[10px] sm:text-xs uppercase tracking-wider font-semibold mt-3 sm:mt-4">{kpi.label}</p>
+            <p className="text-2xl sm:text-metric font-bold tracking-tight mt-0.5 sm:mt-1">{kpi.value}</p>
+            <p className="text-[10px] sm:text-xs text-text-secondary mt-1 sm:mt-2">{kpi.sub}</p>
             {kpi.target && (
-              <div className="mt-3">
-                <div className="flex justify-between text-xs text-text-secondary mb-1">
+              <div className="mt-2 sm:mt-3">
+                <div className="flex justify-between text-[10px] sm:text-xs text-text-secondary mb-1">
                   <span>Target: {kpi.target}</span>
                   <span>{Math.round(kpi.progress)}%</span>
                 </div>
-                <div className="h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+                <div className="h-1 sm:h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-tertiary to-tertiary-light rounded-full transition-all duration-700"
                     style={{ width: `${kpi.progress}%` }}
