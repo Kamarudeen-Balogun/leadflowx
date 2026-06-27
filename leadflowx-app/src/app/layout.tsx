@@ -6,8 +6,11 @@ import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 
 export const metadata: Metadata = {
-  title: "LeadFlowX - Autonomous AI CRM",
-  description: "AI-powered B2B lead orchestration platform",
+  title: "LeadFlowX - AI-Powered B2B CRM",
+  description: "Autonomous lead intelligence platform. Capture, enrich, score, and engage leads with AI-driven automation.",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 export default function RootLayout({
