@@ -48,4 +48,11 @@ next-env.d.ts
 
 # Vercel
 .vercel
+
+# Graphify
+graphify-out/
+raw/
+
 ".qwen/"  
+
+GRAPHIFY.md

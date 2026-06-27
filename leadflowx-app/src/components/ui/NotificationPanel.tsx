@@ -138,12 +138,21 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
               </span>
             )}
           </div>
-          <button
-            className="text-xs text-text-secondary hover:text-primary transition-colors cursor-pointer"
-            onClick={markAllRead}
-          >
-            Mark all read
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              className="text-xs text-text-secondary hover:text-primary transition-colors cursor-pointer"
+              onClick={markAllRead}
+            >
+              Mark all read
+            </button>
+            <button
+              className="p-1 rounded-lg hover:bg-surface-container text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+              onClick={onClose}
+              title="Close"
+            >
+              <span className="material-symbols-outlined text-sm">close</span>
+            </button>
+          </div>
         </div>
         <div className="max-h-80 overflow-y-auto" style={{ scrollBehavior: "smooth" }}>
           {loading && notifications.length === 0 ? (

@@ -362,6 +362,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   };
 
   const confirmSendEmail = async () => {
+    if (emailAccounts.length === 0) {
+      setToast({ message: "No email accounts configured. Add one in Email Setup.", icon: "error", variant: "info" });
+      return;
+    }
     if (!selectedAccount) {
       setToast({ message: "Please select an email account", icon: "error", variant: "info" });
       return;

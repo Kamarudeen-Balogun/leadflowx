@@ -55,6 +55,7 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const [selectedStyle, setSelectedStyle] = useState("professional");
   const [selectedAccount, setSelectedAccount] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(true);
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
@@ -67,13 +68,20 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
         if (accts.length > 0) {
           setSelectedAccount(accts[0].id);
         }
+        setAccountsLoading(false);
       })
-      .catch(() => {});
+      .catch(() => {
+        setAccountsLoading(false);
+      });
   }, []);
 
   const handleSend = async () => {
-    if (!selectedAccount) {
-      setToast({ message: "Please select an email account", icon: "error", variant: "info" });
+    if (accountsLoading) {
+      setToast({ message: "Loading email accounts...", icon: "info", variant: "info" });
+      return;
+    }
+    if (!selectedAccount && accounts.length === 0) {
+      setToast({ message: "No email accounts configured. Add one in Email Setup.", icon: "error", variant: "info" });
       return;
     }
 
