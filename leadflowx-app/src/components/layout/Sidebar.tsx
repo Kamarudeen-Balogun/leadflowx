@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
@@ -15,23 +16,31 @@ const navItems = [
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [userName, setUserName] = useState("");
-  const [userRole, setUserRole] = useState("");
+  const [userEmail, setUserEmail] = useState("");
   const [collapsed, setCollapsed] = useState(true);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/settings")
-      .then((res) => (res.ok ? res.json() : {}))
-      .then((data: Record<string, string>) => {
-        setUserName(data.name || "");
-        setUserRole(data.role || "");
-      })
-      .catch(() => {});
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        setUserName(user.user_metadata?.name || user.email?.split('@')[0] || 'User');
+        setUserEmail(user.email || '');
+      }
+    });
 
     const saved = localStorage.getItem("sidebar-collapsed");
     if (saved === "false") setCollapsed(false);
   }, []);
+
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push('/auth/login');
+    router.refresh();
+  };
 
   const handleToggle = () => {
     const newState = !collapsed;
@@ -125,8 +134,8 @@ export function Sidebar() {
 
         {/* User profile icon */}
         <div className="p-4 border-t border-border-subtle flex justify-center">
-          <div className="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary" title={userName || "User"}>
-            <span className="material-symbols-outlined text-lg">person</span>
+          <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center text-primary text-sm font-bold" title={userName || userEmail || "User"}>
+            {userName ? userName.charAt(0).toUpperCase() : 'U'}
           </div>
         </div>
 
@@ -185,15 +194,22 @@ export function Sidebar() {
 
             {/* User profile */}
             <div className="p-4 border-t border-border-subtle">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary shrink-0">
-                  <span className="material-symbols-outlined text-lg">person</span>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0">
+                  <span className="text-sm font-bold">{userName ? userName.charAt(0).toUpperCase() : 'U'}</span>
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{userName || "User"}</p>
-                  <p className="text-xs text-text-secondary truncate">{userRole || "LeadFlowX User"}</p>
+                  <p className="text-xs text-text-secondary truncate">{userEmail || ""}</p>
                 </div>
               </div>
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-red-400 hover:bg-red-500/10 transition-colors"
+              >
+                <span className="material-symbols-outlined text-sm">logout</span>
+                Sign Out
+              </button>
             </div>
 
             {/* Collapse button */}
