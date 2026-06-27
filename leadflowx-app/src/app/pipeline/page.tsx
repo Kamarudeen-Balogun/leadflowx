@@ -424,7 +424,7 @@ export default function PipelinePage() {
         <p className="text-text-secondary text-sm mt-1">Drag leads between stages to update their status</p>
       </div>
 
-      <div className="grid grid-cols-4 gap-4 min-h-[calc(100vh-200px)]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 min-h-[calc(100vh-200px)]">
         {columns.map((col) => {
           const colLeads = leads.filter((l) => l.pipelineStage === col.stage);
           const isDropTarget = dropTarget === col.stage;

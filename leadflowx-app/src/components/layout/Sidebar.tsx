@@ -29,11 +29,8 @@ export function Sidebar() {
       })
       .catch(() => {});
 
-    // Load saved collapsed state (default to collapsed)
     const saved = localStorage.getItem("sidebar-collapsed");
-    if (saved === "false") {
-      setCollapsed(false);
-    }
+    if (saved === "false") setCollapsed(false);
   }, []);
 
   const handleToggle = () => {
@@ -43,17 +40,44 @@ export function Sidebar() {
   };
 
   const handleNavClick = () => {
-    // Auto-collapse when navigating
     if (!collapsed) {
       setCollapsed(true);
       localStorage.setItem("sidebar-collapsed", "true");
     }
   };
 
+  // ── Mobile: bottom nav bar ──────────────────────────────────────────────
+  const MobileBottomNav = () => (
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around py-2 sm:hidden safe-area-bottom">
+      {navItems.map((item) => {
+        const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={handleNavClick}
+            className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg transition-colors ${
+              isActive ? "text-primary-light" : "text-text-secondary"
+            }`}
+          >
+            <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
+              {item.icon}
+            </span>
+            <span className="text-[10px] font-medium">{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+
+  // ─ Desktop: icon bar sidebar ───────────────────────────────────────────
   return (
     <>
-      {/* Collapsed icon bar - always visible */}
-      <aside className="fixed left-0 top-0 bottom-0 bg-surface-container border-r border-border-subtle flex flex-col z-40" style={{ width: 'var(--spacing-sidebar-icon)' }}>
+      {/* Mobile bottom nav */}
+      <MobileBottomNav />
+
+      {/* Desktop: collapsed icon bar */}
+      <aside className="hidden sm:flex fixed left-0 top-0 bottom-0 bg-surface-container border-r border-border-subtle flex-col z-40" style={{ width: 'var(--spacing-sidebar-icon)' }}>
         {/* Header */}
         <div className="p-4 border-b border-border-subtle flex items-center justify-center">
           <div className="w-9 h-9 flex items-center justify-center">
@@ -64,8 +88,7 @@ export function Sidebar() {
         {/* Navigation icons */}
         <nav className="flex-1 py-4 px-3 space-y-1">
           {navItems.map((item) => {
-            const isActive =
-              pathname === item.href || pathname.startsWith(item.href + "/");
+            const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             return (
               <div key={item.href} className="relative">
                 <Link
@@ -79,11 +102,7 @@ export function Sidebar() {
                       : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
                   }`}
                 >
-                  <span
-                    className={`material-symbols-outlined text-xl ${
-                      isActive ? "font-variation-fill-1" : ""
-                    }`}
-                  >
+                  <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
                     {item.icon}
                   </span>
                   {item.badge && (
@@ -106,10 +125,7 @@ export function Sidebar() {
 
         {/* User profile icon */}
         <div className="p-4 border-t border-border-subtle flex justify-center">
-          <div
-            className="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary"
-            title={userName || "User"}
-          >
+          <div className="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary" title={userName || "User"}>
             <span className="material-symbols-outlined text-lg">person</span>
           </div>
         </div>
@@ -120,65 +136,47 @@ export function Sidebar() {
           className="absolute top-5 -right-3 w-6 h-6 rounded-full bg-surface-container-high border border-border-subtle flex items-center justify-center text-text-secondary hover:text-primary hover:border-primary transition-all duration-200 z-50 shadow-lg"
           title="Expand sidebar"
         >
-          <span className="material-symbols-outlined text-sm rotate-180">
-            chevron_left
-          </span>
+          <span className="material-symbols-outlined text-sm rotate-180">chevron_left</span>
         </button>
       </aside>
 
-      {/* Expanded overlay sidebar */}
+      {/* Expanded overlay sidebar (desktop only) */}
       {collapsed === false && (
         <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 animate-fade-in"
-            onClick={handleToggle}
-          />
-          {/* Full sidebar */}
-          <aside className="fixed left-0 top-0 bottom-0 w-sidebar bg-surface-container border-r border-border-subtle flex flex-col z-50 animate-slide-right">
+          <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 animate-fade-in hidden sm:block" onClick={handleToggle} />
+          <aside className="fixed left-0 top-0 bottom-0 w-sidebar bg-surface-container border-r border-border-subtle flex flex-col z-50 animate-slide-right hidden sm:flex">
             {/* Header */}
             <div className="p-4 border-b border-border-subtle">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 flex items-center justify-center shrink-0">
                   <img src="/logo.svg" alt="LeadFlowX" className="w-9 h-9" />
                 </div>
-                <span className="text-headline-lg font-bold tracking-tight whitespace-nowrap">
-                  LeadFlowX
-                </span>
+                <span className="text-headline-lg font-bold tracking-tight whitespace-nowrap">LeadFlowX</span>
               </div>
             </div>
 
             {/* Navigation */}
             <nav className="flex-1 py-4 px-3 space-y-1">
               {navItems.map((item) => {
-                const isActive =
-                  pathname === item.href || pathname.startsWith(item.href + "/");
+                const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     onClick={handleNavClick}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 group relative ${
-                      isActive
-                        ? "bg-primary/10 text-primary-light"
-                        : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
+                      isActive ? "bg-primary/10 text-primary-light" : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
                     }`}
                   >
                     {isActive && (
                       <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-full" />
                     )}
-                    <span
-                      className={`material-symbols-outlined text-xl ${
-                        isActive ? "font-variation-fill-1" : ""
-                      }`}
-                    >
+                    <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
                       {item.icon}
                     </span>
                     <span>{item.label}</span>
                     {item.badge && (
-                      <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-tertiary/20 text-tertiary">
-                        {item.badge}
-                      </span>
+                      <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-tertiary/20 text-tertiary">{item.badge}</span>
                     )}
                   </Link>
                 );
@@ -204,9 +202,7 @@ export function Sidebar() {
               className="absolute top-5 -right-3 w-6 h-6 rounded-full bg-surface-container-high border border-border-subtle flex items-center justify-center text-text-secondary hover:text-primary hover:border-primary transition-all duration-200 z-50 shadow-lg"
               title="Collapse sidebar"
             >
-              <span className="material-symbols-outlined text-sm">
-                chevron_left
-              </span>
+              <span className="material-symbols-outlined text-sm">chevron_left</span>
             </button>
           </aside>
         </>

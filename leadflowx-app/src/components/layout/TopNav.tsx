@@ -94,8 +94,8 @@ export function TopNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center justify-between pl-20 sm:pl-24 pr-4 sm:pr-8">
-        <div className="relative w-48 sm:w-80">
+      <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center justify-between pr-4 sm:pr-8">
+        <div className="relative w-48 sm:w-80 lg:w-96">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-lg">
             search
           </span>
@@ -147,10 +147,10 @@ export function TopNav() {
 
           <button
             onClick={() => setShowNewLead(true)}
-            className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
+            className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
           >
             <span className="material-symbols-outlined text-lg">add</span>
-            New Lead
+            <span className="hidden sm:inline">New Lead</span>
           </button>
         </div>
       </header>
