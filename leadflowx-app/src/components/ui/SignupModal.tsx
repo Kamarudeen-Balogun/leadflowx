@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import Link from 'next/link';
+import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -16,14 +18,33 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
 
   if (!isOpen) return null;
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    const pwCheck = validatePassword(password);
+    if (!pwCheck.valid) {
+      setError(pwCheck.error || 'Password does not meet requirements');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    if (!agreeTerms) {
+      setError('You must agree to the Terms of Service and Privacy Policy');
+      return;
+    }
+
     setLoading(true);
 
     const supabase = createClient();
@@ -93,9 +114,31 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
           </div>
           <div>
             <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 8 characters" required minLength={8}
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 8 chars, upper, lower, number, special" required
               className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container" />
+            <div className="mt-2">
+              <PasswordStrengthBar password={password} />
+            </div>
           </div>
+          <div>
+            <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Confirm Password</label>
+            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Re-enter your password" required
+              className={`w-full bg-bg-deep border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container ${
+                confirmPassword && password !== confirmPassword ? 'border-red-500/50' : 'border-border-subtle'
+              }`} />
+            {confirmPassword && password !== confirmPassword && (
+              <p className="text-xs text-red-400 mt-1">Passwords do not match</p>
+            )}
+          </div>
+
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" checked={agreeTerms} onChange={(e) => setAgreeTerms(e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded border-border-subtle bg-bg-deep text-primary focus:ring-primary-container" />
+            <span className="text-xs text-text-secondary">
+              I agree to the <Link href="/privacy" target="_blank" className="text-primary hover:underline">Terms of Service</Link> and{' '}
+              <Link href="/privacy" target="_blank" className="text-primary hover:underline">Privacy Policy</Link>
+            </span>
+          </label>
           <button type="submit" disabled={loading}
             className="w-full py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
             {loading ? 'Creating account...' : 'Create Account'}

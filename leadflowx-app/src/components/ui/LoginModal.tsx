@@ -76,6 +76,11 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
               className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
             />
           </div>
+          <div className="text-right">
+            <button type="button" className="text-xs text-primary hover:text-primary-light font-medium">
+              Forgot password?
+            </button>
+          </div>
           <button
             type="submit"
             disabled={loading}
