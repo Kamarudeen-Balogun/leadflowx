@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { ForgotPasswordModal } from './ForgotPasswordModal';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -16,6 +17,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showForgot, setShowForgot] = useState(false);
 
   if (!isOpen) return null;
 
@@ -77,7 +79,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
             />
           </div>
           <div className="text-right">
-            <button type="button" className="text-xs text-primary hover:text-primary-light font-medium">
+            <button type="button" onClick={() => setShowForgot(true)} className="text-xs text-primary hover:text-primary-light font-medium">
               Forgot password?
             </button>
           </div>
@@ -97,6 +99,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
           </button>
         </p>
       </div>
+      <ForgotPasswordModal isOpen={showForgot} onClose={() => setShowForgot(false)} />
     </div>
   );
 }

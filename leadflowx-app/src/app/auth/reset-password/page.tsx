@@ -1,0 +1,119 @@
+"use client";
+
+import { createClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
+
+export default function ResetPasswordPage() {
+  const router = useRouter();
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [dark, setDark] = useState(true);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    const isDark = saved ? saved === 'dark' : true;
+    setDark(isDark);
+    document.documentElement.classList.toggle('light', !isDark);
+  }, []);
+
+  const handleReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    const pwCheck = validatePassword(password);
+    if (!pwCheck.valid) {
+      setError(pwCheck.error || 'Password does not meet requirements');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    setLoading(true);
+    const supabase = createClient();
+    const { error } = await supabase.auth.updateUser({ password });
+
+    if (error) {
+      setError(error.message);
+      setLoading(false);
+    } else {
+      setSuccess(true);
+      setTimeout(() => router.push('/auth/login'), 3000);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-bg-deep px-4">
+      <div className="flex justify-end pt-4 pr-4 sm:pr-8">
+        <button
+          onClick={() => {
+            const next = !dark;
+            setDark(next);
+            localStorage.setItem('theme', next ? 'dark' : 'light');
+            document.documentElement.classList.toggle('light', !next);
+          }}
+          className="p-2 rounded-lg hover:bg-surface-container-high transition-colors text-text-secondary"
+        >
+          <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
+        </button>
+      </div>
+
+      <div className="flex-1 flex items-center justify-center">
+        <div className="w-full max-w-md">
+          <div className="text-center mb-8">
+            <Link href="/"><img src="/logo.svg" alt="LeadFlowX" className="w-12 h-12 mx-auto mb-3" /></Link>
+            <h1 className="text-2xl font-bold text-text-primary">Reset your password</h1>
+            <p className="text-sm text-text-secondary mt-1">Enter your new password below</p>
+          </div>
+
+          <div className="glass-card p-6 space-y-4">
+            {error && (
+              <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm">{error}</div>
+            )}
+
+            {success ? (
+              <div className="text-center py-4">
+                <span className="material-symbols-outlined text-5xl text-tertiary mb-3 block">check_circle</span>
+                <p className="text-sm font-medium text-text-primary">Password updated!</p>
+                <p className="text-xs text-text-secondary mt-1">Redirecting to login...</p>
+              </div>
+            ) : (
+              <form onSubmit={handleReset} className="space-y-4">
+                <div>
+                  <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">New Password</label>
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Min 8 chars, upper, lower, number, special" required
+                    className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container" />
+                  <div className="mt-2"><PasswordStrengthBar password={password} /></div>
+                </div>
+                <div>
+                  <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Confirm New Password</label>
+                  <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Re-enter your password" required
+                    className={`w-full bg-bg-deep border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container ${
+                      confirmPassword && password !== confirmPassword ? 'border-red-500/50' : 'border-border-subtle'
+                    }`} />
+                  {confirmPassword && password !== confirmPassword && <p className="text-xs text-red-400 mt-1">Passwords do not match</p>}
+                </div>
+                <button type="submit" disabled={loading}
+                  className="w-full py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  {loading ? 'Updating...' : 'Update Password'}
+                </button>
+              </form>
+            )}
+          </div>
+
+          <p className="text-center text-xs text-text-secondary/60 mt-6">
+            <Link href="/" className="hover:text-text-secondary">← Back to home</Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
