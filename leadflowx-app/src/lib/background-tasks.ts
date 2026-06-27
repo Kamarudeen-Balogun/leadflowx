@@ -1,5 +1,3 @@
-export const runtime = 'nodejs';
-
 import { processSequences } from './sequence-processor';
 import { checkEmailReplies } from './email-listener';
 

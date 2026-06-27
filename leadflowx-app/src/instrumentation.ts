@@ -1,7 +1,6 @@
-import { startBackgroundTasks } from '@/lib/background-tasks';
-
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { startBackgroundTasks } = await import('@/lib/background-tasks');
     startBackgroundTasks();
   }
 }

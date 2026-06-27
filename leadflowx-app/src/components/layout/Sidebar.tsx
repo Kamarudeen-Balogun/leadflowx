@@ -53,7 +53,7 @@ export function Sidebar() {
   return (
     <>
       {/* Collapsed icon bar - always visible */}
-      <aside className="fixed left-0 top-0 bottom-0 w-20 bg-surface-container border-r border-border-subtle flex flex-col z-40">
+      <aside className="fixed left-0 top-0 bottom-0 bg-surface-container border-r border-border-subtle flex flex-col z-40" style={{ width: 'var(--spacing-sidebar-icon)' }}>
         {/* Header */}
         <div className="p-4 border-b border-border-subtle flex items-center justify-center">
           <div className="w-9 h-9 flex items-center justify-center">
