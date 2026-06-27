@@ -94,7 +94,7 @@ export function TopNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center justify-between px-8">
+      <header className="sticky top-0 z-30 h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center justify-between pl-24 pr-8">
         <div className="relative w-80" ref={searchRef}>
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-lg">
             search
