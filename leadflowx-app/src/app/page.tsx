@@ -269,9 +269,9 @@ export default function LandingPage() {
             <div>
               <h4 className="text-sm font-semibold mb-3">Legal</h4>
               <ul className="space-y-2 text-xs text-text-secondary">
-                <li><a href="#" className="hover:text-text-primary">Privacy Policy</a></li>
-                <li><a href="#" className="hover:text-text-primary">Terms of Service</a></li>
-                <li><a href="#" className="hover:text-text-primary">GDPR</a></li>
+                <li><Link href="/privacy" className="hover:text-text-primary">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-text-primary">Terms of Service</Link></li>
+                <li><Link href="/cookies" className="hover:text-text-primary">Cookie Policy</Link></li>
               </ul>
             </div>
           </div>
