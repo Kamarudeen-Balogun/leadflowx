@@ -2,6 +2,9 @@
 
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { LoginModal } from '@/components/ui/LoginModal';
+import { SignupModal } from '@/components/ui/SignupModal';
 
 const plans = [
   {
@@ -12,6 +15,7 @@ const plans = [
     features: ['50 leads/month', '1 email account', 'AI enrichment & scoring', 'Email sequences', 'No sub-accounts'],
     cta: 'Start Free Trial',
     href: '/auth/signup',
+    action: 'signup' as const,
     highlight: false,
   },
   {
@@ -47,12 +51,20 @@ const features = [
 
 export default function LandingPage() {
   const [dark, setDark] = useState(true);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  const [showSignup, setShowSignup] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
     const isDark = saved ? saved === 'dark' : true;
     setDark(isDark);
     document.documentElement.classList.toggle('light', !isDark);
+
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      setIsLoggedIn(!!user);
+    });
   }, []);
 
   const toggleTheme = () => {
@@ -73,22 +85,38 @@ export default function LandingPage() {
           <div className="hidden sm:flex items-center gap-4 text-sm text-text-secondary">
             <a href="#features" className="hover:text-text-primary transition-colors">Features</a>
             <a href="#pricing" className="hover:text-text-primary transition-colors">Pricing</a>
-            <Link href="/auth/login" className="hover:text-text-primary transition-colors">Sign In</Link>
             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors" title="Toggle theme">
               <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
             </button>
-            <Link href="/auth/signup" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
-              Get Started
-            </Link>
+            {isLoggedIn ? (
+              <Link href="/dashboard" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
+                Go to App
+              </Link>
+            ) : (
+              <>
+                <button onClick={() => setShowLogin(true)} className="hover:text-text-primary transition-colors font-medium">Sign In</button>
+                <button onClick={() => setShowSignup(true)} className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
+                  Get Started
+                </button>
+              </>
+            )}
           </div>
           <div className="flex sm:hidden items-center gap-2">
             <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors">
               <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
             </button>
-            <Link href="/auth/login" className="text-sm text-text-secondary px-2">Sign In</Link>
-            <Link href="/auth/signup" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold">
-              Get Started
-            </Link>
+            {isLoggedIn ? (
+              <Link href="/dashboard" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold">
+                App
+              </Link>
+            ) : (
+              <>
+                <button onClick={() => setShowLogin(true)} className="text-sm text-text-secondary px-2 font-medium">Sign In</button>
+                <button onClick={() => setShowSignup(true)} className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold">
+                  Get Started
+                </button>
+              </>
+            )}
           </div>
         </div>
       </nav>
@@ -108,12 +136,20 @@ export default function LandingPage() {
             LeadFlowX uses AI to enrich leads, score intent, draft outreach, and track replies — so you can focus on closing deals.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link href="/auth/signup" className="w-full sm:w-auto px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-              Start Free Trial
-            </Link>
-            <a href="#pricing" className="w-full sm:w-auto px-8 py-3 rounded-lg border border-border-subtle text-text-primary font-semibold hover:bg-surface-container-high transition-colors">
-              View Pricing
-            </a>
+            {isLoggedIn ? (
+              <Link href="/dashboard" className="w-full sm:w-auto px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
+                Go to Dashboard
+              </Link>
+            ) : (
+              <>
+                <button onClick={() => setShowSignup(true)} className="w-full sm:w-auto px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
+                  Start Free Trial
+                </button>
+                <a href="#pricing" className="w-full sm:w-auto px-8 py-3 rounded-lg border border-border-subtle text-text-primary font-semibold hover:bg-surface-container-high transition-colors">
+                  View Pricing
+                </a>
+              </>
+            )}
           </div>
           <p className="text-xs text-text-secondary/60 mt-4">No credit card required • 14-day free trial</p>
         </div>
@@ -170,16 +206,16 @@ export default function LandingPage() {
                     </li>
                   ))}
                 </ul>
-                <Link
-                  href={plan.href}
-                  className={`block text-center py-2.5 rounded-lg font-semibold transition-colors ${
+                <button
+                  onClick={() => isLoggedIn ? window.location.href = plan.href : setShowSignup(true)}
+                  className={`w-full py-2.5 rounded-lg font-semibold transition-colors ${
                     plan.highlight
                       ? 'bg-primary text-white hover:bg-primary/90'
                       : 'border border-border-subtle text-text-primary hover:bg-surface-container-high'
                   }`}
                 >
-                  {plan.cta}
-                </Link>
+                  {isLoggedIn ? 'Upgrade' : plan.cta}
+                </button>
               </div>
             ))}
           </div>
@@ -191,9 +227,15 @@ export default function LandingPage() {
         <div className="max-w-3xl mx-auto text-center glass-card p-10 sm:p-16">
           <h2 className="text-3xl font-bold mb-4">Ready to automate your sales pipeline?</h2>
           <p className="text-text-secondary mb-8">Join teams using LeadFlowX to capture, enrich, and close leads faster.</p>
-          <Link href="/auth/signup" className="inline-block px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-            Start Your Free Trial
-          </Link>
+          {isLoggedIn ? (
+            <Link href="/dashboard" className="inline-block px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
+              Go to Dashboard
+            </Link>
+          ) : (
+            <button onClick={() => setShowSignup(true)} className="inline-block px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
+              Start Your Free Trial
+            </button>
+          )}
         </div>
       </section>
 
@@ -246,6 +288,10 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Auth Modals */}
+      <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} onSwitch={() => { setShowLogin(false); setShowSignup(true); }} />
+      <SignupModal isOpen={showSignup} onClose={() => setShowSignup(false)} onSwitch={() => { setShowSignup(false); setShowLogin(true); }} />
     </div>
   );
 }

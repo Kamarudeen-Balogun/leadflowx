@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Sidebar } from "@/components/layout/Sidebar";
-import { TopNav } from "@/components/layout/TopNav";
+import { AppChrome } from "@/components/layout/AppChrome";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
@@ -48,15 +47,9 @@ export default function RootLayout({
         <LoadingScreen />
         <ThemeProvider />
         <ToastProvider>
-          <div className="flex min-h-screen">
-            <Sidebar />
-            <div className="flex-1 flex flex-col sm:pl-sidebar-icon pb-16 sm:pb-0">
-              <TopNav />
-              <main className="flex-1 p-4 sm:p-6 lg:p-8">
-                {children}
-              </main>
-            </div>
-          </div>
+          <AppChrome>
+            {children}
+          </AppChrome>
         </ToastProvider>
       </body>
     </html>

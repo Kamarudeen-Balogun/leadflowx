@@ -57,7 +57,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // Redirect authenticated users away from auth pages
+  // Redirect authenticated users away from auth pages (but not from landing)
   if (pathname.startsWith('/auth/') && user && pathname !== '/auth/verify') {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
