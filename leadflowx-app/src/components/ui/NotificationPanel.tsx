@@ -131,8 +131,8 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
 
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute right-0 top-full mt-2 w-96 glass-overlay shadow-2xl shadow-black/40 z-50 overflow-hidden animate-scale-in">
+      <div className="fixed inset-0 z-40 sm:hidden" onClick={onClose} />
+      <div className="fixed inset-x-0 top-14 bottom-0 sm:absolute sm:right-0 sm:top-full sm:bottom-auto sm:mt-2 sm:w-96 sm:inset-x-auto glass-overlay shadow-2xl shadow-black/40 z-50 overflow-hidden animate-scale-in sm:rounded-lg">
         <div className="flex items-center justify-between p-4 border-b border-border-subtle">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold">Notifications</h3>

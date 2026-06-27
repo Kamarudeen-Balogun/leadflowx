@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "db:seed": "npx tsx prisma/seed.ts",
+    "db:reset": "npx tsx scripts/reset-database.ts",
     "db:studio": "npx prisma studio"
   },
   "prisma": {

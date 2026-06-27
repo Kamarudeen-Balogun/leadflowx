@@ -310,11 +310,11 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
+    <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 pb-16 sm:pb-0 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-headline-xl font-bold tracking-tight">Command Dashboard</h1>
-          <p className="text-text-secondary text-sm mt-1">Autonomous lead intelligence overview</p>
+          <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">Command Dashboard</h1>
+          <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Autonomous lead intelligence overview</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-text-secondary">
           <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
@@ -370,12 +370,12 @@ export default function DashboardPage() {
         <>
         {/* Leads Over Time Chart */}
         <GlassCard>
-          <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center justify-between mb-4 sm:mb-6">
             <div>
-              <h2 className="text-headline-md font-semibold">Leads Over Time</h2>
-              <p className="text-text-secondary text-xs mt-0.5">Last 14 days — hover to inspect</p>
+              <h2 className="text-base sm:text-headline-md font-semibold">Leads Over Time</h2>
+              <p className="text-text-secondary text-[10px] sm:text-xs mt-0.5">Last 14 days</p>
             </div>
-            <div className="flex items-center gap-4 text-xs">
+            <div className="hidden sm:flex items-center gap-4 text-xs">
               <div className="flex items-center gap-1.5">
                 <div className="w-3 h-0.5 bg-primary rounded-full" />
                 <span className="text-text-secondary">Leads Created</span>
@@ -391,31 +391,33 @@ export default function DashboardPage() {
 
         {/* Recent Leads Table */}
         <GlassCard>
-          <h2 className="text-headline-md font-semibold mb-4">Recent Leads</h2>
+          <h2 className="text-base sm:text-headline-md font-semibold mb-3 sm:mb-4">Recent Leads</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-border-subtle">
-                  {["Lead Name", "Company", "Source", "Stage", "Intent"].map((h) => (
-                    <th key={h} className="text-left py-3 px-2 text-xs uppercase tracking-wider text-text-secondary font-semibold">{h}</th>
-                  ))}
+                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Lead</th>
+                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap hidden sm:table-cell">Company</th>
+                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Source</th>
+                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Stage</th>
+                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Score</th>
                 </tr>
               </thead>
               <tbody>
                 {tableLeads.map((lead) => (
                   <tr key={lead.id} className="border-b border-border-subtle/50 hover:bg-surface-container-high/30 transition-colors">
-                    <td className="py-3 px-2">
-                      <Link href={`/leads/${lead.id}`} className="flex items-center gap-3 hover:text-primary transition-colors group">
-                        <div className="w-8 h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors">
+                    <td className="py-2 sm:py-3 px-1 sm:px-2">
+                      <Link href={`/leads/${lead.id}`} className="flex items-center gap-2 sm:gap-3 hover:text-primary transition-colors group">
+                        <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-[10px] sm:text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors shrink-0">
                           {lead.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                         </div>
-                        <span className="font-medium">{lead.name}</span>
+                        <span className="font-medium truncate max-w-[80px] sm:max-w-none">{lead.name}</span>
                       </Link>
                     </td>
-                    <td className="py-3 px-2 text-text-secondary">{lead.company || "—"}</td>
-                    <td className="py-3 px-2"><StatusBadge label={formatSource(lead.source)} color="purple" /></td>
-                    <td className="py-3 px-2"><StatusBadge label={formatStage(lead.pipelineStage)} color={getStageColor(lead.pipelineStage)} /></td>
-                    <td className="py-3 px-2">
+                    <td className="py-2 sm:py-3 px-1 sm:px-2 text-text-secondary hidden sm:table-cell">{lead.company || "—"}</td>
+                    <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={formatSource(lead.source).substring(0, 3)} color="purple" /></td>
+                    <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={getStageColor(lead.pipelineStage) === "green" ? "Won" : getStageColor(lead.pipelineStage) === "red" ? "Lost" : "Active"} color={getStageColor(lead.pipelineStage)} /></td>
+                    <td className="py-2 sm:py-3 px-1 sm:px-2">
                       <span className={`font-semibold ${lead.intentScore >= 80 ? "text-tertiary-light" : lead.intentScore >= 50 ? "text-primary-light" : "text-text-secondary"}`}>
                         {lead.intentScore}
                       </span>
