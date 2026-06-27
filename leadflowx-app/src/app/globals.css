@@ -36,6 +36,7 @@
   --text-label-sm: 11px;
 
   --spacing-sidebar: 260px;
+  --sidebar-width: var(--spacing-sidebar);
   --spacing-grid-gutter: 1.5rem;
   --spacing-card-pad: 1.25rem;
   --spacing-stack-gap: 0.75rem;
@@ -135,6 +136,12 @@
 }
 
 @layer utilities {
+  .ml-sidebar {
+    margin-left: var(--sidebar-width);
+  }
+  .w-sidebar {
+    width: var(--sidebar-width);
+  }
   .animate-shimmer {
     animation: shimmer 2s infinite;
   }
