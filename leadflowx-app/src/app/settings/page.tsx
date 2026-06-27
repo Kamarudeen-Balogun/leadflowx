@@ -54,9 +54,11 @@ export default function SettingsPage() {
 
   // Telegram state
   const [telegramChatIds, setTelegramChatIds] = useState<string[]>([]);
+  const [botHandle, setBotHandle] = useState("");
   const [newChatId, setNewChatId] = useState("");
   const [addingChatId, setAddingChatId] = useState(false);
   const [loadingTelegram, setLoadingTelegram] = useState(true);
+  const [showManualSetup, setShowManualSetup] = useState(false);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -91,10 +93,17 @@ export default function SettingsPage() {
 
   const fetchTelegramChatIds = useCallback(async () => {
     try {
-      const res = await fetch("/api/telegram");
-      if (res.ok) {
-        const data = await res.json();
+      const [idsRes, configRes] = await Promise.all([
+        fetch("/api/telegram"),
+        fetch("/api/telegram/config"),
+      ]);
+      if (idsRes.ok) {
+        const data = await idsRes.json();
         setTelegramChatIds(data.chatIds || []);
+      }
+      if (configRes.ok) {
+        const data = await configRes.json();
+        setBotHandle(data.botHandle || "");
       }
     } catch {
       // silently fail
@@ -412,58 +421,80 @@ export default function SettingsPage() {
             Telegram Notifications
           </h2>
           <p className="text-xs text-text-secondary mb-4">
-            Receive real-time notifications in Telegram. Multiple users can subscribe.
+            Get real-time notifications about leads and replies in Telegram.
           </p>
 
-          {/* How to connect */}
-          <div className="mb-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
-            <p className="text-xs font-semibold text-text-primary mb-2">How to connect:</p>
-            <ol className="text-xs text-text-secondary space-y-1 list-decimal list-inside">
-              <li>Open Telegram and search for your LeadFlowX bot</li>
-              <li>Send <code className="bg-bg-deep px-1 rounded">/start</code> to auto-register</li>
-              <li>Or manually add your Chat ID below (use <code className="bg-bg-deep px-1 rounded">/id</code> command to find it)</li>
-            </ol>
-          </div>
+          {botHandle ? (
+            <a
+              href={`https://t.me/${botHandle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full py-3 rounded-lg bg-[#2AABEE] text-white text-sm font-semibold hover:bg-[#229ED9] transition-colors mb-4"
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.51 2.78-1.16 3.35-1.36 3.73-1.36.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z"/>
+              </svg>
+              Connect via Telegram
+            </a>
+          ) : (
+            <div className="mb-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
+              <p className="text-xs text-text-secondary">
+                Set <code className="bg-bg-deep px-1 rounded">TELEGRAM_BOT_HANDLE</code> in your environment to enable the connect button.
+              </p>
+            </div>
+          )}
 
-          {/* Registered chat IDs */}
+          {/* Connected users */}
           {loadingTelegram ? (
             <div className="flex items-center py-3">
               <span className="material-symbols-outlined animate-spin text-text-secondary">progress_activity</span>
             </div>
-          ) : telegramChatIds.length > 0 ? (
-            <div className="space-y-2 mb-4">
-              {telegramChatIds.map((id) => (
-                <div key={id} className="flex items-center justify-between p-2 rounded-lg border border-border-subtle bg-surface-container/30">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary text-sm">person</span>
-                    <span className="text-sm font-mono">{id}</span>
+          ) : telegramChatIds.length > 0 && (
+            <div className="mb-4">
+              <p className="text-xs text-text-secondary font-semibold mb-2">Connected users:</p>
+              <div className="space-y-2">
+                {telegramChatIds.map((id) => (
+                  <div key={id} className="flex items-center justify-between p-2 rounded-lg border border-border-subtle bg-surface-container/30">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-primary text-sm">person</span>
+                      <span className="text-sm font-mono">{id}</span>
+                    </div>
+                    <button
+                      onClick={() => handleRemoveChatId(id)}
+                      className="text-red-400 hover:text-red-300 p-1"
+                    >
+                      <span className="material-symbols-outlined text-sm">delete</span>
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleRemoveChatId(id)}
-                    className="text-red-400 hover:text-red-300 p-1"
-                  >
-                    <span className="material-symbols-outlined text-sm">delete</span>
-                  </button>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          ) : (
-            <p className="text-xs text-text-secondary mb-4 italic">No Telegram users registered yet.</p>
           )}
 
-          {/* Add new chat ID */}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newChatId}
-              onChange={(e) => setNewChatId(e.target.value)}
-              placeholder="Enter Chat ID (e.g. 123456789)"
-              className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              onKeyDown={(e) => e.key === "Enter" && handleAddChatId()}
-            />
-            <Button size="sm" onClick={handleAddChatId} disabled={addingChatId || !newChatId.trim()}>
-              {addingChatId ? "Adding..." : "Add & Test"}
-            </Button>
+          {/* Manual setup fallback */}
+          <div>
+            <button
+              onClick={() => setShowManualSetup(!showManualSetup)}
+              className="text-xs text-text-secondary hover:text-text-primary flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-sm">{showManualSetup ? "expand_less" : "expand_more"}</span>
+              {showManualSetup ? "Hide" : "Manual setup"} (enter Chat ID directly)
+            </button>
+            {showManualSetup && (
+              <div className="flex gap-2 mt-2">
+                <input
+                  type="text"
+                  value={newChatId}
+                  onChange={(e) => setNewChatId(e.target.value)}
+                  placeholder="Enter Chat ID (e.g. 123456789)"
+                  className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                  onKeyDown={(e) => e.key === "Enter" && handleAddChatId()}
+                />
+                <Button size="sm" onClick={handleAddChatId} disabled={addingChatId || !newChatId.trim()}>
+                  {addingChatId ? "Adding..." : "Add & Test"}
+                </Button>
+              </div>
+            )}
           </div>
         </GlassCard>
 
