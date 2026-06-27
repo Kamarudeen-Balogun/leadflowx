@@ -53,4 +53,8 @@ next-env.d.ts
 graphify-out/
 raw/
 
+# Playwright
+test-results/
+**/screenshots.spec.ts-snapshots/
+
 ".qwen/"  
