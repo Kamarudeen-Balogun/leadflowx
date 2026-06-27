@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
 }
 
 async function processUnsubscribe(email: string, leadId?: string | null, reason?: string) {
-  const existing = await prisma.unsubscribe.findUnique({ where: { email } });
+  const existing = await prisma.unsubscribe.findFirst({ where: { email } });
   if (existing) {
     return { status: "already_unsubscribed", email };
   }
@@ -56,7 +56,7 @@ async function processUnsubscribe(email: string, leadId?: string | null, reason?
     });
   }
 
-  const leadWithEmail = await prisma.lead.findUnique({ where: { email } });
+  const leadWithEmail = await prisma.lead.findFirst({ where: { email } });
   if (leadWithEmail && !leadWithEmail.unsubscribed) {
     affectedLeadId = affectedLeadId || leadWithEmail.id;
     affectedLeadName = affectedLeadName || leadWithEmail.name;
@@ -130,6 +130,6 @@ export async function HEAD(request: NextRequest) {
   const email = request.nextUrl.searchParams.get("email");
   if (!email) return new NextResponse(null, { status: 400 });
 
-  const unsubscribed = await prisma.unsubscribe.findUnique({ where: { email } });
+  const unsubscribed = await prisma.unsubscribe.findFirst({ where: { email } });
   return new NextResponse(null, { status: unsubscribed ? 200 : 404 });
 }

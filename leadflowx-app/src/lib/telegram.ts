@@ -19,7 +19,7 @@ async function getChatIds(): Promise<string[]> {
 
   // Multi-user chat IDs from settings
   try {
-    const setting = await prisma.appSettings.findUnique({ where: { key: "telegram_chat_ids" } });
+    const setting = await prisma.appSettings.findFirst({ where: { key: "telegram_chat_ids" } });
     if (setting?.value) {
       const stored = JSON.parse(setting.value) as string[];
       for (const id of stored) {
@@ -116,27 +116,31 @@ async function sendToSingleChatId(chatId: string, notification: TelegramNotifica
 }
 
 export async function addChatId(chatId: string): Promise<void> {
-  const setting = await prisma.appSettings.findUnique({ where: { key: "telegram_chat_ids" } });
+  const setting = await prisma.appSettings.findFirst({ where: { key: "telegram_chat_ids" } });
   const current: string[] = setting?.value ? JSON.parse(setting.value) : [];
   if (!current.includes(chatId)) {
     current.push(chatId);
-    await prisma.appSettings.upsert({
-      where: { key: "telegram_chat_ids" },
-      update: { value: JSON.stringify(current) },
-      create: { key: "telegram_chat_ids", value: JSON.stringify(current) },
-    });
+    if (setting) {
+      await prisma.appSettings.update({
+        where: { id: setting.id },
+        data: { value: JSON.stringify(current) },
+      });
+    } else {
+      await prisma.appSettings.create({
+        data: { key: "telegram_chat_ids", value: JSON.stringify(current) },
+      });
+    }
   }
 }
 
 export async function removeChatId(chatId: string): Promise<void> {
-  const setting = await prisma.appSettings.findUnique({ where: { key: "telegram_chat_ids" } });
+  const setting = await prisma.appSettings.findFirst({ where: { key: "telegram_chat_ids" } });
   if (!setting?.value) return;
   const current: string[] = JSON.parse(setting.value);
   const filtered = current.filter((id) => id !== chatId);
-  await prisma.appSettings.upsert({
-    where: { key: "telegram_chat_ids" },
-    update: { value: JSON.stringify(filtered) },
-    create: { key: "telegram_chat_ids", value: JSON.stringify(filtered) },
+  await prisma.appSettings.update({
+    where: { id: setting.id },
+    data: { value: JSON.stringify(filtered) },
   });
 }
 

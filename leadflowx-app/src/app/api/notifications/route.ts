@@ -1,22 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const unreadOnly = request.nextUrl.searchParams.get("unread") === "true";
 
   const notifications = await prisma.notification.findMany({
-    where: unreadOnly ? { read: false } : {},
+    where: {
+      organizationId: auth.organizationId,
+      ...(unreadOnly ? { read: false } : {}),
+    },
     orderBy: { createdAt: "desc" },
     take: 50,
   });
 
-  const unreadCount = await prisma.notification.count({ where: { read: false } });
+  const unreadCount = await prisma.notification.count({ where: { organizationId: auth.organizationId, read: false } });
 
   return NextResponse.json({ notifications, unreadCount });
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { type, title, message, leadId, data, sendTelegram = true } = body;
 
@@ -31,18 +41,22 @@ export async function POST(request: NextRequest) {
     leadId: leadId || null,
     data: data || null,
     sendTelegram,
+    organizationId: auth.organizationId,
   });
 
   return NextResponse.json(notification, { status: 201 });
 }
 
 export async function PUT(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { id, read } = body;
 
   if (id) {
-    await prisma.notification.update({
-      where: { id },
+    await prisma.notification.updateMany({
+      where: { id, organizationId: auth.organizationId },
       data: { read: read !== undefined ? read : true },
     });
   }
@@ -51,11 +65,14 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { id } = body;
 
   if (id) {
-    await prisma.notification.delete({ where: { id } });
+    await prisma.notification.deleteMany({ where: { id, organizationId: auth.organizationId } });
   }
 
   return NextResponse.json({ deleted: true });

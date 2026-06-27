@@ -284,7 +284,7 @@ async function processReplyBySender(parsed: any, accountId: string): Promise<voi
   if (!fromEmail) return;
 
   // Find lead by email
-  const lead = await prisma.lead.findUnique({
+  const lead = await prisma.lead.findFirst({
     where: { email: fromEmail },
   });
 

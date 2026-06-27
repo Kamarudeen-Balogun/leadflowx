@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
 import { createNotification } from "@/lib/notifications";
 
 // GET: List leads ready for processing (for Make.com polling)
 export async function GET(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const stage = request.nextUrl.searchParams.get("stage") || "INBOUND";
 
   const leads = await prisma.lead.findMany({
     where: {
+      organizationId: auth.organizationId,
       pipelineStage: stage as any,
       unsubscribed: false,
       ...(stage === "INBOUND" ? { aiProcessing: true } : {}),
@@ -37,6 +42,9 @@ export async function GET(request: NextRequest) {
 
 // POST: Run full pipeline for a lead (enrich → score → draft)
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { leadId, step, companyWebsite } = body;
 
@@ -44,7 +52,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "leadId is required" }, { status: 400 });
   }
 
-  const lead = await prisma.lead.findUnique({ where: { id: leadId } });
+  const lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   if (lead.unsubscribed) {
@@ -209,7 +217,7 @@ export async function POST(request: NextRequest) {
   // Create notification for high-intent leads
   if (lead.intentScore >= 80) {
     const existingNotif = await prisma.notification.findFirst({
-      where: { leadId: lead.id, type: "high_intent" },
+      where: { leadId: lead.id, type: "high_intent", organizationId: auth.organizationId },
     });
     if (!existingNotif) {
       await createNotification({
@@ -217,6 +225,7 @@ export async function POST(request: NextRequest) {
         title: "High Intent Lead Ready",
         message: `${lead.name} (${lead.company}) scored ${lead.intentScore}/100. Outreach draft ready for review.`,
         leadId: lead.id,
+        organizationId: auth.organizationId,
       });
     }
   }

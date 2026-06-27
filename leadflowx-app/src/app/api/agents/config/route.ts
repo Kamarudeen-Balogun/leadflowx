@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { executeAgent } from "@/app/api/agents/run/route";
 
 const AGENT_TYPES = ["WEB_SCRAPER", "INTENT_SCORER", "OUTREACH_DRAFTER"];
 
 export async function GET() {
-  const configs = await prisma.agentConfig.findMany();
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const configs = await prisma.agentConfig.findMany({
+    where: { organizationId: auth.organizationId },
+  });
 
   const result = AGENT_TYPES.map((type) => {
     const config = configs.find((c) => c.agentType === type);
@@ -22,6 +28,9 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { agentType, enabled, autoRun } = body;
 
@@ -30,8 +39,8 @@ export async function PUT(request: NextRequest) {
   }
 
   const config = await prisma.agentConfig.upsert({
-    where: { agentType },
-    create: { agentType, enabled: enabled ?? false, autoRun: autoRun ?? false },
+    where: { agentType_organizationId: { agentType, organizationId: auth.organizationId } },
+    create: { agentType, enabled: enabled ?? false, autoRun: autoRun ?? false, organizationId: auth.organizationId },
     update: {
       ...(enabled !== undefined && { enabled }),
       ...(autoRun !== undefined && { autoRun }),
@@ -43,9 +52,9 @@ export async function PUT(request: NextRequest) {
   if (config.enabled) {
     try {
       console.log(`[AgentConfig] Agent ${agentType} enabled — triggering auto-run`);
-      autoRunResult = await executeAgent(agentType);
+      autoRunResult = await executeAgent(agentType, auth.organizationId);
       await prisma.agentConfig.update({
-        where: { agentType },
+        where: { agentType_organizationId: { agentType, organizationId: auth.organizationId } },
         data: { lastRunAt: new Date(), runCount: { increment: 1 } },
       });
     } catch (err: any) {

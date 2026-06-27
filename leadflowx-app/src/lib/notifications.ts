@@ -8,10 +8,11 @@ interface CreateNotificationInput {
   leadId?: string | null;
   data?: Record<string, unknown> | null;
   sendTelegram?: boolean;
+  organizationId?: string;
 }
 
 export async function createNotification(input: CreateNotificationInput) {
-  const { type, title, message, leadId, data, sendTelegram: shouldSendTelegram = true } = input;
+  const { type, title, message, leadId, data, sendTelegram: shouldSendTelegram = true, organizationId } = input;
 
   const notification = await prisma.notification.create({
     data: {
@@ -20,6 +21,7 @@ export async function createNotification(input: CreateNotificationInput) {
       message,
       leadId: leadId || null,
       data: data ? JSON.stringify(data) : null,
+      organizationId: organizationId || null,
     },
   });
 

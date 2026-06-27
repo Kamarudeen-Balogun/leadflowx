@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
   } = normalized;
 
   // ── Check for existing lead by email (strict dedup) ──────────────────────
-  const existing = await prisma.lead.findUnique({ where: { email } });
+  const existing = await prisma.lead.findFirst({ where: { email } });
 
   if (existing) {
     // ── Check if existing lead is in advanced stage ──────────────────────
@@ -158,6 +158,14 @@ export async function POST(request: NextRequest) {
       orgId = org.id;
     }
   }
+  // Fallback: ensure orgId is set (Lead requires it)
+  if (!orgId) {
+    let defaultOrg = await prisma.organization.findFirst({ orderBy: { createdAt: "asc" } });
+    if (!defaultOrg) {
+      defaultOrg = await prisma.organization.create({ data: { name: "Default" } });
+    }
+    orgId = defaultOrg.id;
+  }
 
   // Validate campaignId — only set if the campaign exists in DB
   let validCampaignId: string | null = null;
@@ -180,7 +188,7 @@ export async function POST(request: NextRequest) {
       source: prismaSource,
       pipelineStage: "INBOUND",
       aiProcessing: true,
-      organizationId: orgId,
+      organizationId: orgId!,
       campaignId: validCampaignId,
       allSources: JSON.stringify([sourceId]),
     },

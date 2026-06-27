@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
 import { PipelineStage } from "@prisma/client";
 
 const VALID_AGENT_TYPES = ["WEB_SCRAPER", "INTENT_SCORER", "OUTREACH_DRAFTER"];
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { agentType } = body;
 
@@ -28,16 +32,16 @@ export async function POST(request: NextRequest) {
   }
 
   // --- Pre-flight: check agent is enabled ---
-  const config = await prisma.agentConfig.findUnique({ where: { agentType } });
+  const config = await prisma.agentConfig.findUnique({ where: { agentType_organizationId: { agentType, organizationId: auth.organizationId } } });
   if (!config || !config.enabled) {
     return NextResponse.json({ error: "Agent is not enabled" }, { status: 400 });
   }
 
   try {
-    const results = await executeAgent(agentType);
+    const results = await executeAgent(agentType, auth.organizationId);
 
     await prisma.agentConfig.update({
-      where: { agentType },
+      where: { agentType_organizationId: { agentType, organizationId: auth.organizationId } },
       data: { lastRunAt: new Date(), runCount: { increment: 1 } },
     });
 
@@ -55,14 +59,14 @@ export async function POST(request: NextRequest) {
 // ---------------------------------------------------------------------------
 // Core execution logic — exported so config route can auto-trigger runs
 // ---------------------------------------------------------------------------
-export async function executeAgent(agentType: string): Promise<any> {
+export async function executeAgent(agentType: string, organizationId?: string): Promise<any> {
   switch (agentType) {
     case "WEB_SCRAPER":
-      return runWebScraper();
+      return runWebScraper(organizationId);
     case "INTENT_SCORER":
-      return runIntentScorer();
+      return runIntentScorer(organizationId);
     case "OUTREACH_DRAFTER":
-      return runOutreachDrafter();
+      return runOutreachDrafter(organizationId);
     default:
       throw new Error(`Unknown agent type: ${agentType}`);
   }
@@ -73,8 +77,12 @@ export async function executeAgent(agentType: string): Promise<any> {
 // ---------------------------------------------------------------------------
 export async function triggerAgentsForLead(leadId: string): Promise<void> {
   try {
+    // Look up the lead to get its organizationId
+    const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { organizationId: true } });
+    const orgFilter = lead ? { organizationId: lead.organizationId } : {};
+
     const configs = await prisma.agentConfig.findMany({
-      where: { enabled: true, autoRun: true },
+      where: { enabled: true, autoRun: true, ...orgFilter },
     });
 
     if (configs.length === 0) return;
@@ -89,9 +97,9 @@ export async function triggerAgentsForLead(leadId: string): Promise<void> {
 
     for (const config of configs) {
       try {
-        await executeAgent(config.agentType);
+        await executeAgent(config.agentType, config.organizationId || undefined);
         await prisma.agentConfig.update({
-          where: { agentType: config.agentType },
+          where: { id: config.id },
           data: { lastRunAt: new Date(), runCount: { increment: 1 } },
         });
       } catch (err: any) {
@@ -103,9 +111,9 @@ export async function triggerAgentsForLead(leadId: string): Promise<void> {
   }
 }
 
-async function runWebScraper() {
+async function runWebScraper(organizationId?: string) {
   const leads = await prisma.lead.findMany({
-    where: { aiProcessing: true, aiContextSummary: null },
+    where: { aiProcessing: true, aiContextSummary: null, ...(organizationId ? { organizationId } : {}) },
     take: 5,
   });
 
@@ -155,9 +163,9 @@ async function runWebScraper() {
   return { agent: "WEB_SCRAPER", processed: results.length, results };
 }
 
-async function runIntentScorer() {
+async function runIntentScorer(organizationId?: string) {
   const leads = await prisma.lead.findMany({
-    where: { pipelineStage: "AI_QUALIFYING", intentScore: 0, aiContextSummary: { not: null } },
+    where: { pipelineStage: "AI_QUALIFYING", intentScore: 0, aiContextSummary: { not: null }, ...(organizationId ? { organizationId } : {}) },
     take: 5,
   });
 
@@ -203,9 +211,9 @@ async function runIntentScorer() {
   return { agent: "INTENT_SCORER", processed: results.length, results };
 }
 
-async function runOutreachDrafter() {
+async function runOutreachDrafter(organizationId?: string) {
   const leads = await prisma.lead.findMany({
-    where: { pipelineStage: "HIGH_INTENT", outreachSubject: null, aiContextSummary: { not: null } },
+    where: { pipelineStage: "HIGH_INTENT", outreachSubject: null, aiContextSummary: { not: null }, ...(organizationId ? { organizationId } : {}) },
     take: 5,
   });
 

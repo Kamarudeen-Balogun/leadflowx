@@ -23,16 +23,17 @@ export async function enqueueLead(leadId: string, priority = 0) {
   });
 }
 
-export async function getQueueStatus() {
+export async function getQueueStatus(organizationId?: string) {
+  const orgFilter = organizationId ? { lead: { organizationId } } : {};
   const [pending, processingCount, done, failed] = await Promise.all([
-    prisma.processQueue.count({ where: { status: "pending" } }),
-    prisma.processQueue.count({ where: { status: "processing" } }),
-    prisma.processQueue.count({ where: { status: "done" } }),
-    prisma.processQueue.count({ where: { status: "failed" } }),
+    prisma.processQueue.count({ where: { status: "pending", ...orgFilter } }),
+    prisma.processQueue.count({ where: { status: "processing", ...orgFilter } }),
+    prisma.processQueue.count({ where: { status: "done", ...orgFilter } }),
+    prisma.processQueue.count({ where: { status: "failed", ...orgFilter } }),
   ]);
 
   const recent = await prisma.processQueue.findMany({
-    where: { status: { in: ["processing", "pending"] } },
+    where: { status: { in: ["processing", "pending"] }, ...orgFilter },
     orderBy: { priority: "desc" },
     take: 10,
     include: {
@@ -43,7 +44,7 @@ export async function getQueueStatus() {
   return { pending, processing: processingCount, done, failed, recent };
 }
 
-export async function processQueue() {
+export async function processQueue(organizationId?: string) {
   if (processing) {
     console.log('[Queue] Skipped — already processing');
     return { skipped: true, reason: "already processing" };
@@ -51,13 +52,14 @@ export async function processQueue() {
   processing = true;
 
   const results = { processed: 0, succeeded: 0, failed: 0 };
+  const orgFilter = organizationId ? { lead: { organizationId } } : {};
 
   console.log('[Queue] Starting queue processing...');
 
   try {
     while (true) {
       const batch = await prisma.processQueue.findMany({
-        where: { status: "pending" },
+        where: { status: "pending", ...orgFilter },
         orderBy: [{ priority: "desc" }, { enqueuedAt: "asc" }],
         take: MAX_CONCURRENT,
       });
@@ -285,15 +287,21 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
 // Auto-process toggle
 export async function getAutoProcess(): Promise<boolean> {
-  const setting = await prisma.appSettings.findUnique({ where: { key: "auto_process" } });
+  const setting = await prisma.appSettings.findFirst({ where: { key: "auto_process" } });
   return setting?.value === "true";
 }
 
 export async function setAutoProcess(enabled: boolean) {
-  await prisma.appSettings.upsert({
-    where: { key: "auto_process" },
-    update: { value: enabled ? "true" : "false" },
-    create: { key: "auto_process", value: enabled ? "true" : "false" },
-  });
+  const existing = await prisma.appSettings.findFirst({ where: { key: "auto_process" } });
+  if (existing) {
+    await prisma.appSettings.update({
+      where: { id: existing.id },
+      data: { value: enabled ? "true" : "false" },
+    });
+  } else {
+    await prisma.appSettings.create({
+      data: { key: "auto_process", value: enabled ? "true" : "false" },
+    });
+  }
   return enabled;
 }

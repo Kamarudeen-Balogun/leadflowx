@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { callAI } from "@/lib/ai-agent";
 import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const {
     leadId,
@@ -19,8 +23,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Find the lead
-    const lead = await prisma.lead.findUnique({ where: { id: leadId } });
+    // Find the lead scoped to org
+    const lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId: auth.organizationId } });
     if (!lead) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
@@ -38,6 +42,7 @@ export async function POST(request: NextRequest) {
       title: notificationTitle,
       message: notificationMessage,
       leadId: lead.id,
+      organizationId: auth.organizationId,
       data: {
         sentiment: sentimentResult.sentiment,
         confidence: sentimentResult.confidence,

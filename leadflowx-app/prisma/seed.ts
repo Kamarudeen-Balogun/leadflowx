@@ -308,7 +308,7 @@ async function main() {
     await prisma.lead.create({
       data: {
         ...lead,
-        organizationId: orgMatch?.id || null,
+        organizationId: orgMatch?.id || seedOrgs[0]?.id || "",
       },
     });
   }

@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { scoreIntent } from "@/lib/ai-agent";
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { leadId, name, company, title, contextSummary, signals } = body;
 
@@ -12,7 +16,7 @@ export async function POST(request: NextRequest) {
 
   let lead;
   if (leadId) {
-    lead = await prisma.lead.findUnique({ where: { id: leadId } });
+    lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId: auth.organizationId } });
     if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
   }
 

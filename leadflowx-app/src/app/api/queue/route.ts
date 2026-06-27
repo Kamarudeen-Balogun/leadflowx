@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthContext } from "@/lib/auth";
 import { getQueueStatus, processQueue, getAutoProcess, setAutoProcess, enqueueLead } from "@/lib/queue-processor";
 
 // GET: Queue status + auto-process state
 export async function GET() {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const [status, autoProcess] = await Promise.all([
-    getQueueStatus(),
+    getQueueStatus(auth.organizationId),
     getAutoProcess(),
   ]);
 
@@ -13,6 +17,9 @@ export async function GET() {
 
 // POST: Trigger queue processing or toggle auto-process
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json().catch(() => ({}));
 
   // Toggle auto-process
@@ -36,11 +43,11 @@ export async function POST(request: NextRequest) {
 
   // Process queue now (manual trigger)
   if (body.action === "process") {
-    const results = await processQueue();
+    const results = await processQueue(auth.organizationId);
     return NextResponse.json(results);
   }
 
   // Default: process queue
-  const results = await processQueue();
+  const results = await processQueue(auth.organizationId);
   return NextResponse.json(results);
 }

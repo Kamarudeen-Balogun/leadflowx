@@ -2,10 +2,17 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { encrypt, decrypt } from "@/lib/encryption";
 
 export async function GET() {
-  const accounts = await prisma.emailAccount.findMany({ orderBy: { createdAt: "desc" } });
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const accounts = await prisma.emailAccount.findMany({
+    where: { organizationId: auth.organizationId },
+    orderBy: { createdAt: "desc" },
+  });
   return NextResponse.json(accounts.map((a) => ({
     ...a,
     smtpPass: a.smtpPass ? "••••••" : null,
@@ -16,13 +23,16 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { email, provider, smtpHost, smtpPort, smtpUser, smtpPass, imapHost, imapPort, imapUser, imapPass, isDefault } = body;
 
   if (!email) return NextResponse.json({ error: "email is required" }, { status: 400 });
   if (!smtpPass) return NextResponse.json({ error: "password is required" }, { status: 400 });
 
-  const existing = await prisma.emailAccount.findUnique({ where: { email } });
+  const existing = await prisma.emailAccount.findFirst({ where: { email, organizationId: auth.organizationId } });
   if (existing) return NextResponse.json({ error: "Email account already exists" }, { status: 409 });
 
   // Encrypt password before storing (strip spaces from app passwords)
@@ -41,6 +51,7 @@ export async function POST(request: NextRequest) {
       imapUser: imapUser || email,
       imapPass: imapPass ? encrypt(imapPass.replace(/\s+/g, '')) : encryptedPass,
       isDefault: isDefault || false,
+      organizationId: auth.organizationId,
     },
   });
 
@@ -48,14 +59,21 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { id, email, provider, smtpHost, smtpPort, smtpUser, smtpPass, imapHost, imapPort, imapUser, imapPass, isActive, isDefault, dailyLimit } = body;
 
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
+  // Verify the account belongs to this org
+  const existing = await prisma.emailAccount.findFirst({ where: { id, organizationId: auth.organizationId } });
+  if (!existing) return NextResponse.json({ error: "Email account not found" }, { status: 404 });
+
   if (email) {
-    const existing = await prisma.emailAccount.findUnique({ where: { email } });
-    if (existing && existing.id !== id) {
+    const duplicate = await prisma.emailAccount.findFirst({ where: { email, organizationId: auth.organizationId } });
+    if (duplicate && duplicate.id !== id) {
       return NextResponse.json({ error: "Email account already exists" }, { status: 409 });
     }
   }
@@ -86,11 +104,14 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
-  await prisma.emailAccount.delete({ where: { id } });
+  await prisma.emailAccount.deleteMany({ where: { id, organizationId: auth.organizationId } });
   return NextResponse.json({ deleted: true });
 }
 

@@ -1,10 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
 import { callAI } from "@/lib/ai-agent";
 import { sendEmail } from "@/lib/email-sender";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { id } = await params;
+
+  // Verify lead belongs to org
+  const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
+  if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   const sequence = await prisma.emailSequence.findFirst({
     where: { leadId: id },
@@ -40,17 +48,20 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { id } = await params;
   const body = await request.json();
 
-  const lead = await prisma.lead.findUnique({ where: { id } });
+  const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   const existing = await prisma.emailSequence.findFirst({ where: { leadId: id } });
   if (existing) return NextResponse.json({ error: "Sequence already exists", sequenceId: existing.id }, { status: 409 });
 
   // Fetch sender info from settings
-  const settings = await prisma.appSettings.findMany();
+  const settings = await prisma.appSettings.findMany({ where: { organizationId: auth.organizationId } });
   const settingsMap: Record<string, string> = {};
   for (const s of settings) settingsMap[s.key] = s.value;
 
@@ -98,6 +109,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       senderName,
       senderTitle,
       senderCompany,
+      organizationId: auth.organizationId,
       emails: {
         create: emailsData.map((e, i) => ({
           step: e.step,
@@ -128,8 +140,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { id } = await params;
   const body = await request.json();
+
+  // Verify lead belongs to org
+  const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
+  if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   const sequence = await prisma.emailSequence.findFirst({ where: { leadId: id } });
   if (!sequence) return NextResponse.json({ error: "No sequence found" }, { status: 404 });
@@ -176,29 +195,26 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     });
 
     if (firstEmail && sendMode === "automated") {
-      const lead = await prisma.lead.findUnique({ where: { id } });
-      if (lead) {
-        const htmlBody = firstEmail.htmlBody || `<p>${firstEmail.body.replace(/\n/g, "<br>")}</p>`;
-        const result = await sendEmail({
-          to: lead.email,
-          subject: firstEmail.subject,
-          html: htmlBody,
-          accountId: sequence.emailAccountId || undefined,
-          leadId: lead.id,
-          sequenceId: sequence.id,
-          sequenceEmailId: firstEmail.id,
-        });
+      const htmlBody = firstEmail.htmlBody || `<p>${firstEmail.body.replace(/\n/g, "<br>")}</p>`;
+      const result = await sendEmail({
+        to: lead.email,
+        subject: firstEmail.subject,
+        html: htmlBody,
+        accountId: sequence.emailAccountId || undefined,
+        leadId: lead.id,
+        sequenceId: sequence.id,
+        sequenceEmailId: firstEmail.id,
+      });
 
-        if (result.success) {
-          await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "sent", sentAt: new Date() } });
-          const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: sequence.id, step: 2, status: "draft" } });
-          if (nextEmail) {
-            const intervalMs = getIntervalMs(nextEmail.intervalValue || sequence.intervalValue, nextEmail.intervalUnit || sequence.intervalUnit);
-            await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
-          }
-        } else {
-          await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "failed" } });
+      if (result.success) {
+        await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "sent", sentAt: new Date() } });
+        const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: sequence.id, step: 2, status: "draft" } });
+        if (nextEmail) {
+          const intervalMs = getIntervalMs(nextEmail.intervalValue || sequence.intervalValue, nextEmail.intervalUnit || sequence.intervalUnit);
+          await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
         }
+      } else {
+        await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "failed" } });
       }
     } else if (firstEmail) {
       await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "ready" } });
@@ -209,9 +225,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (body.action === "send" && body.emailId) {
     const email = await prisma.sequenceEmail.findUnique({ where: { id: body.emailId } });
     const seq = email ? await prisma.emailSequence.findUnique({ where: { id: email.sequenceId } }) : null;
-    const lead = seq ? await prisma.lead.findUnique({ where: { id: seq.leadId } }) : null;
 
-    if (email && lead && seq) {
+    if (email && seq) {
       const htmlBody = email.htmlBody || `<p>${email.body.replace(/\n/g, "<br>")}</p>`;
       const result = await sendEmail({
         to: lead.email,
@@ -254,7 +269,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   // Regenerate with AI
   if (body.action === "regenerate") {
-    const lead = await prisma.lead.findUnique({ where: { id } });
     if (lead) {
       const aiEmails = await generateAISequence(lead, {
         senderName: sequence.senderName || "User",
@@ -308,7 +322,15 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { id } = await params;
+
+  // Verify lead belongs to org
+  const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
+  if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+
   const sequence = await prisma.emailSequence.findFirst({ where: { leadId: id } });
   if (!sequence) return NextResponse.json({ error: "No sequence found" }, { status: 404 });
 
