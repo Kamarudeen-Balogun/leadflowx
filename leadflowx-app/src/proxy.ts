@@ -1,16 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 
-// API Key authentication + Supabase session middleware
-
 const API_SECRET = process.env.API_SECRET;
 
 // Public paths that don't require authentication
 const PUBLIC_PATHS = [
-  '/api/webhooks/lead',
-  '/api/unsubscribe',
   '/auth/',
   '/api/auth/',
+  '/api/webhooks/lead',
+  '/api/unsubscribe',
+  '/api/sentiment',
+];
+
+// App pages that require authentication
+const PROTECTED_PAGES = [
+  '/dashboard',
+  '/pipeline',
+  '/agents',
+  '/leads',
+  '/duplicates',
+  '/email-setup',
+  '/settings',
 ];
 
 export async function proxy(request: NextRequest) {
@@ -34,26 +44,40 @@ export async function proxy(request: NextRequest) {
       },
     }
   );
-  await supabase.auth.getUser();
 
+  const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  // Skip auth for public paths
+  // ── Page route protection ─────────────────────────────────────────────
+  const isProtectedPage = PROTECTED_PAGES.some(p => pathname === p || pathname.startsWith(p + '/'));
+
+  if (isProtectedPage && !user) {
+    const loginUrl = new URL('/auth/login', request.url);
+    loginUrl.searchParams.set('redirect', pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Redirect authenticated users away from auth pages
+  if (pathname.startsWith('/auth/') && user && pathname !== '/auth/verify') {
+    return NextResponse.redirect(new URL('/dashboard', request.url));
+  }
+
+  // Skip API auth for public paths
   if (PUBLIC_PATHS.some(path => pathname.startsWith(path))) {
     return supabaseResponse;
   }
 
-  // Skip auth for non-API routes (pages, static files)
+  // Skip API auth for non-API routes
   if (!pathname.startsWith('/api/')) {
     return supabaseResponse;
   }
 
-  // If no API_SECRET is configured, allow all requests (dev mode)
+  // If no API_SECRET configured, allow all (dev mode)
   if (!API_SECRET) {
     return supabaseResponse;
   }
 
-  // Allow all browser requests
+  // Allow browser requests
   const accept = request.headers.get('accept') || '';
   const userAgent = request.headers.get('user-agent') || '';
   const origin = request.headers.get('origin');
