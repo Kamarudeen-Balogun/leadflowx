@@ -318,13 +318,17 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editData),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      if (!res.ok) {
+        const error = await res.json();
+        throw new Error(error.error || `Failed to save: ${res.status}`);
+      }
       const updated = await res.json();
       setLead(updated);
       setIsEditing(false);
       setToast({ message: "Lead details updated successfully", icon: "check_circle", variant: "success" });
-    } catch {
-      setToast({ message: "Failed to save lead details", icon: "error", variant: "info" });
+    } catch (err: any) {
+      console.error("Save failed:", err);
+      setToast({ message: err.message || "Failed to save lead details", icon: "error", variant: "info" });
     }
   };
 

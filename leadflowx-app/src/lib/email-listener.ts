@@ -132,36 +132,77 @@ function extractTrackingId(parsed: any): string | null {
     }
   }
 
-  // Check body for tracking comment
+  // Check In-Reply-To header for reply tracking
+  for (const header of headers) {
+    if (header.key.toLowerCase() === 'in-reply-to') {
+      const messageId = header.line.split(':')[1]?.trim() || '';
+      // We'll match this against stored message IDs
+      return `reply:${messageId}`;
+    }
+  }
+
+  // Check body for tracking comment (fallback, often stripped by email clients)
   const body = parsed.text || parsed.html || '';
   const match = body.match(/<!--\s*tracking:(trk_[\w]+)\s*-->/);
   return match ? match[1] : null;
 }
 
 async function processReply(parsed: any, trackingId: string, accountId: string): Promise<void> {
-  const sequenceEmail = await prisma.sequenceEmail.findUnique({
-    where: { trackingId },
-  });
+  let sequenceEmail = null;
+  let lead = null;
+  let sequence = null;
 
-  if (!sequenceEmail || sequenceEmail.status !== 'sent') return;
+  // Handle reply tracking via In-Reply-To header
+  if (trackingId.startsWith('reply:')) {
+    const originalMessageId = trackingId.substring(6);
+    // Find the event with this messageId
+    const event = await prisma.event.findFirst({
+      where: {
+        type: 'email_sent',
+        data: { contains: originalMessageId },
+      },
+    });
 
-  const sequence = await prisma.emailSequence.findUnique({
-    where: { id: sequenceEmail.sequenceId },
-  });
+    if (!event || !event.leadId) return;
 
-  if (!sequence) return;
+    lead = await prisma.lead.findUnique({ where: { id: event.leadId } });
+    if (!lead) return;
 
-  const lead = await prisma.lead.findUnique({
-    where: { id: sequence.leadId },
-  });
+    // Find the sequence email for this lead
+    sequence = await prisma.emailSequence.findFirst({
+      where: { leadId: lead.id, status: 'active' },
+      include: { emails: { orderBy: { step: 'desc' }, take: 1 } },
+    });
 
-  if (!lead) return;
+    if (!sequence || sequence.emails.length === 0) return;
+    sequenceEmail = sequence.emails[0];
+  } else {
+    // Original tracking ID approach
+    sequenceEmail = await prisma.sequenceEmail.findUnique({
+      where: { trackingId },
+    });
+
+    if (!sequenceEmail || sequenceEmail.status !== 'sent') return;
+
+    sequence = await prisma.emailSequence.findUnique({
+      where: { id: sequenceEmail.sequenceId },
+    });
+
+    if (!sequence) return;
+
+    lead = await prisma.lead.findUnique({
+      where: { id: sequence.leadId },
+    });
+
+    if (!lead) return;
+  }
 
   // Check if we already have this reply
   const existingReply = await prisma.emailReply.findFirst({
     where: {
-      sequenceEmailId: sequenceEmail.id,
+      leadId: lead.id,
       fromEmail: parsed.from?.value[0]?.address || '',
+      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }, // Last 24 hours
     },
   });
 
