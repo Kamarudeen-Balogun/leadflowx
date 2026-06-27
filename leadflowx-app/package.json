@@ -22,13 +22,16 @@
     "@prisma/client": "^6.19.3",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.108.2",
+    "@upstash/redis": "^1.38.0",
+    "bullmq": "^5.79.2",
     "imap": "^0.8.19",
     "mailparser": "^3.9.12",
     "next": "^16.2.9",
     "nodemailer": "^9.0.1",
     "prisma": "^6.19.3",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "resend": "^6.16.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",

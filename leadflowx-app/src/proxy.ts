@@ -27,6 +27,14 @@ const PROTECTED_PAGES = [
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
+  // ── Security headers ──────────────────────────────────────────────────
+  supabaseResponse.headers.set('X-Frame-Options', 'DENY');
+  supabaseResponse.headers.set('X-Content-Type-Options', 'nosniff');
+  supabaseResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  supabaseResponse.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  supabaseResponse.headers.set('X-XSS-Protection', '1; mode=block');
+  supabaseResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+
   // Supabase session refresh
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -49,25 +57,27 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
-  // ── Rate limiting ─────────────────────────────────────────────────────
-  const clientIp = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
+  // ── Rate limiting ────────────────────────────────────────────────────
+  const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || request.headers.get('x-real-ip')
+    || 'unknown';
 
   if (pathname.startsWith('/auth/') || pathname.startsWith('/api/auth/')) {
-    const limit = rateLimit(`auth:${clientIp}`, AUTH_RATE_LIMIT.max, AUTH_RATE_LIMIT.window);
+    const limit = await rateLimit(`auth:${clientIp}`, AUTH_RATE_LIMIT.max, AUTH_RATE_LIMIT.window);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: 'Too many requests', message: 'Please try again later' },
-        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)) } }
+        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
       );
     }
   }
 
   if (pathname.startsWith('/api/')) {
-    const limit = rateLimit(`api:${clientIp}`, API_RATE_LIMIT.max, API_RATE_LIMIT.window);
+    const limit = await rateLimit(`api:${clientIp}`, API_RATE_LIMIT.max, API_RATE_LIMIT.window);
     if (!limit.allowed) {
       return NextResponse.json(
         { error: 'Too many requests', message: 'Rate limit exceeded' },
-        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)) } }
+        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
       );
     }
   }
