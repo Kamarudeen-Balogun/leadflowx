@@ -20,6 +20,8 @@
   "description": "",
   "dependencies": {
     "@prisma/client": "^6.19.3",
+    "@supabase/ssr": "^0.12.0",
+    "@supabase/supabase-js": "^2.108.2",
     "imap": "^0.8.19",
     "mailparser": "^3.9.12",
     "next": "^16.2.9",

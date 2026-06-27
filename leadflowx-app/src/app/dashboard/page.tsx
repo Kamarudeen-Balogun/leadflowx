@@ -416,7 +416,7 @@ export default function DashboardPage() {
                     </td>
                     <td className="py-2 sm:py-3 px-1 sm:px-2 text-text-secondary hidden sm:table-cell">{lead.company || "—"}</td>
                     <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={formatSource(lead.source).substring(0, 3)} color="purple" /></td>
-                    <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={getStageColor(lead.pipelineStage) === "green" ? "Won" : getStageColor(lead.pipelineStage) === "red" ? "Lost" : "Active"} color={getStageColor(lead.pipelineStage)} /></td>
+                    <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={lead.pipelineStage === "CLOSED_WON" ? "Won" : lead.pipelineStage === "CLOSED_LOST" ? "Lost" : "Active"} color={getStageColor(lead.pipelineStage)} /></td>
                     <td className="py-2 sm:py-3 px-1 sm:px-2">
                       <span className={`font-semibold ${lead.intentScore >= 80 ? "text-tertiary-light" : lead.intentScore >= 50 ? "text-primary-light" : "text-text-secondary"}`}>
                         {lead.intentScore}

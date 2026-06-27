@@ -1,52 +1,73 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
 
-// API Key authentication middleware
-// Protects all API routes from unauthorized access
+// API Key authentication + Supabase session middleware
 
 const API_SECRET = process.env.API_SECRET;
 
 // Public paths that don't require authentication
 const PUBLIC_PATHS = [
-  '/api/webhooks/lead', // Webhooks need to be callable from external services
-  '/api/unsubscribe',   // Unsubscribe links must work without auth
+  '/api/webhooks/lead',
+  '/api/unsubscribe',
+  '/auth/',
+  '/api/auth/',
 ];
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
+  let supabaseResponse = NextResponse.next({ request });
+
+  // Supabase session refresh
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value);
+            supabaseResponse.cookies.set(name, value, options);
+          });
+        },
+      },
+    }
+  );
+  await supabase.auth.getUser();
+
   const { pathname } = request.nextUrl;
 
   // Skip auth for public paths
   if (PUBLIC_PATHS.some(path => pathname.startsWith(path))) {
-    return NextResponse.next();
+    return supabaseResponse;
   }
 
   // Skip auth for non-API routes (pages, static files)
   if (!pathname.startsWith('/api/')) {
-    return NextResponse.next();
+    return supabaseResponse;
   }
 
   // If no API_SECRET is configured, allow all requests (dev mode)
   if (!API_SECRET) {
-    return NextResponse.next();
+    return supabaseResponse;
   }
 
-  // Allow all browser requests — check for common browser headers
-  // Browsers always send Accept: text/html or similar, while API clients
-  // (curl, Make.com) typically send Accept: application/json or nothing
+  // Allow all browser requests
   const accept = request.headers.get('accept') || '';
   const userAgent = request.headers.get('user-agent') || '';
   const origin = request.headers.get('origin');
   const referer = request.headers.get('referer');
 
-  // If request has a browser-like Accept header or comes from a browser, allow it
-  const isBrowserRequest = 
-    accept.includes('text/html') || 
+  const isBrowserRequest =
+    accept.includes('text/html') ||
     accept.includes('*/*') ||
     userAgent.includes('Mozilla') ||
     origin !== null ||
     referer !== null;
 
   if (isBrowserRequest) {
-    return NextResponse.next();
+    return supabaseResponse;
   }
 
   // External API clients must provide API key
@@ -61,18 +82,11 @@ export function proxy(request: NextRequest) {
     );
   }
 
-  return NextResponse.next();
+  return supabaseResponse;
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public files (images, etc.)
-     */
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };
