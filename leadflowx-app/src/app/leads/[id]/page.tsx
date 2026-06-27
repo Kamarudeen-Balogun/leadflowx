@@ -885,44 +885,58 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       )}
 
       {/* Profile Header */}
-      <div className="glass-card rounded-xl p-3 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-6 relative overflow-hidden">
+      <div className="glass-card rounded-xl p-3 sm:p-5 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 sm:w-64 sm:h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-        <div className="w-14 h-14 sm:w-32 sm:h-32 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-xl sm:text-3xl font-bold shrink-0 relative z-10 border-2 border-border-subtle">
-          {initials}
-        </div>
-        <div className="flex-1 flex flex-col items-center sm:items-start text-center sm:text-left z-10 w-full min-w-0">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 mb-1 sm:mb-2 w-full">
-            <h1 className="text-base sm:text-headline-xl font-bold text-text-primary truncate">{lead.name}</h1>
-            {lead.intentScore >= 80 && (
-              <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] sm:text-xs font-semibold flex items-center gap-1 w-max shrink-0">
-                <span className="material-symbols-outlined text-sm">bolt</span>
-                High Intent
-              </span>
-            )}
+        <div className="flex items-center gap-3 sm:gap-5 relative z-10">
+          {/* Avatar */}
+          <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center text-white text-xl sm:text-2xl font-bold shrink-0 border-2 border-border-subtle">
+            {initials}
           </div>
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-6 text-text-secondary text-sm mb-4">
-            <span className="flex items-center justify-center sm:justify-start gap-1.5">
-              <span className="material-symbols-outlined text-sm">work</span>
-              {isEditing ? (
-                <input value={editData.title} onChange={(e) => setEditData({ ...editData, title: e.target.value })}
-                  className="bg-transparent border-b border-primary-container text-text-primary focus:outline-none w-48" />
-              ) : lead.title}
-            </span>
-            <span className="hidden sm:inline text-border-subtle">&bull;</span>
-            <span className="flex items-center justify-center sm:justify-start gap-1.5 text-text-primary font-medium">
-              <span className="material-symbols-outlined text-sm">apartment</span>
-              {lead.company}
-            </span>
-            <span className="hidden sm:inline text-border-subtle">&bull;</span>
-            <span className="flex items-center justify-center sm:justify-start gap-1.5">
-              <span className="material-symbols-outlined text-sm">location_on</span>
-              {lead.location}
-            </span>
-          </div>
-          <div className="flex gap-4 mt-auto pt-4 border-t border-border-subtle w-full">
-            <div className="flex flex-col">
-              <span className="text-text-secondary text-xs uppercase tracking-wider font-semibold mb-1">Lead Score</span>
-              <span className="text-xl font-bold text-emerald-400">{lead.intentScore}/100</span>
+          {/* Info */}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <h1 className="text-base sm:text-lg font-bold text-text-primary truncate">{lead.name}</h1>
+              {lead.intentScore >= 80 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] sm:text-xs font-semibold flex items-center gap-0.5 shrink-0">
+                  <span className="material-symbols-outlined text-xs">bolt</span>
+                  <span className="hidden sm:inline">High Intent</span>
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text-secondary text-xs">
+              {lead.title && (
+                <span className="flex items-center gap-1">
+                  <span className="material-symbols-outlined text-xs">work</span>
+                  {isEditing ? (
+                    <input value={editData.title} onChange={(e) => setEditData({ ...editData, title: e.target.value })}
+                      className="bg-transparent border-b border-primary-container text-text-primary focus:outline-none w-32" />
+                  ) : lead.title}
+                </span>
+              )}
+              {lead.company && (
+                <span className="flex items-center gap-1 text-text-primary font-medium">
+                  <span className="material-symbols-outlined text-xs">apartment</span>
+                  {lead.company}
+                </span>
+              )}
+              {lead.location && (
+                <span className="flex items-center gap-1">
+                  <span className="material-symbols-outlined text-xs">location_on</span>
+                  {lead.location}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3 mt-2 pt-2 border-t border-border-subtle">
+              <div>
+                <span className="text-text-secondary text-[10px] uppercase tracking-wider font-semibold">Score</span>
+                <span className="text-base font-bold text-emerald-400 ml-1">{lead.intentScore}/100</span>
+              </div>
+              {lead.source && (
+                <div>
+                  <span className="text-text-secondary text-[10px] uppercase tracking-wider font-semibold">Source</span>
+                  <span className="text-xs text-text-primary ml-1 capitalize">{lead.source.replace("_", " ")}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>
