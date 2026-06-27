@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { ResponseViewer } from "@/components/ui/ResponseViewer";
+import { ReachOutModal } from "@/components/ui/ReachOutModal";
 
 interface LeadData {
   id: string;
@@ -125,6 +126,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showResponses, setShowResponses] = useState(false);
   const [showEngageModal, setShowEngageModal] = useState(false);
+  const [showReachOutModal, setShowReachOutModal] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState("professional");
   const [selectedAccount, setSelectedAccount] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -820,6 +822,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)}>
                 <span className="material-symbols-outlined text-sm">mail</span>
                 Check Responses
+              </Button>
+              <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)}>
+                <span className="material-symbols-outlined text-sm">send</span>
+                Reach Out
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)}>
                 <span className="material-symbols-outlined text-sm">edit</span>
@@ -1726,6 +1732,18 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 )}
               </div>
             </div>
+          )}
+
+          {/* Reach Out Modal */}
+          {showReachOutModal && (
+            <ReachOutModal
+              lead={lead}
+              onClose={() => setShowReachOutModal(false)}
+              onSent={() => {
+                setShowReachOutModal(false);
+                fetchLead();
+              }}
+            />
           )}
         </div>
       </div>
