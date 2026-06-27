@@ -5,6 +5,7 @@ import { simpleParser } from 'mailparser';
 import { prisma } from './prisma';
 import { decrypt } from './encryption';
 import { callAI } from './ai-agent';
+import { createNotification } from './notifications';
 
 interface EmailAccount {
   id: string;
@@ -261,18 +262,16 @@ async function processReply(parsed: any, trackingId: string, accountId: string):
     }
 
     // Create notification
-    await prisma.notification.create({
+    await createNotification({
+      type: 'reply_received',
+      title: `Reply from ${lead.name}`,
+      message: analysis.summary || 'Lead replied to your email',
+      leadId: lead.id,
       data: {
-        type: 'reply_received',
-        title: `Reply from ${lead.name}`,
-        message: analysis.summary || 'Lead replied to your email',
-        leadId: lead.id,
-        data: JSON.stringify({
-          sentiment: analysis.sentiment,
-          confidence: analysis.confidence,
-          suggestedAction: analysis.suggestedAction,
-          urgency: analysis.urgency,
-        }),
+        sentiment: analysis.sentiment,
+        confidence: analysis.confidence,
+        suggestedAction: analysis.suggestedAction,
+        urgency: analysis.urgency,
       },
     });
   } catch (err) {
@@ -343,16 +342,14 @@ async function processReplyBySender(parsed: any, accountId: string): Promise<voi
       },
     });
 
-    await prisma.notification.create({
+    await createNotification({
+      type: 'reply_received',
+      title: `Reply from ${lead.name}`,
+      message: analysis.summary || 'Lead replied to your email',
+      leadId: lead.id,
       data: {
-        type: 'reply_received',
-        title: `Reply from ${lead.name}`,
-        message: analysis.summary || 'Lead replied to your email',
-        leadId: lead.id,
-        data: JSON.stringify({
-          sentiment: analysis.sentiment,
-          confidence: analysis.confidence,
-        }),
+        sentiment: analysis.sentiment,
+        confidence: analysis.confidence,
       },
     });
   } catch (err) {

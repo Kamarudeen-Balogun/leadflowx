@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { sendTelegramNotification } from "@/lib/telegram";
+import { createNotification } from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
   const unreadOnly = request.nextUrl.searchParams.get("unread") === "true";
@@ -24,25 +24,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "title and message are required" }, { status: 400 });
   }
 
-  const notification = await prisma.notification.create({
-    data: {
-      type: type || "system",
-      title,
-      message,
-      leadId: leadId || null,
-      data: data ? JSON.stringify(data) : null,
-    },
+  const notification = await createNotification({
+    type: type || "system",
+    title,
+    message,
+    leadId: leadId || null,
+    data: data || null,
+    sendTelegram,
   });
-
-  // Send Telegram notification if enabled
-  if (sendTelegram) {
-    sendTelegramNotification({
-      type: type || "system",
-      title,
-      message,
-      leadId: leadId || undefined,
-    }).catch((err) => console.error("[Notifications] Telegram error:", err));
-  }
 
   return NextResponse.json(notification, { status: 201 });
 }

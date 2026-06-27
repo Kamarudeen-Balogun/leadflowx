@@ -106,6 +106,53 @@ export default function EmailSetupPage() {
   // ── Add/Edit account ────────────────────────────────────────────────────
 
   const [editingAccount, setEditingAccount] = useState<EmailAccount | null>(null);
+  const [detectingImap, setDetectingImap] = useState(false);
+  const [showImapHelp, setShowImapHelp] = useState(false);
+
+  const handleAutoDetectImap = async () => {
+    if (!form.email) {
+      setToast({ message: "Enter an email address first", variant: "info", icon: "info" });
+      return;
+    }
+    setDetectingImap(true);
+    try {
+      const res = await fetch("/api/email-accounts/imap-detect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setForm((f) => ({
+          ...f,
+          imapHost: data.imapHost || f.imapHost,
+          imapPort: data.imapPort ? String(data.imapPort) : f.imapPort,
+        }));
+        if (data.reachable) {
+          setToast({ message: `IMAP detected: ${data.imapHost}:${data.imapPort}`, variant: "success", icon: "check_circle" });
+        } else {
+          setToast({ message: "IMAP host guessed but could not verify connection", variant: "info", icon: "info" });
+        }
+      } else {
+        setToast({ message: "Could not detect IMAP settings", variant: "info", icon: "error" });
+      }
+    } catch {
+      setToast({ message: "IMAP detection failed", variant: "info", icon: "error" });
+    } finally {
+      setDetectingImap(false);
+    }
+  };
+
+  const handleCopySmtpToImap = () => {
+    setForm((f) => ({
+      ...f,
+      imapHost: f.smtpHost || f.imapHost,
+      imapPort: f.smtpPort || f.imapPort,
+      imapUser: f.smtpUser || f.imapUser,
+      imapPass: f.smtpPass || f.imapPass,
+    }));
+    setToast({ message: "SMTP credentials copied to IMAP", variant: "success", icon: "content_copy" });
+  };
 
   const handleAddAccount = async () => {
     if (!form.email || !form.provider) return;
@@ -330,10 +377,58 @@ export default function EmailSetupPage() {
 
               {/* IMAP Settings for Reply Detection */}
               <div className="mt-6 pt-6 border-t border-border-subtle">
-                <h4 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">
-                  <span className="material-symbols-outlined text-base text-secondary">inbox</span>
-                  IMAP Settings (for reply detection)
-                </h4>
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="text-sm font-semibold text-text-primary flex items-center gap-2">
+                    <span className="material-symbols-outlined text-base text-secondary">inbox</span>
+                    IMAP Settings (for reply detection)
+                  </h4>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleAutoDetectImap}
+                      disabled={detectingImap}
+                      className="text-xs text-primary hover:text-primary-light flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {detectingImap ? (
+                        <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                      ) : (
+                        <span className="material-symbols-outlined text-sm">search</span>
+                      )}
+                      {detectingImap ? "Detecting..." : "Auto-detect"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopySmtpToImap}
+                      className="text-xs text-text-secondary hover:text-text-primary flex items-center gap-1"
+                    >
+                      <span className="material-symbols-outlined text-sm">content_copy</span>
+                      Copy from SMTP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowImapHelp(!showImapHelp)}
+                      className="text-xs text-text-secondary hover:text-text-primary flex items-center gap-1"
+                    >
+                      <span className="material-symbols-outlined text-sm">help</span>
+                      Help
+                    </button>
+                  </div>
+                </div>
+
+                {showImapHelp && (
+                  <div className="mb-4 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-text-secondary space-y-2">
+                    <p className="font-semibold text-text-primary">IMAP Setup Help</p>
+                    <p>IMAP lets LeadFlowX detect replies to your outreach emails automatically.</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      <li><strong>Gmail:</strong> Use an App Password (not your regular password). Enable 2FA → Google Account → Security → App Passwords.</li>
+                      <li><strong>Outlook/Hotmail:</strong> Use your account password or App Password if 2FA is enabled.</li>
+                      <li><strong>Yahoo:</strong> Generate an App Password at Account Security → Generate app password.</li>
+                      <li><strong>Custom domain:</strong> Check your email provider's docs for IMAP host/port. Usually <code className="bg-bg-deep px-1 rounded">imap.yourdomain.com:993</code>.</li>
+                    </ul>
+                    <p>Most providers use port <strong>993</strong> with SSL/TLS. The &quot;Auto-detect&quot; button will try to find the correct settings for you.</p>
+                  </div>
+                )}
+
                 <p className="text-xs text-text-secondary mb-4">
                   Required for detecting email replies. Use the same credentials as SMTP if unsure.
                 </p>

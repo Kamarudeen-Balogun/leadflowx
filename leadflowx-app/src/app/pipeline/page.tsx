@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
@@ -34,11 +34,11 @@ interface Lead {
   createdAt: string;
 }
 
-const columns: { title: string; stage: PipelineStage; color: string }[] = [
-  { title: "Inbound", stage: "INBOUND", color: "border-t-primary" },
-  { title: "AI Qualifying", stage: "AI_QUALIFYING", color: "border-t-secondary" },
-  { title: "High Intent", stage: "HIGH_INTENT", color: "border-t-tertiary" },
-  { title: "Ready for Human", stage: "READY_FOR_HUMAN", color: "border-t-tertiary-light" },
+const columns: { title: string; stage: PipelineStage; color: string; borderColor: string }[] = [
+  { title: "Inbound", stage: "INBOUND", color: "border-t-primary", borderColor: "bg-primary" },
+  { title: "AI Qualifying", stage: "AI_QUALIFYING", color: "border-t-secondary", borderColor: "bg-secondary" },
+  { title: "High Intent", stage: "HIGH_INTENT", color: "border-t-tertiary", borderColor: "bg-tertiary" },
+  { title: "Ready for Human", stage: "READY_FOR_HUMAN", color: "border-t-tertiary-light", borderColor: "bg-tertiary-light" },
 ];
 
 function getInitials(name: string): string {
@@ -59,20 +59,15 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    // Fetch email accounts
     fetch("/api/email-accounts")
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
         const accts = Array.isArray(data) ? data : [];
         setAccounts(accts);
-        if (accts.length > 0) {
-          setSelectedAccount(accts[0].id);
-        }
+        if (accts.length > 0) setSelectedAccount(accts[0].id);
         setAccountsLoading(false);
       })
-      .catch(() => {
-        setAccountsLoading(false);
-      });
+      .catch(() => setAccountsLoading(false));
   }, []);
 
   const handleSend = async () => {
@@ -87,7 +82,6 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
 
     setSending(true);
     try {
-      // Create a sequence for this lead and send the first email
       const res = await fetch(`/api/leads/${lead.id}/sequence`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -106,9 +100,7 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
       }
 
       setToast({ message: `Email sent to ${lead.email}`, icon: "send", variant: "success" });
-      setTimeout(() => {
-        onClose();
-      }, 2000);
+      setTimeout(() => onClose(), 2000);
     } catch (err: any) {
       setToast({ message: err.message || "Failed to send email", icon: "error", variant: "info" });
     } finally {
@@ -158,7 +150,6 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
               </span>
             </div>
 
-            {/* Email Style Selection */}
             <div className="mb-4">
               <p className="text-xs text-text-secondary font-semibold mb-2">Email Style:</p>
               <div className="grid grid-cols-5 gap-2">
@@ -179,7 +170,6 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
               </div>
             </div>
 
-            {/* Email Account Selection */}
             {accounts.length > 0 && (
               <div className="mb-4">
                 <p className="text-xs text-text-secondary font-semibold mb-2">Send From:</p>
@@ -227,7 +217,7 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   );
 }
 
-function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) => void }) {
+function PipelineCard({ lead, onEngage, onDragStart }: { lead: Lead; onEngage: (lead: Lead) => void; onDragStart: (e: React.DragEvent, lead: Lead) => void }) {
   if (lead.aiProcessing) {
     return (
       <Link href={`/leads/${lead.id}`}>
@@ -253,8 +243,12 @@ function PipelineCard({ lead, onEngage }: { lead: Lead; onEngage: (lead: Lead) =
   }
 
   return (
-    <div className="glass-card p-4 hover:bg-surface-container-high/50 transition-all group">
-      <Link href={`/leads/${lead.id}`} className="block">
+    <div
+      draggable
+      onDragStart={(e) => onDragStart(e, lead)}
+      className="glass-card p-4 hover:bg-surface-container-high/50 transition-all group cursor-grab active:cursor-grabbing"
+    >
+      <Link href={`/leads/${lead.id}`} className="block" draggable={false}>
         <div className="flex items-start justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors">
@@ -296,22 +290,106 @@ export default function PipelinePage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [engagingLead, setEngagingLead] = useState<Lead | null>(null);
+  const [draggedLead, setDraggedLead] = useState<Lead | null>(null);
+  const [dropTarget, setDropTarget] = useState<PipelineStage | null>(null);
+  const [movingStage, setMovingStage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" } | null>(null);
+  const dragCountRef = useRef(0);
+
+  const fetchLeads = useCallback(async () => {
+    try {
+      const res = await fetch("/api/leads");
+      if (!res.ok) throw new Error(`Failed to fetch leads: ${res.status}`);
+      const data: Lead[] = await res.json();
+      setLeads(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    async function fetchLeads() {
-      try {
-        const res = await fetch("/api/leads");
-        if (!res.ok) throw new Error(`Failed to fetch leads: ${res.status}`);
-        const data: Lead[] = await res.json();
-        setLeads(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
     fetchLeads();
-  }, []);
+  }, [fetchLeads]);
+
+  const handleDragStart = (e: React.DragEvent, lead: Lead) => {
+    setDraggedLead(lead);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", lead.id);
+    const el = e.currentTarget as HTMLElement;
+    el.style.opacity = "0.5";
+  };
+
+  const handleDragEnd = (e: React.DragEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    el.style.opacity = "1";
+    setDraggedLead(null);
+    setDropTarget(null);
+    dragCountRef.current = 0;
+  };
+
+  const handleDragEnter = (e: React.DragEvent, stage: PipelineStage) => {
+    e.preventDefault();
+    dragCountRef.current++;
+    setDropTarget(stage);
+  };
+
+  const handleDragLeave = (e: React.DragEvent, stage: PipelineStage) => {
+    e.preventDefault();
+    dragCountRef.current--;
+    if (dragCountRef.current === 0) {
+      setDropTarget(null);
+    }
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  };
+
+  const handleDrop = async (e: React.DragEvent, targetStage: PipelineStage) => {
+    e.preventDefault();
+    setDropTarget(null);
+    dragCountRef.current = 0;
+
+    if (!draggedLead || draggedLead.aiProcessing) return;
+    if (draggedLead.pipelineStage === targetStage) return;
+
+    const oldStage = draggedLead.pipelineStage;
+    setMovingStage(draggedLead.id);
+
+    // Optimistic update
+    setLeads((prev) =>
+      prev.map((l) => (l.id === draggedLead.id ? { ...l, pipelineStage: targetStage } : l))
+    );
+
+    try {
+      const res = await fetch(`/api/leads/${draggedLead.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pipelineStage: targetStage }),
+      });
+
+      if (!res.ok) throw new Error("Failed to update stage");
+
+      const targetCol = columns.find((c) => c.stage === targetStage);
+      setToast({
+        message: `Moved ${draggedLead.name} to ${targetCol?.title || targetStage}`,
+        icon: "check_circle",
+        variant: "success",
+      });
+    } catch {
+      // Revert on failure
+      setLeads((prev) =>
+        prev.map((l) => (l.id === draggedLead.id ? { ...l, pipelineStage: oldStage } : l))
+      );
+      setToast({ message: "Failed to move lead", icon: "error", variant: "info" });
+    } finally {
+      setDraggedLead(null);
+      setMovingStage(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -332,17 +410,35 @@ export default function PipelinePage() {
 
   return (
     <div className="max-w-full mx-auto animate-fade-in">
+      {toast && (
+        <Toast
+          message={toast.message}
+          icon={toast.icon}
+          variant={toast.variant}
+          onClose={() => setToast(null)}
+        />
+      )}
+
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
-        <p className="text-text-secondary text-sm mt-1">Autonomous lead flow across stages</p>
+        <p className="text-text-secondary text-sm mt-1">Drag leads between stages to update their status</p>
       </div>
 
       <div className="grid grid-cols-4 gap-4 min-h-[calc(100vh-200px)]">
         {columns.map((col) => {
           const colLeads = leads.filter((l) => l.pipelineStage === col.stage);
+          const isDropTarget = dropTarget === col.stage;
+
           return (
-            <div key={col.stage} className="flex flex-col">
-              <div className={`border-t-2 ${col.color} rounded-t-lg mb-3 pt-3 px-1`}>
+            <div
+              key={col.stage}
+              className="flex flex-col"
+              onDragEnter={(e) => handleDragEnter(e, col.stage)}
+              onDragLeave={(e) => handleDragLeave(e, col.stage)}
+              onDragOver={handleDragOver}
+              onDrop={(e) => handleDrop(e, col.stage)}
+            >
+              <div className={`border-t-2 ${col.color} rounded-t-lg mb-3 pt-3 px-1 transition-colors ${isDropTarget ? "bg-surface-container/50" : ""}`}>
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold uppercase tracking-wider">{col.title}</h2>
                   <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded-full">
@@ -350,13 +446,31 @@ export default function PipelinePage() {
                   </span>
                 </div>
               </div>
-              <div className="space-y-3 flex-1">
+              <div
+                className={`space-y-3 flex-1 rounded-lg transition-all p-2 -m-2 ${
+                  isDropTarget
+                    ? "bg-surface-container/30 ring-2 ring-primary/30 ring-inset"
+                    : ""
+                }`}
+              >
                 {colLeads.length > 0 ? (
                   colLeads.map((lead) => (
-                    <PipelineCard key={lead.id} lead={lead} onEngage={setEngagingLead} />
+                    <div key={lead.id} onDragEnd={handleDragEnd}>
+                      <PipelineCard
+                        lead={lead}
+                        onEngage={setEngagingLead}
+                        onDragStart={handleDragStart}
+                      />
+                    </div>
                   ))
                 ) : (
-                  <p className="text-xs text-text-secondary text-center py-8">No leads</p>
+                  <div className={`text-center py-8 rounded-lg border-2 border-dashed transition-colors ${
+                    isDropTarget ? "border-primary/40 bg-primary/5" : "border-border-subtle/30"
+                  }`}>
+                    <p className="text-xs text-text-secondary">
+                      {isDropTarget ? "Drop here" : "No leads"}
+                    </p>
+                  </div>
                 )}
               </div>
             </div>

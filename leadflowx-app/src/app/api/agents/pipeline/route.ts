@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
+import { createNotification } from "@/lib/notifications";
 
 // GET: List leads ready for processing (for Make.com polling)
 export async function GET(request: NextRequest) {
@@ -211,13 +212,11 @@ export async function POST(request: NextRequest) {
       where: { leadId: lead.id, type: "high_intent" },
     });
     if (!existingNotif) {
-      await prisma.notification.create({
-        data: {
-          type: "high_intent",
-          title: "High Intent Lead Ready",
-          message: `${lead.name} (${lead.company}) scored ${lead.intentScore}/100. Outreach draft ready for review.`,
-          leadId: lead.id,
-        },
+      await createNotification({
+        type: "high_intent",
+        title: "High Intent Lead Ready",
+        message: `${lead.name} (${lead.company}) scored ${lead.intentScore}/100. Outreach draft ready for review.`,
+        leadId: lead.id,
       });
     }
   }

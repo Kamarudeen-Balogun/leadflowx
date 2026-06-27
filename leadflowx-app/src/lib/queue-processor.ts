@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { enrichLead, scoreIntent, draftOutreach } from "./ai-agent";
+import { createNotification } from "./notifications";
 
 const MAX_CONCURRENT = 1; // Single-threaded to avoid Modal queue buildup
 const MAX_ATTEMPTS = 2;
@@ -140,13 +141,11 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ contextSummary: enriched.contextSummary, signals: enriched.signals }) },
       });
 
-      await prisma.notification.create({
-        data: {
-          type: "system",
-          title: "Lead Enriched",
-          message: `${lead.name} (${lead.company}) has been enriched with AI research data.`,
-          leadId: lead.id,
-        },
+      await createNotification({
+        type: "system",
+        title: "Lead Enriched",
+        message: `${lead.name} (${lead.company}) has been enriched with AI research data.`,
+        leadId: lead.id,
       });
     }
 
@@ -185,13 +184,11 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       });
 
       const scoreLabel = scored.score >= 80 ? "High" : scored.score >= 50 ? "Warm" : "Low";
-      await prisma.notification.create({
-        data: {
-          type: scored.score >= 80 ? "high_intent" : "system",
-          title: scored.score >= 80 ? "High Intent Lead Detected" : "Lead Scored",
-          message: `${lead.name} (${lead.company}) scored ${scoreLabel} — ${scored.score}/100.`,
-          leadId: lead.id,
-        },
+      await createNotification({
+        type: scored.score >= 80 ? "high_intent" : "system",
+        title: scored.score >= 80 ? "High Intent Lead Detected" : "Lead Scored",
+        message: `${lead.name} (${lead.company}) scored ${scoreLabel} — ${scored.score}/100.`,
+        leadId: lead.id,
       });
     }
 
@@ -233,13 +230,11 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ subject: drafted.subject, confidence: drafted.confidence }) },
       });
 
-      await prisma.notification.create({
-        data: {
-          type: "system",
-          title: "Outreach Draft Ready",
-          message: `AI drafted an outreach email for ${lead.name} (${lead.company}). Ready for review.`,
-          leadId: lead.id,
-        },
+      await createNotification({
+        type: "system",
+        title: "Outreach Draft Ready",
+        message: `AI drafted an outreach email for ${lead.name} (${lead.company}). Ready for review.`,
+        leadId: lead.id,
       });
     }
 
@@ -274,14 +269,12 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
           data: { status: "FAILED", completedAt: new Date(), output: JSON.stringify({ error: error.message }) },
         });
 
-        await prisma.notification.create({
-          data: {
-            type: "error",
-            title: "Lead Processing Failed",
-            message: `${lead.name} (${lead.company}) failed after ${MAX_ATTEMPTS} attempts: ${error.message}`,
-            leadId: lead.id,
-            data: JSON.stringify({ error: error.message }),
-          },
+        await createNotification({
+          type: "error",
+          title: "Lead Processing Failed",
+          message: `${lead.name} (${lead.company}) failed after ${MAX_ATTEMPTS} attempts: ${error.message}`,
+          leadId: lead.id,
+          data: { error: error.message },
         });
       }
     }

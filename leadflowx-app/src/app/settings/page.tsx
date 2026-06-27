@@ -52,6 +52,12 @@ export default function SettingsPage() {
   const [toastMessage, setToastMessage] = useState("Settings saved successfully");
   const [saving, setSaving] = useState(false);
 
+  // Telegram state
+  const [telegramChatIds, setTelegramChatIds] = useState<string[]>([]);
+  const [newChatId, setNewChatId] = useState("");
+  const [addingChatId, setAddingChatId] = useState(false);
+  const [loadingTelegram, setLoadingTelegram] = useState(true);
+
   const fetchSettings = useCallback(async () => {
     try {
       const res = await fetch("/api/settings");
@@ -82,6 +88,66 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => { fetchSettings(); }, [fetchSettings]);
+
+  const fetchTelegramChatIds = useCallback(async () => {
+    try {
+      const res = await fetch("/api/telegram");
+      if (res.ok) {
+        const data = await res.json();
+        setTelegramChatIds(data.chatIds || []);
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setLoadingTelegram(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchTelegramChatIds(); }, [fetchTelegramChatIds]);
+
+  const handleAddChatId = async () => {
+    if (!newChatId.trim()) return;
+    setAddingChatId(true);
+    try {
+      const res = await fetch("/api/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatId: newChatId.trim() }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.testSent) {
+          setToastMessage("Chat ID added and test notification sent!");
+        } else {
+          setToastMessage("Chat ID added (test notification could not be sent — check bot token)");
+        }
+        setShowToast(true);
+        setNewChatId("");
+        fetchTelegramChatIds();
+      }
+    } catch {
+      setToastMessage("Failed to add chat ID");
+      setShowToast(true);
+    } finally {
+      setAddingChatId(false);
+    }
+  };
+
+  const handleRemoveChatId = async (chatId: string) => {
+    try {
+      await fetch("/api/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chatId, action: "remove" }),
+      });
+      fetchTelegramChatIds();
+      setToastMessage("Chat ID removed");
+      setShowToast(true);
+    } catch {
+      setToastMessage("Failed to remove chat ID");
+      setShowToast(true);
+    }
+  };
 
   const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -336,6 +402,68 @@ export default function SettingsPage() {
               <p className="text-xs text-text-secondary">Use dark theme across the interface</p>
             </div>
             <Toggle enabled={settings.darkMode} onChange={(v) => update("darkMode", v)} />
+          </div>
+        </GlassCard>
+
+        {/* Telegram Notifications */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">send</span>
+            Telegram Notifications
+          </h2>
+          <p className="text-xs text-text-secondary mb-4">
+            Receive real-time notifications in Telegram. Multiple users can subscribe.
+          </p>
+
+          {/* How to connect */}
+          <div className="mb-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
+            <p className="text-xs font-semibold text-text-primary mb-2">How to connect:</p>
+            <ol className="text-xs text-text-secondary space-y-1 list-decimal list-inside">
+              <li>Open Telegram and search for your LeadFlowX bot</li>
+              <li>Send <code className="bg-bg-deep px-1 rounded">/start</code> to auto-register</li>
+              <li>Or manually add your Chat ID below (use <code className="bg-bg-deep px-1 rounded">/id</code> command to find it)</li>
+            </ol>
+          </div>
+
+          {/* Registered chat IDs */}
+          {loadingTelegram ? (
+            <div className="flex items-center py-3">
+              <span className="material-symbols-outlined animate-spin text-text-secondary">progress_activity</span>
+            </div>
+          ) : telegramChatIds.length > 0 ? (
+            <div className="space-y-2 mb-4">
+              {telegramChatIds.map((id) => (
+                <div key={id} className="flex items-center justify-between p-2 rounded-lg border border-border-subtle bg-surface-container/30">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-primary text-sm">person</span>
+                    <span className="text-sm font-mono">{id}</span>
+                  </div>
+                  <button
+                    onClick={() => handleRemoveChatId(id)}
+                    className="text-red-400 hover:text-red-300 p-1"
+                  >
+                    <span className="material-symbols-outlined text-sm">delete</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-text-secondary mb-4 italic">No Telegram users registered yet.</p>
+          )}
+
+          {/* Add new chat ID */}
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newChatId}
+              onChange={(e) => setNewChatId(e.target.value)}
+              placeholder="Enter Chat ID (e.g. 123456789)"
+              className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+              onKeyDown={(e) => e.key === "Enter" && handleAddChatId()}
+            />
+            <Button size="sm" onClick={handleAddChatId} disabled={addingChatId || !newChatId.trim()}>
+              {addingChatId ? "Adding..." : "Add & Test"}
+            </Button>
           </div>
         </GlassCard>
 

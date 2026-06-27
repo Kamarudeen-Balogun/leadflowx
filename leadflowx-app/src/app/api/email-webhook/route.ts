@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { callAI } from "@/lib/ai-agent";
+import { createNotification } from "@/lib/notifications";
 
 // POST /api/email-webhook
 // Receives email replies from email providers (SendGrid, Postmark, etc.)
@@ -111,18 +112,16 @@ export async function POST(request: NextRequest) {
       }
 
       // Create notification
-      await prisma.notification.create({
+      await createNotification({
+        type: "reply_received",
+        title: `Reply from ${lead.name}`,
+        message: analysis.summary || "Lead replied to your email",
+        leadId: lead.id,
         data: {
-          type: "reply_received",
-          title: `Reply from ${lead.name}`,
-          message: analysis.summary || "Lead replied to your email",
-          leadId: lead.id,
-          data: JSON.stringify({
-            sentiment: analysis.sentiment,
-            confidence: analysis.confidence,
-            suggestedAction: analysis.suggestedAction,
-            urgency: analysis.urgency,
-          }),
+          sentiment: analysis.sentiment,
+          confidence: analysis.confidence,
+          suggestedAction: analysis.suggestedAction,
+          urgency: analysis.urgency,
         },
       });
     } catch (err) {

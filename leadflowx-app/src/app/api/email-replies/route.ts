@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { callAI } from "@/lib/ai-agent";
+import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -32,22 +33,20 @@ export async function POST(request: NextRequest) {
     const notificationTitle = getNotificationTitle(sentimentResult.sentiment, lead.name);
     const notificationMessage = `${sentimentResult.summary} Suggested action: ${formatAction(sentimentResult.suggestedAction)}`;
 
-    await prisma.notification.create({
+    await createNotification({
+      type: notificationType,
+      title: notificationTitle,
+      message: notificationMessage,
+      leadId: lead.id,
       data: {
-        type: notificationType,
-        title: notificationTitle,
-        message: notificationMessage,
-        leadId: lead.id,
-        data: JSON.stringify({
-          sentiment: sentimentResult.sentiment,
-          confidence: sentimentResult.confidence,
-          suggestedAction: sentimentResult.suggestedAction,
-          urgency: sentimentResult.urgency,
-          keyPoints: sentimentResult.keyPoints,
-          fromEmail,
-          fromName,
-          subject,
-        }),
+        sentiment: sentimentResult.sentiment,
+        confidence: sentimentResult.confidence,
+        suggestedAction: sentimentResult.suggestedAction,
+        urgency: sentimentResult.urgency,
+        keyPoints: sentimentResult.keyPoints,
+        fromEmail,
+        fromName,
+        subject,
       },
     });
 

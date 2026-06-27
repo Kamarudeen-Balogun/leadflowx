@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { triggerEnrichment } from "@/lib/make-webhooks";
 import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
+import { createNotification } from "@/lib/notifications";
 import {
   normalizeLeadData,
   mergeLeadData,
@@ -55,18 +56,16 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      await prisma.notification.create({
+      await createNotification({
+        type: "duplicate_rejected",
+        title: `Duplicate rejected: ${name}`,
+        message: `Lead already in ${existing.pipelineStage.replace("_", " ")} stage. New lead from ${getSourceLabel(sourceId)} was rejected.`,
+        leadId: existing.id,
         data: {
-          type: "duplicate_rejected",
-          title: `Duplicate rejected: ${name}`,
-          message: `Lead already in ${existing.pipelineStage.replace("_", " ")} stage. New lead from ${getSourceLabel(sourceId)} was rejected.`,
-          leadId: existing.id,
-          data: JSON.stringify({
-            source: sourceId,
-            email,
-            matchedLeadId: existing.id,
-            reason: "existing_lead_advanced_stage",
-          }),
+          source: sourceId,
+          email,
+          matchedLeadId: existing.id,
+          reason: "existing_lead_advanced_stage",
         },
       });
 
@@ -112,19 +111,17 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    await prisma.notification.create({
+    await createNotification({
+      type: "duplicate_merged",
+      title: `Lead updated: ${name}`,
+      message: `Existing lead enriched with data from ${getSourceLabel(sourceId)}. Updated: ${updatedFields.join(", ") || "none"}.`,
+      leadId: existing.id,
       data: {
-        type: "duplicate_merged",
-        title: `Lead updated: ${name}`,
-        message: `Existing lead enriched with data from ${getSourceLabel(sourceId)}. Updated: ${updatedFields.join(", ") || "none"}.`,
-        leadId: existing.id,
-        data: JSON.stringify({
-          source: sourceId,
-          email,
-          matchedLeadId: existing.id,
-          updatedFields,
-          reason: "merged_richer_data",
-        }),
+        source: sourceId,
+        email,
+        matchedLeadId: existing.id,
+        updatedFields,
+        reason: "merged_richer_data",
       },
     });
 

@@ -8,14 +8,16 @@ export async function GET() {
   const accounts = await prisma.emailAccount.findMany({ orderBy: { createdAt: "desc" } });
   return NextResponse.json(accounts.map((a) => ({
     ...a,
-    smtpPass: a.smtpPass ? "••••••" : null, // Never expose password
-    smtpUser: a.smtpUser || a.email, // User is typically the email
+    smtpPass: a.smtpPass ? "••••••" : null,
+    imapPass: a.imapPass ? "••••••" : null,
+    smtpUser: a.smtpUser || a.email,
+    imapUser: a.imapUser || a.email,
   })));
 }
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { email, provider, smtpHost, smtpPort, smtpUser, smtpPass, isDefault } = body;
+  const { email, provider, smtpHost, smtpPort, smtpUser, smtpPass, imapHost, imapPort, imapUser, imapPass, isDefault } = body;
 
   if (!email) return NextResponse.json({ error: "email is required" }, { status: 400 });
   if (!smtpPass) return NextResponse.json({ error: "password is required" }, { status: 400 });
@@ -32,22 +34,25 @@ export async function POST(request: NextRequest) {
       provider: provider || "smtp",
       smtpHost: smtpHost || getDefaultHost(provider),
       smtpPort: smtpPort || getDefaultPort(provider),
-      smtpUser: smtpUser || email, // Default user to email address
+      smtpUser: smtpUser || email,
       smtpPass: encryptedPass,
+      imapHost: imapHost || getDefaultImapHost(provider),
+      imapPort: imapPort || getDefaultImapPort(provider),
+      imapUser: imapUser || email,
+      imapPass: imapPass ? encrypt(imapPass.replace(/\s+/g, '')) : encryptedPass,
       isDefault: isDefault || false,
     },
   });
 
-  return NextResponse.json({ ...account, smtpPass: "••••••" }, { status: 201 });
+  return NextResponse.json({ ...account, smtpPass: "••••••", imapPass: "••••••" }, { status: 201 });
 }
 
 export async function PUT(request: NextRequest) {
   const body = await request.json();
-  const { id, email, provider, smtpHost, smtpPort, smtpUser, smtpPass, isActive, isDefault, dailyLimit } = body;
+  const { id, email, provider, smtpHost, smtpPort, smtpUser, smtpPass, imapHost, imapPort, imapUser, imapPass, isActive, isDefault, dailyLimit } = body;
 
   if (!id) return NextResponse.json({ error: "id is required" }, { status: 400 });
 
-  // Check if email is being changed and if new email already exists
   if (email) {
     const existing = await prisma.emailAccount.findUnique({ where: { email } });
     if (existing && existing.id !== id) {
@@ -55,8 +60,8 @@ export async function PUT(request: NextRequest) {
     }
   }
 
-  // Encrypt new password if provided (strip spaces from app passwords)
   const encryptedPass = smtpPass ? encrypt(smtpPass.replace(/\s+/g, '')) : undefined;
+  const encryptedImapPass = imapPass ? encrypt(imapPass.replace(/\s+/g, '')) : undefined;
 
   const account = await prisma.emailAccount.update({
     where: { id },
@@ -67,13 +72,17 @@ export async function PUT(request: NextRequest) {
       ...(smtpPort && { smtpPort }),
       ...(smtpUser !== undefined && { smtpUser }),
       ...(encryptedPass && { smtpPass: encryptedPass }),
+      ...(imapHost && { imapHost }),
+      ...(imapPort && { imapPort }),
+      ...(imapUser !== undefined && { imapUser }),
+      ...(encryptedImapPass && { imapPass: encryptedImapPass }),
       ...(isActive !== undefined && { isActive }),
       ...(isDefault !== undefined && { isDefault }),
       ...(dailyLimit !== undefined && { dailyLimit }),
     },
   });
 
-  return NextResponse.json({ ...account, smtpPass: "••••••" });
+  return NextResponse.json({ ...account, smtpPass: "••••••", imapPass: "••••••" });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -115,4 +124,17 @@ function getDefaultPort(provider: string): number {
     yahoo: 587,
   };
   return ports[provider?.toLowerCase()] || 587;
+}
+
+function getDefaultImapHost(provider: string): string {
+  const hosts: Record<string, string> = {
+    gmail: "imap.gmail.com",
+    outlook: "outlook.office365.com",
+    yahoo: "imap.mail.yahoo.com",
+  };
+  return hosts[provider?.toLowerCase()] || "imap.gmail.com";
+}
+
+function getDefaultImapPort(provider: string): number {
+  return 993;
 }

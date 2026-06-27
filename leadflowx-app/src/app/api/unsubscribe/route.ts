@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { createNotification } from "@/lib/notifications";
 
 // Handle unsubscribe requests (POST — API call)
 export async function POST(request: NextRequest) {
@@ -80,14 +81,12 @@ async function processUnsubscribe(email: string, leadId?: string | null, reason?
   }
 
   // Create dashboard notification
-  await prisma.notification.create({
-    data: {
-      type: "unsubscribe",
-      title: "Lead Unsubscribed",
-      message: `${affectedLeadName || email} has unsubscribed from all emails. Review and delete lead if needed.`,
-      leadId: affectedLeadId,
-      data: JSON.stringify({ email, reason: reason || null }),
-    },
+  await createNotification({
+    type: "unsubscribe",
+    title: "Lead Unsubscribed",
+    message: `${affectedLeadName || email} has unsubscribed from all emails. Review and delete lead if needed.`,
+    leadId: affectedLeadId,
+    data: { email, reason: reason || null },
   });
 
   return {
