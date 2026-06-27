@@ -321,8 +321,15 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         body: JSON.stringify(editData),
       });
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || `Failed to save: ${res.status}`);
+        let errorMessage = `Failed to save: ${res.status}`;
+        try {
+          const error = await res.json();
+          errorMessage = error.error || errorMessage;
+        } catch {
+          // Response wasn't JSON, use status text
+          errorMessage = `Failed to save: ${res.statusText || res.status}`;
+        }
+        throw new Error(errorMessage);
       }
       const updated = await res.json();
       setLead(updated);
