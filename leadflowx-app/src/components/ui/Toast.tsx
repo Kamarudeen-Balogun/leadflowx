@@ -34,10 +34,10 @@ export function Toast({ message, icon = "check_circle", variant = "success", onC
   if (!visible) return null;
 
   return (
-    <div className="fixed top-20 right-8 z-[100] animate-toast">
-      <div className={`glass-overlay flex items-center gap-3 px-4 py-3 border ${colors[variant]} shadow-xl shadow-black/30`}>
-        <span className={`material-symbols-outlined text-lg ${iconColors[variant]}`}>{icon}</span>
-        <p className="text-sm font-medium">{message}</p>
+    <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[200] animate-toast">
+      <div className={`flex items-center gap-3 px-5 py-3.5 border rounded-lg shadow-2xl ${colors[variant]} bg-surface-container/95 backdrop-blur-md`}>
+        <span className={`material-symbols-outlined text-xl ${iconColors[variant]}`}>{icon}</span>
+        <p className="text-sm font-medium text-text-primary">{message}</p>
         <button onClick={() => { setVisible(false); setTimeout(onClose, 300); }} className="text-text-secondary hover:text-text-primary ml-2 cursor-pointer">
           <span className="material-symbols-outlined text-sm">close</span>
         </button>

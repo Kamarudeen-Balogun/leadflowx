@@ -580,7 +580,6 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   };
 
   const handleActivateSequence = async () => {
-    setShowActivateModal(false);
     setSequenceLoading(true);
     try {
       const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
@@ -590,6 +589,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       });
       if (!res.ok) throw new Error("Failed to activate sequence");
       await fetchSequence();
+      setShowActivateModal(false);
       setToast({ message: sendMode === "automated" ? "Sequence activated — first email sending now" : "Sequence activated — send emails manually", icon: "schedule_send", variant: "success" });
     } catch {
       setToast({ message: "Failed to activate sequence", icon: "error", variant: "info" });

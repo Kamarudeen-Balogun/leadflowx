@@ -21,7 +21,7 @@ const testLeads = [
   },
   {
     name: "Sarah Chen",
-    email: `sarah.chen.${Date.now()}@vercel.com`,
+    email: `villa30kay@gmail.com`,
     company: "Vercel",
     phone: "+1 (415) 555-0198",
     title: "Head of Infrastructure",
@@ -33,7 +33,7 @@ const testLeads = [
   },
   {
     name: "Marcus Johnson",
-    email: `marcus.j.${Date.now()}@stripe.com`,
+    email: `villa22kay@gmail.com`,
     company: "Stripe",
     phone: "+1 (415) 555-0234",
     title: "VP of Engineering",
