@@ -7,6 +7,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ── Auth & Organization ─────────────────────────────────────────────────────
+
 model Organization {
   id          String   @id @default(cuid())
   name        String
@@ -17,18 +19,51 @@ model Organization {
   techStack   String   @default("[]")
   location    String?
   description String?
+
+  // Subscription
+  plan            String    @default("free") // free, monthly, yearly
+  stripeCustomerId String?  @unique
+  trialEndsAt     DateTime?
+  subscriptionEndsAt DateTime?
+  maxLeads        Int       @default(50)
+  maxEmailAccounts Int      @default(1)
+  maxSubAccounts  Int       @default(0)
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  leads Lead[]
+  users     User[]
+  leads     Lead[]
+  campaigns Campaign[]
 
   @@map("organizations")
 }
 
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String?
+  role           String   @default("owner") // owner, admin, viewer
+  emailVerified  Boolean  @default(false)
+  avatarUrl      String?
+  lastLoginAt    DateTime?
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([organizationId])
+  @@map("users")
+}
+
+// ── Lead Management ─────────────────────────────────────────────────────────
+
 model Lead {
   id               String        @id @default(cuid())
   name             String
-  email            String        @unique
+  email            String
   phone            String?
   title            String?
   company          String?
@@ -60,7 +95,7 @@ model Lead {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
-  organizationId String?
+  organizationId String
   organization   Organization? @relation(fields: [organizationId], references: [id])
 
   campaignId String?
@@ -72,6 +107,8 @@ model Lead {
   queueItem    ProcessQueue?
   replies      EmailReply[]
 
+  @@unique([email, organizationId])
+  @@index([organizationId])
   @@index([source])
   @@index([pipelineStage])
   @@index([campaignId])
@@ -88,8 +125,12 @@ model Campaign {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+
   leads Lead[]
 
+  @@index([organizationId])
   @@map("campaigns")
 }
 
@@ -183,20 +224,27 @@ model DuplicateLead {
   matchedLeadId String?
   createdAt   DateTime @default(now())
 
+  organizationId String?
+
   @@index([email])
+  @@index([organizationId])
   @@index([createdAt])
   @@map("duplicate_leads")
 }
 
 model AgentConfig {
   id          String   @id @default(cuid())
-  agentType   String   @unique
+  agentType   String
   enabled     Boolean  @default(false)
   autoRun     Boolean  @default(false)
   lastRunAt   DateTime?
   runCount    Int      @default(0)
   updatedAt   DateTime @updatedAt
 
+  organizationId String?
+
+  @@unique([agentType, organizationId])
+  @@index([organizationId])
   @@map("agent_configs")
 }
 
@@ -215,10 +263,13 @@ model EmailSequence {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  organizationId String?
+
   emails SequenceEmail[]
 
   @@index([leadId])
   @@index([status])
+  @@index([organizationId])
   @@map("email_sequences")
 }
 
@@ -253,12 +304,12 @@ model EmailReply {
   fromName        String?
   subject         String?
   body            String
-  sentiment       String?  // positive, negative, neutral, interested, etc.
-  confidence      Int?     // 0-100
+  sentiment       String?
+  confidence      Int?
   summary         String?
-  suggestedAction String?  // schedule_call, send_info, follow_up_later, etc.
-  urgency         String?  // low, medium, high
-  keyPoints       String?  // JSON array
+  suggestedAction String?
+  urgency         String?
+  keyPoints       String?
   analyzed        Boolean  @default(false)
   createdAt       DateTime @default(now())
 
@@ -273,16 +324,16 @@ model EmailReply {
 
 model EmailAccount {
   id              String   @id @default(cuid())
-  email           String   @unique
+  email           String
   provider        String   @default("smtp")
   smtpHost        String?
   smtpPort        Int?
   smtpUser        String?
-  smtpPass        String?  // Encrypted before storing
+  smtpPass        String?
   imapHost        String?
   imapPort        Int?
   imapUser        String?
-  imapPass        String?  // Encrypted before storing
+  imapPass        String?
   isActive        Boolean  @default(true)
   isDefault       Boolean  @default(false)
   dailyLimit      Int      @default(500)
@@ -291,51 +342,64 @@ model EmailAccount {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  organizationId String?
+
+  @@unique([email, organizationId])
+  @@index([organizationId])
   @@map("email_accounts")
 }
 
 model Unsubscribe {
   id          String   @id @default(cuid())
-  email       String   @unique
+  email       String
   leadId      String?
   reason      String?
   unsubscribedAt DateTime @default(now())
 
+  organizationId String?
   lead Lead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
 
   @@index([email])
+  @@index([organizationId])
   @@map("unsubscribes")
 }
 
 model AppSettings {
   id          String   @id @default(cuid())
-  key         String   @unique
+  key         String
   value       String
   updatedAt   DateTime @updatedAt
 
+  organizationId String?
+
+  @@unique([key, organizationId])
+  @@index([organizationId])
   @@map("app_settings")
 }
 
 model Notification {
   id          String   @id @default(cuid())
-  type        String   // unsubscribe, high_intent, system, error
+  type        String
   title       String
   message     String
   leadId      String?
-  data        String?  // JSON extra data
+  data        String?
   read        Boolean  @default(false)
   createdAt   DateTime @default(now())
 
+  organizationId String?
+
   @@index([type])
   @@index([read])
+  @@index([organizationId])
   @@map("notifications")
 }
 
 model ProcessQueue {
   id          String   @id @default(cuid())
   leadId      String   @unique
-  status      String   @default("pending") // pending, processing, done, failed
-  priority    Int      @default(0) // higher = processed first
+  status      String   @default("pending")
+  priority    Int      @default(0)
   attempts    Int      @default(0)
   lastError   String?
   enqueuedAt  DateTime @default(now())
