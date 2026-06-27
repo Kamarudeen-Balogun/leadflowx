@@ -1,5 +1,6 @@
 "use client";
 
+import Link from 'next/link';
 import { useState, useEffect, useCallback } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
@@ -206,7 +207,21 @@ export default function SettingsPage() {
       </div>
 
       <div className="space-y-6">
-        {/* Profile */}
+        {/* Subscription */}
+        <Link href="/settings/subscription">
+          <GlassCard className="flex items-center justify-between hover:border-primary/20 transition-all">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                <span className="material-symbols-outlined text-primary">payments</span>
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Subscription & Billing</p>
+                <p className="text-xs text-text-secondary">Manage your plan and payment method</p>
+              </div>
+            </div>
+            <span className="material-symbols-outlined text-text-secondary">chevron_right</span>
+          </GlassCard>
+        </Link>
         <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-lg">person</span>

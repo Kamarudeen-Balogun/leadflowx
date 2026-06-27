@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { rateLimit, AUTH_RATE_LIMIT, API_RATE_LIMIT } from '@/lib/rate-limit';
 
 const API_SECRET = process.env.API_SECRET;
 
@@ -48,6 +49,29 @@ export async function proxy(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const { pathname } = request.nextUrl;
 
+  // ── Rate limiting ─────────────────────────────────────────────────────
+  const clientIp = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown';
+
+  if (pathname.startsWith('/auth/') || pathname.startsWith('/api/auth/')) {
+    const limit = rateLimit(`auth:${clientIp}`, AUTH_RATE_LIMIT.max, AUTH_RATE_LIMIT.window);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests', message: 'Please try again later' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)) } }
+      );
+    }
+  }
+
+  if (pathname.startsWith('/api/')) {
+    const limit = rateLimit(`api:${clientIp}`, API_RATE_LIMIT.max, API_RATE_LIMIT.window);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests', message: 'Rate limit exceeded' },
+        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)) } }
+      );
+    }
+  }
+
   // ── Page route protection ─────────────────────────────────────────────
   const isProtectedPage = PROTECTED_PAGES.some(p => pathname === p || pathname.startsWith(p + '/'));
 
@@ -55,6 +79,31 @@ export async function proxy(request: NextRequest) {
     const loginUrl = new URL('/auth/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);
+  }
+
+  // ── Trial expiry check ────────────────────────────────────────────────
+  if (isProtectedPage && user && pathname !== '/settings/subscription') {
+    const supabaseCheck = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() { return request.cookies.getAll(); },
+          setAll() {},
+        },
+      }
+    );
+    const { data: userRecord } = await supabaseCheck
+      .from('users')
+      .select('organizations!inner(plan, trialEndsAt)')
+      .eq('id', user.id)
+      .single();
+
+    const org = (userRecord as any)?.organizations;
+    if (org && org.plan === 'free' && org.trialEndsAt && new Date(org.trialEndsAt) < new Date()) {
+      // Trial expired — redirect to subscription page
+      return NextResponse.redirect(new URL('/settings/subscription', request.url));
+    }
   }
 
   // Redirect authenticated users away from auth pages (but not from landing)
