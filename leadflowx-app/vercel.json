@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/process-queue",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/check-email-replies",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
