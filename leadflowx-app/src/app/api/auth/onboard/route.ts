@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { randomUUID } from 'crypto';
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
@@ -14,10 +15,12 @@ export async function POST(request: NextRequest) {
   // Use service role key for admin operations (bypasses RLS)
   const adminClient = createServiceClient();
 
-  // Create organization
+  // Create organization (Supabase client doesn't auto-generate IDs like Prisma)
+  const orgId = randomUUID();
   const { data: org, error: orgError } = await adminClient
     .from('organizations')
     .insert({
+      id: orgId,
       name: company,
       plan: 'free',
       trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
