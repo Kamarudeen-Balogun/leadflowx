@@ -69,6 +69,9 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
       });
 
       if (res.ok) {
+        // Ensure session is established before redirecting
+        await supabase.auth.getSession();
+        
         // Check if user is already signed in (email confirmation disabled)
         const { data: { user: currentUser } } = await supabase.auth.getUser();
         if (currentUser) {

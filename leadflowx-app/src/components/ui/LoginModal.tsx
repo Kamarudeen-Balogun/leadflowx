@@ -33,6 +33,8 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
       setError(error.message);
       setLoading(false);
     } else {
+      // Ensure session is established before redirecting
+      await supabase.auth.getSession();
       router.push('/dashboard');
       router.refresh();
     }
