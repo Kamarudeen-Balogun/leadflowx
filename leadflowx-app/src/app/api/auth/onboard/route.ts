@@ -15,6 +15,17 @@ export async function POST(request: NextRequest) {
   // Use service role key for admin operations (bypasses RLS)
   const adminClient = createServiceClient();
 
+  // Check if user already has an organization
+  const { data: existingUser } = await adminClient
+    .from('users')
+    .select('organizationId')
+    .eq('id', userId)
+    .single();
+
+  if (existingUser?.organizationId) {
+    return NextResponse.json({ success: true, organizationId: existingUser.organizationId, existing: true });
+  }
+
   // Create organization (Supabase client doesn't auto-generate IDs or timestamps like Prisma)
   const orgId = randomUUID();
   const now = new Date().toISOString();
@@ -39,6 +50,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
   }
 
+  if (!org || !org.id) {
+    console.error('Org created but no ID returned');
+    return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
+  }
+
   // Create user record
   const { error: userError } = await adminClient
     .from('users')
@@ -59,6 +75,14 @@ export async function POST(request: NextRequest) {
     await adminClient.from('organizations').delete().eq('id', org.id);
     return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
   }
+
+  // Save profile settings
+  await adminClient.from('app_settings').upsert([
+    { key: 'name', value: name, organizationId: org.id, updatedAt: now },
+    { key: 'email', value: email, organizationId: org.id, updatedAt: now },
+    { key: 'company', value: company, organizationId: org.id, updatedAt: now },
+    { key: 'role', value: 'owner', organizationId: org.id, updatedAt: now },
+  ], { onConflict: 'key,organizationId' });
 
   return NextResponse.json({ success: true, organizationId: org.id });
 }
