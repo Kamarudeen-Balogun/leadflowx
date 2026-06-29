@@ -58,27 +58,32 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ── Rate limiting ────────────────────────────────────────────────────
-  const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || 'unknown';
+  // Disabled for testing — set RATE_LIMITING_ENABLED=true in .env for production
+  const rateLimitingEnabled = process.env.RATE_LIMITING_ENABLED === 'true';
 
-  if (pathname.startsWith('/auth/') || pathname.startsWith('/api/auth/')) {
-    const limit = await rateLimit(`auth:${clientIp}`, AUTH_RATE_LIMIT.max, AUTH_RATE_LIMIT.window);
-    if (!limit.allowed) {
-      return NextResponse.json(
-        { error: 'Too many requests', message: 'Please try again later' },
-        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
-      );
+  if (rateLimitingEnabled) {
+    const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+      || request.headers.get('x-real-ip')
+      || 'unknown';
+
+    if (pathname.startsWith('/auth/') || pathname.startsWith('/api/auth/')) {
+      const limit = await rateLimit(`auth:${clientIp}`, AUTH_RATE_LIMIT.max, AUTH_RATE_LIMIT.window);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many requests', message: 'Please try again later' },
+          { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
+        );
+      }
     }
-  }
 
-  if (pathname.startsWith('/api/')) {
-    const limit = await rateLimit(`api:${clientIp}`, API_RATE_LIMIT.max, API_RATE_LIMIT.window);
-    if (!limit.allowed) {
-      return NextResponse.json(
-        { error: 'Too many requests', message: 'Rate limit exceeded' },
-        { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
-      );
+    if (pathname.startsWith('/api/')) {
+      const limit = await rateLimit(`api:${clientIp}`, API_RATE_LIMIT.max, API_RATE_LIMIT.window);
+      if (!limit.allowed) {
+        return NextResponse.json(
+          { error: 'Too many requests', message: 'Rate limit exceeded' },
+          { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
+        );
+      }
     }
   }
 

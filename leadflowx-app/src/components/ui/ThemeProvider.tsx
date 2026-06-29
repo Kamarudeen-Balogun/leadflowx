@@ -1,39 +1,47 @@
 "use client";
 
 import { useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
 
 export function ThemeProvider() {
   useEffect(() => {
-    const applyTheme = () => {
+    const applyTheme = async () => {
+      // Check if user is authenticated
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+
+      if (!user) {
+        // Not authenticated — use localStorage only
+        const saved = localStorage.getItem("theme");
+        const isDark = saved ? saved === "dark" : true;
+        document.documentElement.classList.toggle("light", !isDark);
+        return;
+      }
+
+      // Authenticated — fetch from settings API
       fetch("/api/settings")
         .then((res) => (res.ok ? res.json() : {}))
         .then((data: Record<string, string>) => {
-          const isDark = data.darkMode !== "false"; // Default to dark
-          if (isDark) {
-            document.documentElement.classList.remove("light");
-          } else {
-            document.documentElement.classList.add("light");
-          }
+          const isDark = data.darkMode !== "false";
+          document.documentElement.classList.toggle("light", !isDark);
         })
         .catch(() => {
-          // Default to dark mode
-          document.documentElement.classList.remove("light");
+          const saved = localStorage.getItem("theme");
+          const isDark = saved ? saved === "dark" : true;
+          document.documentElement.classList.toggle("light", !isDark);
         });
     };
 
-    // Apply theme on mount
     applyTheme();
 
-    // Listen for storage changes (when settings are saved)
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === "leadflowx_settings_changed") {
+      if (e.key === "leadflowx_settings_changed" || e.key === "theme") {
         applyTheme();
       }
     };
 
     window.addEventListener("storage", handleStorageChange);
 
-    // Also poll every 5 seconds to catch settings changes
     const interval = setInterval(applyTheme, 5000);
 
     return () => {
