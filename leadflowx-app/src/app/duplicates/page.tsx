@@ -30,9 +30,10 @@ export default function DuplicatesPage() {
     try {
       const res = await fetch("/api/duplicates");
       const data = await res.json();
-      setDuplicates(data);
+      setDuplicates(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Failed to fetch duplicates:", err);
+      setDuplicates([]);
     } finally {
       setLoading(false);
     }
