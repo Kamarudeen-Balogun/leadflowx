@@ -1,9 +1,7 @@
 /**
- * API client helper — automatically includes API key in all requests.
- * Use this instead of raw fetch() for all internal API calls.
+ * API client helper — for internal browser API calls.
+ * Browser requests are allowed through the proxy without an API key.
  */
-
-const API_SECRET = process.env.NEXT_PUBLIC_API_SECRET || '';
 
 interface ApiOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
@@ -12,7 +10,6 @@ interface ApiOptions extends RequestInit {
 export async function apiFetch(path: string, options: ApiOptions = {}): Promise<Response> {
   const { params, ...fetchOptions } = options;
 
-  // Build URL with query params
   const url = new URL(path, typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
   if (params) {
     for (const [key, value] of Object.entries(params)) {
@@ -22,15 +19,9 @@ export async function apiFetch(path: string, options: ApiOptions = {}): Promise<
     }
   }
 
-  // Add API key header if configured
-  const headers = new Headers(fetchOptions.headers || {});
-  if (API_SECRET) {
-    headers.set('x-api-key', API_SECRET);
-  }
-
   return fetch(url.toString(), {
     ...fetchOptions,
-    headers,
+    headers: new Headers(fetchOptions.headers || {}),
   });
 }
 

@@ -49,14 +49,23 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
 
     const supabase = createClient();
 
-    // Clear any existing session to avoid duplicate errors
+    // Clear any existing session
     await supabase.auth.signOut();
 
-    const { data: authData, error: authError } = await supabase.auth.signUp({
+    // Try to sign up
+    let { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { name, company } },
     });
+
+    // If user already exists, try signing in instead
+    if (authError && (authError.message.includes('already registered') || authError.message.includes('already been registered'))) {
+      authError = null;
+      const signInResult = await supabase.auth.signInWithPassword({ email, password });
+      authError = signInResult.error;
+      authData = signInResult.data;
+    }
 
     if (authError) {
       setError(authError.message);
@@ -72,19 +81,19 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
       });
 
       if (res.ok) {
-        // Ensure session is fully established before redirecting
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session) {
-          // Wait a bit for cookies to be set
-          await new Promise(resolve => setTimeout(resolve, 100));
-          router.push('/dashboard');
-          router.refresh();
-        } else {
-          router.push('/auth/verify');
-        }
+        // Set session cookie via server endpoint (avoids browser crypto issues)
+        await fetch('/api/auth/set-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: authData.user.id, email }),
+        });
+
+        await new Promise(resolve => setTimeout(resolve, 200));
+        router.push('/dashboard');
+        router.refresh();
       } else {
         const errData = await res.json().catch(() => ({}));
-        setError(errData.error || 'Failed to create account.');
+        setError(errData.error || 'Failed to create account. Please try logging in instead.');
         setLoading(false);
       }
     }

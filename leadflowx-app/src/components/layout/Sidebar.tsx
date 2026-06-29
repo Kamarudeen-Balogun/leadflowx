@@ -38,6 +38,7 @@ export function Sidebar() {
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    document.cookie = 'lfx_session=; path=/; max-age=0';
     router.push('/');
     router.refresh();
   };

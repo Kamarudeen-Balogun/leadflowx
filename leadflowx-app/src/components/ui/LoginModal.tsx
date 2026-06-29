@@ -27,23 +27,22 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
     setLoading(true);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
       setError(error.message);
       setLoading(false);
     } else {
-      // Ensure session is fully established before redirecting
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        // Wait a bit for cookies to be set
-        await new Promise(resolve => setTimeout(resolve, 100));
-        router.push('/dashboard');
-        router.refresh();
-      } else {
-        setError('Failed to establish session');
-        setLoading(false);
-      }
+      // Set session cookie via server endpoint
+      await fetch('/api/auth/set-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: data.user!.id, email }),
+      });
+
+      await new Promise(resolve => setTimeout(resolve, 200));
+      router.push('/dashboard');
+      router.refresh();
     }
   };
 

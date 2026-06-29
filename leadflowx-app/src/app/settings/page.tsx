@@ -111,6 +111,8 @@ export default function SettingsPage() {
   const handleLogout = async () => {
     const supabase = createClient();
     await supabase.auth.signOut();
+    // Clear session cookie
+    document.cookie = 'lfx_session=; path=/; max-age=0';
     router.push('/');
     router.refresh();
   };

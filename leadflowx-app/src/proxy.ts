@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { rateLimit, AUTH_RATE_LIMIT, API_RATE_LIMIT } from '@/lib/rate-limit';
+import { getSessionFromCookies } from '@/lib/session';
 
 const API_SECRET = process.env.API_SECRET;
 
@@ -26,6 +27,18 @@ const PROTECTED_PAGES = [
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+  const { pathname } = request.nextUrl;
+
+  // Validate session from signed cookie
+  const session = getSessionFromCookies({
+    get: (name) => {
+      const cookie = request.cookies.get(name);
+      return cookie ? { value: cookie.value } : undefined;
+    },
+  });
+
+  // Session validated — pages load for authenticated users
+  // API routes verify the session cookie directly via getAuthContext()
 
   // ── Security headers ──────────────────────────────────────────────────
   supabaseResponse.headers.set('X-Frame-Options', 'DENY');
@@ -35,7 +48,7 @@ export async function proxy(request: NextRequest) {
   supabaseResponse.headers.set('X-XSS-Protection', '1; mode=block');
   supabaseResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 
-  // Supabase session refresh
+  // ── Supabase session cookie refresh (for Supabase client-side use) ────
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -59,8 +72,8 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
-  const { pathname } = request.nextUrl;
+  // Try to refresh Supabase session (non-blocking, won't fail the request)
+  supabase.auth.getUser().catch(() => {});
 
   // ── Rate limiting ────────────────────────────────────────────────────
   // Disabled for testing — set RATE_LIMITING_ENABLED=true in .env for production
@@ -95,14 +108,14 @@ export async function proxy(request: NextRequest) {
   // ── Page route protection ─────────────────────────────────────────────
   const isProtectedPage = PROTECTED_PAGES.some(p => pathname === p || pathname.startsWith(p + '/'));
 
-  if (isProtectedPage && !user) {
+  if (isProtectedPage && !session) {
     const loginUrl = new URL('/auth/login', request.url);
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);
   }
 
   // ── Trial expiry check ────────────────────────────────────────────────
-  if (isProtectedPage && user && pathname !== '/settings/subscription') {
+  if (isProtectedPage && session && pathname !== '/settings/subscription') {
     const supabaseCheck = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -116,18 +129,17 @@ export async function proxy(request: NextRequest) {
     const { data: userRecord } = await supabaseCheck
       .from('users')
       .select('organizations!inner(plan, trialEndsAt)')
-      .eq('id', user.id)
+      .eq('id', session.userId)
       .single();
 
     const org = (userRecord as any)?.organizations;
     if (org && org.plan === 'free' && org.trialEndsAt && new Date(org.trialEndsAt) < new Date()) {
-      // Trial expired — redirect to subscription page
       return NextResponse.redirect(new URL('/settings/subscription', request.url));
     }
   }
 
   // Redirect authenticated users away from auth pages (but not from landing)
-  if (pathname.startsWith('/auth/') && user && pathname !== '/auth/verify') {
+  if (pathname.startsWith('/auth/') && session && pathname !== '/auth/verify') {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 

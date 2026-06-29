@@ -26,6 +26,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, organizationId: existingUser.organizationId, existing: true });
   }
 
+  // Clean up stale user record (if user was deleted from Auth but record remains)
+  await adminClient.from('users').delete().eq('email', email);
+
   // Create organization (Supabase client doesn't auto-generate IDs or timestamps like Prisma)
   const orgId = randomUUID();
   const now = new Date().toISOString();
@@ -46,8 +49,8 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (orgError) {
-    console.error('Org creation error:', orgError);
-    return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
+    console.error('Org creation error:', JSON.stringify(orgError));
+    return NextResponse.json({ error: `Failed to create organization: ${orgError.message}` }, { status: 500 });
   }
 
   if (!org || !org.id) {
@@ -55,10 +58,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
   }
 
-  // Create user record
+  // Create user record (use upsert in case it already exists)
   const { error: userError } = await adminClient
     .from('users')
-    .insert({
+    .upsert({
       id: userId,
       email,
       name,
@@ -67,23 +70,36 @@ export async function POST(request: NextRequest) {
       emailVerified: false,
       createdAt: now,
       updatedAt: now,
-    });
+    }, { onConflict: 'id' });
 
   if (userError) {
-    console.error('User creation error:', userError);
+    console.error('User creation error:', JSON.stringify(userError));
     // Rollback org
     await adminClient.from('organizations').delete().eq('id', org.id);
-    return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
+    return NextResponse.json({ error: `Failed to create user: ${userError.message}` }, { status: 500 });
   }
 
-  // Save profile settings
-  await adminClient.from('app_settings').upsert([
-    { key: 'name', value: name, organizationId: org.id, updatedAt: now },
-    { key: 'email', value: email, organizationId: org.id, updatedAt: now },
-    { key: 'company', value: company, organizationId: org.id, updatedAt: now },
-    { key: 'role', value: 'owner', organizationId: org.id, updatedAt: now },
-    { key: 'webhookSecret', value: crypto.randomUUID().replace(/-/g, ''), organizationId: org.id, updatedAt: now },
-  ], { onConflict: 'key,organizationId' });
+  // Save profile settings (delete existing first to avoid conflicts)
+  const webhookSecret = randomUUID().replace(/-/g, '');
+  console.log('[Onboard] Saving webhookSecret:', webhookSecret);
+  
+  // Delete any existing settings for this org
+  await adminClient.from('app_settings').delete().eq('organizationId', org.id);
+  
+  const settingsToSave = [
+    { id: randomUUID(), key: 'name', value: name, organizationId: org.id, updatedAt: now },
+    { id: randomUUID(), key: 'email', value: email, organizationId: org.id, updatedAt: now },
+    { id: randomUUID(), key: 'company', value: company, organizationId: org.id, updatedAt: now },
+    { id: randomUUID(), key: 'role', value: 'owner', organizationId: org.id, updatedAt: now },
+    { id: randomUUID(), key: 'webhookSecret', value: webhookSecret, organizationId: org.id, updatedAt: now },
+  ];
+  const { data: insertedData, error: settingsError } = await adminClient.from('app_settings').insert(settingsToSave).select();
+
+  if (settingsError) {
+    console.error('[Onboard] Settings save error:', JSON.stringify(settingsError));
+  } else {
+    console.log('[Onboard] Settings saved successfully:', insertedData?.length, 'rows');
+  }
 
   return NextResponse.json({ success: true, organizationId: org.id });
 }
