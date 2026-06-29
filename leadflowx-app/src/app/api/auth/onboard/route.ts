@@ -15,8 +15,9 @@ export async function POST(request: NextRequest) {
   // Use service role key for admin operations (bypasses RLS)
   const adminClient = createServiceClient();
 
-  // Create organization (Supabase client doesn't auto-generate IDs like Prisma)
+  // Create organization (Supabase client doesn't auto-generate IDs or timestamps like Prisma)
   const orgId = randomUUID();
+  const now = new Date().toISOString();
   const { data: org, error: orgError } = await adminClient
     .from('organizations')
     .insert({
@@ -27,6 +28,8 @@ export async function POST(request: NextRequest) {
       maxLeads: 50,
       maxEmailAccounts: 1,
       maxSubAccounts: 0,
+      createdAt: now,
+      updatedAt: now,
     })
     .select()
     .single();
@@ -46,6 +49,8 @@ export async function POST(request: NextRequest) {
       role: 'owner',
       organizationId: org.id,
       emailVerified: false,
+      createdAt: now,
+      updatedAt: now,
     });
 
   if (userError) {
