@@ -14,9 +14,16 @@ export async function createClient() {
         },
         setAll(cookiesToSet) {
           try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            );
+            cookiesToSet.forEach(({ name, value, options }) => {
+              // Force Secure and proper SameSite for ngrok/production
+              const cookieOptions = {
+                ...options,
+                secure: true,
+                sameSite: 'lax' as const,
+                path: '/',
+              };
+              cookieStore.set(name, value, cookieOptions);
+            });
           } catch {
             // Server component — cookies set via middleware
           }
