@@ -82,6 +82,7 @@ export async function POST(request: NextRequest) {
     { key: 'email', value: email, organizationId: org.id, updatedAt: now },
     { key: 'company', value: company, organizationId: org.id, updatedAt: now },
     { key: 'role', value: 'owner', organizationId: org.id, updatedAt: now },
+    { key: 'webhookSecret', value: crypto.randomUUID().replace(/-/g, ''), organizationId: org.id, updatedAt: now },
   ], { onConflict: 'key,organizationId' });
 
   return NextResponse.json({ success: true, organizationId: org.id });

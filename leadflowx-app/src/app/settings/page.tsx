@@ -61,11 +61,16 @@ export default function SettingsPage() {
   const [loadingTelegram, setLoadingTelegram] = useState(true);
   const [showManualSetup, setShowManualSetup] = useState(false);
 
+  // Webhook URL state
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+
   const fetchSettings = useCallback(async () => {
     try {
       const res = await fetch("/api/settings");
       if (res.ok) {
         const data = await res.json();
+        setWebhookSecret(data.webhookSecret || '');
         setSettings((prev) => {
           const merged = { ...prev };
           const boolKeys: (keyof Settings)[] = ["autoEnrich", "autoOutreach", "pushNotifications", "darkMode", "notifyEmailReply", "notifyPositiveReply", "notifyNegativeReply", "notifySequenceComplete", "notifyDailyDigest"];
@@ -91,6 +96,14 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => { fetchSettings(); }, [fetchSettings]);
+
+  const copyWebhookUrl = () => {
+    if (!webhookSecret) return;
+    const url = `${window.location.origin}/api/webhook/${webhookSecret}`;
+    navigator.clipboard.writeText(url);
+    setCopiedWebhook(true);
+    setTimeout(() => setCopiedWebhook(false), 2000);
+  };
 
   const fetchTelegramChatIds = useCallback(async () => {
     try {
@@ -222,6 +235,30 @@ export default function SettingsPage() {
             <span className="material-symbols-outlined text-text-secondary">chevron_right</span>
           </GlassCard>
         </Link>
+
+        {/* Webhook URL */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">webhook</span>
+            Webhook URL
+          </h2>
+          <p className="text-xs text-text-secondary mb-4">
+            Use this URL to capture leads from any automation platform (Make.com, Zapier, custom integrations).
+          </p>
+          {webhookSecret ? (
+            <div className="flex items-center gap-2">
+              <code className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-xs text-text-primary truncate font-mono">
+                {typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/${webhookSecret}` : ''}
+              </code>
+              <Button size="sm" onClick={copyWebhookUrl}>
+                <span className="material-symbols-outlined text-sm">{copiedWebhook ? 'check' : 'content_copy'}</span>
+                <span className="hidden sm:inline ml-1">{copiedWebhook ? 'Copied' : 'Copy'}</span>
+              </Button>
+            </div>
+          ) : (
+            <p className="text-xs text-text-secondary italic">Webhook URL will appear here after your account is set up.</p>
+          )}
+        </GlassCard>
         <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-lg">person</span>
