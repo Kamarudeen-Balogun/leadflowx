@@ -1,11 +1,13 @@
 "use client";
 
 import Link from 'next/link';
+import { useRouter } from "next/navigation";
 import { useState, useEffect, useCallback } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { Toast } from "@/components/ui/Toast";
+import { createClient } from "@/lib/supabase/client";
 
 interface Settings {
   name: string;
@@ -48,6 +50,7 @@ const defaultSettings: Settings = {
 };
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("Settings saved successfully");
@@ -103,6 +106,13 @@ export default function SettingsPage() {
     navigator.clipboard.writeText(url);
     setCopiedWebhook(true);
     setTimeout(() => setCopiedWebhook(false), 2000);
+  };
+
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push('/');
+    router.refresh();
   };
 
   const fetchTelegramChatIds = useCallback(async () => {
@@ -565,11 +575,17 @@ export default function SettingsPage() {
           </div>
         </GlassCard>
 
-        <div className="flex justify-end gap-3">
-          <Button variant="secondary">Cancel</Button>
-          <Button variant="primary" onClick={handleSave}>
-            {saving ? "Saving..." : "Save Changes"}
+        <div className="flex justify-between items-center">
+          <Button variant="secondary" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:border-red-400/40">
+            <span className="material-symbols-outlined text-sm">logout</span>
+            <span className="ml-1">Sign Out</span>
           </Button>
+          <div className="flex gap-3">
+            <Button variant="secondary" onClick={() => router.back()}>Cancel</Button>
+            <Button variant="primary" onClick={handleSave}>
+              {saving ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

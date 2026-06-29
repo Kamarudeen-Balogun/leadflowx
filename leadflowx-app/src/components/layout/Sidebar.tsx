@@ -76,13 +76,6 @@ export function Sidebar() {
           </Link>
         );
       })}
-      <button
-        onClick={handleLogout}
-        className="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors text-text-secondary hover:text-red-400"
-      >
-        <span className="material-symbols-outlined text-xl">logout</span>
-        <span className="text-[9px] font-medium">Logout</span>
-      </button>
     </nav>
   );
 
