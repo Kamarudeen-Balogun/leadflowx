@@ -49,6 +49,9 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
 
     const supabase = createClient();
 
+    // Clear any existing session to avoid duplicate errors
+    await supabase.auth.signOut();
+
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -90,7 +93,7 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md glass-card p-6 border-border-subtle shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto">
+      <div className={`relative w-full max-w-md glass-card p-6 border-border-subtle shadow-2xl animate-scale-in max-h-[90vh] overflow-y-auto transition-opacity ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold">Create your account</h2>
           <button onClick={onClose} className="text-text-secondary hover:text-text-primary">

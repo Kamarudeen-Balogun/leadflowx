@@ -50,7 +50,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-md glass-card p-6 border-border-subtle shadow-2xl animate-scale-in">
+      <div className={`relative w-full max-w-md glass-card p-6 border-border-subtle shadow-2xl animate-scale-in transition-opacity ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold">Welcome back</h2>
           <button onClick={onClose} className="text-text-secondary hover:text-text-primary">

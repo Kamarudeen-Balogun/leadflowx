@@ -5,7 +5,11 @@ import { createClient } from "@/lib/supabase/client";
 
 export function ThemeProvider() {
   useEffect(() => {
+    let mounted = true;
+
     const applyTheme = async () => {
+      if (!mounted) return;
+
       // Check if user is authenticated
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
@@ -19,17 +23,23 @@ export function ThemeProvider() {
       }
 
       // Authenticated — fetch from settings API
-      fetch("/api/settings")
-        .then((res) => (res.ok ? res.json() : {}))
-        .then((data: Record<string, string>) => {
+      try {
+        const res = await fetch("/api/settings");
+        if (res.ok) {
+          const data: Record<string, string> = await res.json();
           const isDark = data.darkMode !== "false";
           document.documentElement.classList.toggle("light", !isDark);
-        })
-        .catch(() => {
+        } else {
+          // API error — use localStorage
           const saved = localStorage.getItem("theme");
           const isDark = saved ? saved === "dark" : true;
           document.documentElement.classList.toggle("light", !isDark);
-        });
+        }
+      } catch {
+        const saved = localStorage.getItem("theme");
+        const isDark = saved ? saved === "dark" : true;
+        document.documentElement.classList.toggle("light", !isDark);
+      }
     };
 
     applyTheme();
@@ -42,9 +52,11 @@ export function ThemeProvider() {
 
     window.addEventListener("storage", handleStorageChange);
 
-    const interval = setInterval(applyTheme, 5000);
+    // Poll every 10 seconds instead of 5 to reduce API calls
+    const interval = setInterval(applyTheme, 10000);
 
     return () => {
+      mounted = false;
       window.removeEventListener("storage", handleStorageChange);
       clearInterval(interval);
     };
