@@ -33,10 +33,17 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
       setError(error.message);
       setLoading(false);
     } else {
-      // Ensure session is established before redirecting
-      await supabase.auth.getSession();
-      router.push('/dashboard');
-      router.refresh();
+      // Ensure session is fully established before redirecting
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        // Wait a bit for cookies to be set
+        await new Promise(resolve => setTimeout(resolve, 100));
+        router.push('/dashboard');
+        router.refresh();
+      } else {
+        setError('Failed to establish session');
+        setLoading(false);
+      }
     }
   };
 

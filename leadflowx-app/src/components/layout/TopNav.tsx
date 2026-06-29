@@ -94,15 +94,15 @@ export function TopNav() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center gap-2 px-2 sm:px-4">
+      <header className="sticky top-0 z-30 h-14 sm:h-16 bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle flex items-center gap-2 sm:gap-4 px-2 sm:px-4">
         {/* Mobile: compact logo */}
         <div className="flex items-center gap-1.5 shrink-0 sm:hidden">
           <img src="/logo.svg" alt="LeadFlowX" className="w-5 h-5" />
           <span className="text-xs font-bold text-text-primary whitespace-nowrap">LeadFlowX</span>
         </div>
 
-        {/* Search bar — centered on mobile */}
-        <div className="relative flex-1 sm:flex-none sm:w-80 lg:w-96">
+        {/* Search bar — takes remaining space */}
+        <div className="relative flex-1 max-w-2xl">
           <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-lg">
             search
           </span>
@@ -136,7 +136,8 @@ export function TopNav() {
           )}
         </div>
 
-        <div className="flex items-center gap-4">
+        {/* Right side actions */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="relative">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
@@ -154,7 +155,7 @@ export function TopNav() {
 
           <button
             onClick={() => setShowNewLead(true)}
-            className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
+            className="flex items-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
           >
             <span className="material-symbols-outlined text-lg">add</span>
             <span className="hidden sm:inline">New Lead</span>

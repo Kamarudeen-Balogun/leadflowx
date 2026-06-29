@@ -7,9 +7,10 @@ import { TopNav } from "@/components/layout/TopNav";
 // Pages that should NOT show app chrome (sidebar, topnav, bottom nav)
 const CHROMELESS_PATHS = [
   '/',
-  '/auth/login',
-  '/auth/signup',
-  '/auth/verify',
+  '/auth',
+  '/privacy',
+  '/terms',
+  '/cookies',
 ];
 
 export function AppChrome({ children }: { children: React.ReactNode }) {

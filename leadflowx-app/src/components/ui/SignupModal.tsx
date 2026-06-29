@@ -69,17 +69,16 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
       });
 
       if (res.ok) {
-        // Ensure session is established before redirecting
-        await supabase.auth.getSession();
-        
-        // Check if user is already signed in (email confirmation disabled)
-        const { data: { user: currentUser } } = await supabase.auth.getUser();
-        if (currentUser) {
+        // Ensure session is fully established before redirecting
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          // Wait a bit for cookies to be set
+          await new Promise(resolve => setTimeout(resolve, 100));
           router.push('/dashboard');
+          router.refresh();
         } else {
           router.push('/auth/verify');
         }
-        router.refresh();
       } else {
         const errData = await res.json().catch(() => ({}));
         setError(errData.error || 'Failed to create account.');
