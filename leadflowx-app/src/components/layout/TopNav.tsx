@@ -42,7 +42,7 @@ export function TopNav() {
 
   useEffect(() => {
     fetchUnread();
-    const interval = setInterval(fetchUnread, 10000);
+    const interval = setInterval(fetchUnread, 30000);
     return () => clearInterval(interval);
   }, [fetchUnread]);
 
@@ -154,6 +154,7 @@ export function TopNav() {
           </div>
 
           <button
+            data-tour="new-lead"
             onClick={() => setShowNewLead(true)}
             className="flex items-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
           >

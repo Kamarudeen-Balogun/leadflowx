@@ -28,17 +28,43 @@ export async function checkEmailReplies(): Promise<{ checked: number; replies: n
   let totalChecked = 0;
   let totalReplies = 0;
 
-  for (const account of accounts) {
-    try {
-      const result = await checkAccountReplies(account);
-      totalChecked += result.checked;
-      totalReplies += result.replies;
-    } catch (err) {
-      console.error(`Failed to check replies for ${account.email}:`, err);
-    }
+  // Add overall timeout to prevent serverless function timeout
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error('Email check timed out after 30 seconds')), 30000);
+  });
+
+  try {
+    await Promise.race([
+      (async () => {
+        for (const account of accounts) {
+          try {
+            const result = await Promise.race([
+              account.provider === 'gmail_oauth' || account.oauthRefreshToken
+                ? checkGmailOAuthReplies(account.id)
+                : checkAccountReplies(account),
+              new Promise<never>((_, reject) => {
+                setTimeout(() => reject(new Error(`Account check timed out for ${account.email}`)), 25000);
+              }),
+            ]);
+            totalChecked += result.checked;
+            totalReplies += result.replies;
+          } catch (err) {
+            console.error(`Failed to check replies for ${account.email}:`, err);
+          }
+        }
+      })(),
+      timeoutPromise,
+    ]);
+  } catch (err) {
+    console.error('[EmailListener] Overall check failed:', err);
   }
 
   return { checked: totalChecked, replies: totalReplies };
+}
+
+async function checkGmailOAuthReplies(accountId: string): Promise<{ checked: number; replies: number }> {
+  const { checkGmailReplies } = await import('./gmail-oauth');
+  return checkGmailReplies(accountId);
 }
 
 async function checkAccountReplies(account: EmailAccount): Promise<{ checked: number; replies: number }> {
@@ -66,44 +92,53 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
 
     let checked = 0;
     let replies = 0;
+    let settled = false;
+
+    // Connection timeout fallback
+    const connTimer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        imap.end();
+        reject(new Error(`IMAP connection timeout for ${account.email}`));
+      }
+    }, 15000);
 
     imap.once('ready', () => {
+      clearTimeout(connTimer);
       imap.openBox('INBOX', true, (err) => {
         if (err) {
-          imap.end();
-          reject(err);
+          if (!settled) {
+            settled = true;
+            imap.end();
+            reject(err);
+          }
           return;
         }
 
         // Search for unseen (unread) emails
         imap.search(['UNSEEN'], (err, results) => {
           if (err || !results || results.length === 0) {
-            imap.end();
-            resolve({ checked: 0, replies: 0 });
+            if (!settled) {
+              settled = true;
+              imap.end();
+              resolve({ checked: 0, replies: 0 });
+            }
             return;
           }
 
           checked = results.length;
           const f = imap.fetch(results, { bodies: '' });
 
+          // Collect all parsed emails first, then process sequentially
+          const parsedEmails: any[] = [];
+
           f.on('message', (msg) => {
-            msg.on('body', async (stream) => {
-              try {
-                const parsed = await simpleParser(stream);
-
-                // Check if this is a reply to one of our emails
-                const trackingId = extractTrackingId(parsed);
-
-                if (trackingId) {
-                  await processReply(parsed, trackingId, account.id);
-                  replies++;
-                } else {
-                  // Try to match by sender email
-                  await processReplyBySender(parsed, account.id);
-                }
-              } catch (err) {
+            msg.on('body', (stream) => {
+              simpleParser(stream).then((parsed) => {
+                parsedEmails.push(parsed);
+              }).catch((err) => {
                 console.error('Failed to parse email:', err);
-              }
+              });
             });
           });
 
@@ -111,7 +146,27 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
             console.error('Fetch error:', err);
           });
 
-          f.on('end', () => {
+          f.on('end', async () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(connTimer);
+
+            // Process emails sequentially to avoid connection pool exhaustion
+            for (const parsed of parsedEmails) {
+              try {
+                const trackingId = extractTrackingId(parsed);
+
+                if (trackingId) {
+                  await processReply(parsed, trackingId, account.id);
+                  replies++;
+                } else {
+                  await processReplyBySender(parsed, account.id);
+                }
+              } catch (err) {
+                console.error('Failed to process email:', err);
+              }
+            }
+
             imap.end();
             resolve({ checked, replies });
           });
@@ -120,7 +175,19 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
     });
 
     imap.once('error', (err) => {
-      reject(err);
+      if (!settled) {
+        settled = true;
+        clearTimeout(connTimer);
+        reject(err);
+      }
+    });
+
+    imap.once('end', () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(connTimer);
+        resolve({ checked, replies });
+      }
     });
 
     imap.connect();
@@ -128,20 +195,41 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
 }
 
 function extractTrackingId(parsed: any): string | null {
-  // Check headers for our tracking ID
-  const headers = parsed.headerLines || [];
-  for (const header of headers) {
-    if (header.key.toLowerCase() === 'x-leadflowx-tracking') {
-      return header.line.split(':')[1]?.trim() || null;
-    }
+  // Check headers for our tracking ID - mailparser puts headers in parsed.headers
+  const headers = parsed.headers || {};
+
+  // Check X-LeadFlowX-Tracking header (case-insensitive)
+  const trackingHeader =
+    headers['x-leadflowx-tracking'] ||
+    headers['X-LeadFlowX-Tracking'] ||
+    headers['X-Leadflowx-Tracking'];
+
+  if (trackingHeader) {
+    return typeof trackingHeader === 'string' ? trackingHeader.trim() : null;
   }
 
   // Check In-Reply-To header for reply tracking
-  for (const header of headers) {
-    if (header.key.toLowerCase() === 'in-reply-to') {
-      const messageId = header.line.split(':')[1]?.trim() || '';
-      // We'll match this against stored message IDs
+  const inReplyTo =
+    headers['in-reply-to'] ||
+    headers['In-Reply-To'] ||
+    headers['In-Reply-To'];
+
+  if (inReplyTo) {
+    const messageId = typeof inReplyTo === 'string' ? inReplyTo.trim() : '';
+    if (messageId) {
       return `reply:${messageId}`;
+    }
+  }
+
+  // Check References header (some email clients use this instead of In-Reply-To)
+  const references =
+    headers['references'] ||
+    headers['References'];
+
+  if (references) {
+    const refMessageId = typeof references === 'string' ? references.trim().split(/\s+/).pop() || '' : '';
+    if (refMessageId) {
+      return `reply:${refMessageId}`;
     }
   }
 
@@ -151,7 +239,7 @@ function extractTrackingId(parsed: any): string | null {
   return match ? match[1] : null;
 }
 
-async function processReply(parsed: any, trackingId: string, accountId: string): Promise<void> {
+export async function processReply(parsed: any, trackingId: string, accountId: string): Promise<void> {
   let sequenceEmail = null;
   let lead = null;
   let sequence = null;
@@ -267,6 +355,7 @@ async function processReply(parsed: any, trackingId: string, accountId: string):
       title: `Reply from ${lead.name}`,
       message: analysis.summary || 'Lead replied to your email',
       leadId: lead.id,
+      organizationId: lead.organizationId,
       data: {
         sentiment: analysis.sentiment,
         confidence: analysis.confidence,
@@ -347,6 +436,7 @@ async function processReplyBySender(parsed: any, accountId: string): Promise<voi
       title: `Reply from ${lead.name}`,
       message: analysis.summary || 'Lead replied to your email',
       leadId: lead.id,
+      organizationId: lead.organizationId,
       data: {
         sentiment: analysis.sentiment,
         confidence: analysis.confidence,

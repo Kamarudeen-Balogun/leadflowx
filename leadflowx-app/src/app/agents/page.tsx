@@ -218,12 +218,12 @@ export default function AgentsPage() {
                   </div>
                 )}
 
-                {result && (
+                {result && result.results && (
                   <div className="bg-surface-container/50 rounded-lg p-3 mb-4 border-l-2 border-secondary/40">
                     <p className="text-xs font-semibold text-secondary-light mb-1">
-                      Last run: {result.processed} processed
+                      Last run: {result.processed || 0} processed
                     </p>
-                    {result.results.slice(0, 3).map((r, i) => (
+                    {(result.results || []).slice(0, 3).map((r, i) => (
                       <div key={i} className="flex items-center justify-between text-xs py-0.5">
                         <span className="text-text-secondary truncate">{r.name}</span>
                         <span className={`font-semibold ${r.error ? "text-red-400" : r.score ? "text-tertiary" : r.confidence ? "text-secondary-light" : "text-tertiary"}`}>

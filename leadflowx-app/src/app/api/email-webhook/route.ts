@@ -117,6 +117,7 @@ export async function POST(request: NextRequest) {
         title: `Reply from ${lead.name}`,
         message: analysis.summary || "Lead replied to your email",
         leadId: lead.id,
+        organizationId: lead.organizationId,
         data: {
           sentiment: analysis.sentiment,
           confidence: analysis.confidence,

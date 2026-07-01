@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { enrichLead, scoreIntent, draftOutreach } from "./ai-agent";
 import { createNotification } from "./notifications";
+import { getCachedSettings } from "./settings-cache";
 
 const MAX_CONCURRENT = 1; // Single-threaded to avoid Modal queue buildup
 const MAX_ATTEMPTS = 2;
@@ -33,7 +34,7 @@ export async function getQueueStatus(organizationId?: string) {
   ]);
 
   const recent = await prisma.processQueue.findMany({
-    where: { status: { in: ["processing", "pending"] }, ...orgFilter },
+    where: { status: { in: ["processing", "pending", "failed"] }, ...orgFilter },
     orderBy: { priority: "desc" },
     take: 10,
     include: {
@@ -148,6 +149,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         title: "Lead Enriched",
         message: `${lead.name} (${lead.company}) has been enriched with AI research data.`,
         leadId: lead.id,
+        organizationId: lead.organizationId,
       });
     }
 
@@ -191,15 +193,14 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         title: scored.score >= 80 ? "High Intent Lead Detected" : "Lead Scored",
         message: `${lead.name} (${lead.company}) scored ${scoreLabel} — ${scored.score}/100.`,
         leadId: lead.id,
+        organizationId: lead.organizationId,
       });
     }
 
     // Step 3: Draft (if high intent)
     if (lead.intentScore >= 80 && !lead.outreachSubject) {
-      // Fetch sender info from settings
-      const settings = await prisma.appSettings.findMany();
-      const settingsMap: Record<string, string> = {};
-      for (const s of settings) settingsMap[s.key] = s.value;
+      // Fetch sender info from cached settings
+      const settingsMap = await getCachedSettings(lead.organizationId);
 
       const signals = typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : [];
       const drafted = await draftOutreach({
@@ -237,6 +238,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         title: "Outreach Draft Ready",
         message: `AI drafted an outreach email for ${lead.name} (${lead.company}). Ready for review.`,
         leadId: lead.id,
+        organizationId: lead.organizationId,
       });
     }
 
@@ -276,6 +278,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
           title: "Lead Processing Failed",
           message: `${lead.name} (${lead.company}) failed after ${MAX_ATTEMPTS} attempts: ${error.message}`,
           leadId: lead.id,
+          organizationId: lead.organizationId,
           data: { error: error.message },
         });
       }
@@ -285,7 +288,24 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
   }
 }
 
-// Auto-process toggle
+export async function retryFailed(organizationId?: string): Promise<{ retried: number }> {
+  const orgFilter = organizationId ? { lead: { organizationId } } : {};
+
+  const failed = await prisma.processQueue.findMany({
+    where: { status: "failed", ...orgFilter },
+  });
+
+  if (failed.length === 0) return { retried: 0 };
+
+  await prisma.processQueue.updateMany({
+    where: { id: { in: failed.map((f) => f.id) } },
+    data: { status: "pending", attempts: 0, lastError: null, completedAt: null, startedAt: null },
+  });
+
+  console.log(`[Queue] Reset ${failed.length} failed item(s) to pending`);
+  return { retried: failed.length };
+}
+
 export async function getAutoProcess(): Promise<boolean> {
   const setting = await prisma.appSettings.findFirst({ where: { key: "auto_process" } });
   return setting?.value === "true";

@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { callAI } from "@/lib/ai-agent";
 import { sendEmail } from "@/lib/email-sender";
+import { getCachedSettings } from "@/lib/settings-cache";
+import { createClient } from "@/lib/supabase/server";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await getAuthContext();
@@ -60,19 +62,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const existing = await prisma.emailSequence.findFirst({ where: { leadId: id } });
   if (existing) return NextResponse.json({ error: "Sequence already exists", sequenceId: existing.id }, { status: 409 });
 
-  // Fetch sender info from settings
-  const settings = await prisma.appSettings.findMany({ where: { organizationId: auth.organizationId } });
-  const settingsMap: Record<string, string> = {};
-  for (const s of settings) settingsMap[s.key] = s.value;
+  // Fetch sender info from settings and user profile
+  const settingsMap = await getCachedSettings(auth.organizationId);
+
+  // Get user profile for better fallbacks
+  const supabase = await createClient();
+  const { data: userProfile } = await supabase
+    .from('users')
+    .select('name, role')
+    .eq('id', auth.userId)
+    .single();
 
   const {
     templateStyle = "professional",
     intervalValue = 2,
     intervalUnit = "days",
     emailAccountId,
-    senderName = settingsMap.senderName || "User",
-    senderTitle = settingsMap.senderTitle || "Sales Representative",
-    senderCompany = settingsMap.senderCompany || "Company",
+    senderName = settingsMap.senderName || userProfile?.name || auth.userName || 'User',
+    senderTitle = settingsMap.senderTitle || userProfile?.role || 'Sales Representative',
+    senderCompany = settingsMap.senderCompany || auth.organizationName || 'Company',
     useAI = true,
     customEmails,
   } = body;
@@ -204,6 +212,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         leadId: lead.id,
         sequenceId: sequence.id,
         sequenceEmailId: firstEmail.id,
+        senderName: sequence.senderName || undefined,
+        senderTitle: sequence.senderTitle || undefined,
+        senderCompany: sequence.senderCompany || undefined,
+        templateStyle: sequence.templateStyle || 'professional',
       });
 
       if (result.success) {
@@ -236,6 +248,51 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         leadId: lead.id,
         sequenceId: seq.id,
         sequenceEmailId: email.id,
+        senderName: seq.senderName || undefined,
+        senderTitle: seq.senderTitle || undefined,
+        senderCompany: seq.senderCompany || undefined,
+        templateStyle: seq.templateStyle || 'professional',
+      });
+
+      if (result.success) {
+        await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "sent", sentAt: new Date() } });
+        if (seq.sendMode === "automated") {
+          const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: seq.id, step: { gt: email.step }, status: "draft" }, orderBy: { step: "asc" } });
+          if (nextEmail) {
+            const intervalMs = getIntervalMs(nextEmail.intervalValue || seq.intervalValue, nextEmail.intervalUnit || seq.intervalUnit);
+            await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
+          } else {
+            await prisma.emailSequence.update({ where: { id: seq.id }, data: { status: "completed" } });
+          }
+        }
+      } else {
+        await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "failed" } });
+      }
+    }
+  }
+
+  // Retry failed email
+  if (body.action === "retry" && body.emailId) {
+    const email = await prisma.sequenceEmail.findUnique({ where: { id: body.emailId } });
+    const seq = email ? await prisma.emailSequence.findUnique({ where: { id: email.sequenceId } }) : null;
+
+    if (email && seq && email.status === "failed") {
+      // Reset status to ready first
+      await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "ready" } });
+
+      const htmlBody = email.htmlBody || `<p>${email.body.replace(/\n/g, "<br>")}</p>`;
+      const result = await sendEmail({
+        to: lead.email,
+        subject: email.subject,
+        html: htmlBody,
+        accountId: seq.emailAccountId || undefined,
+        leadId: lead.id,
+        sequenceId: seq.id,
+        sequenceEmailId: email.id,
+        senderName: seq.senderName || undefined,
+        senderTitle: seq.senderTitle || undefined,
+        senderCompany: seq.senderCompany || undefined,
+        templateStyle: seq.templateStyle || 'professional',
       });
 
       if (result.success) {

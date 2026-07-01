@@ -261,8 +261,8 @@ export default function LandingPage() {
             <div>
               <h4 className="text-sm font-semibold mb-3">Resources</h4>
               <ul className="space-y-2 text-xs text-text-secondary">
-                <li><a href="#" className="hover:text-text-primary">Documentation</a></li>
-                <li><a href="#" className="hover:text-text-primary">API Reference</a></li>
+                <li><Link href="/docs/getting-started" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">Documentation</Link></li>
+                <li><Link href="/docs/api-reference" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">API Reference</Link></li>
                 <li><a href="#" className="hover:text-text-primary">Blog</a></li>
               </ul>
             </div>

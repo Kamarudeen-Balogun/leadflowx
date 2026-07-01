@@ -1,6 +1,8 @@
 import nodemailer from 'nodemailer';
 import { prisma } from './prisma';
 import { decrypt } from './encryption';
+import { getCachedSettings } from './settings-cache';
+import { wrapEmailHTML } from './email-styles';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://chip-chaplain-tapeless.ngrok-free.dev';
 
@@ -13,6 +15,10 @@ interface SendEmailOptions {
   sequenceId?: string;
   sequenceEmailId?: string;
   trackingId?: string; // Unique ID to track replies
+  senderName?: string;
+  senderTitle?: string;
+  senderCompany?: string;
+  templateStyle?: string;
 }
 
 interface SendResult {
@@ -41,8 +47,8 @@ async function getTransporter(accountId?: string) {
     });
   }
 
-  if (!account || !account.smtpPass) {
-    throw new Error('No active email account configured. Add an SMTP account in Settings.');
+  if (!account || (!account.smtpPass && !account.oauthRefreshToken)) {
+    throw new Error('No active email account configured. Add an SMTP account or connect Gmail in Settings.');
   }
 
   if (account.emailsSentToday >= account.dailyLimit) {
@@ -58,6 +64,11 @@ async function getTransporter(accountId?: string) {
     }
   }
 
+  // If account has OAuth tokens but no SMTP, create a dummy transporter (won't be used)
+  if (!account.smtpPass) {
+    return { transporter: null, account };
+  }
+
   const password = decrypt(account.smtpPass).replace(/\s+/g, ''); // Strip spaces from app passwords
 
   const transporter = nodemailer.createTransport({
@@ -71,45 +82,6 @@ async function getTransporter(accountId?: string) {
   });
 
   return { transporter, account };
-}
-
-function wrapEmailHTML(content: string): string {
-  return `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-</head>
-<body style="margin:0;padding:0;background:#f4f4f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-          <tr>
-            <td style="background:linear-gradient(135deg,#3B82F6,#8B5CF6);padding:24px 32px;">
-              <table width="100%" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td>
-                    <span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">LeadFlowX</span>
-                  </td>
-                  <td align="right">
-                    <span style="color:rgba(255,255,255,0.7);font-size:12px;">Autonomous CRM</span>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:32px;">
-              ${content}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
 }
 
 function injectUnsubscribeLink(html: string, email: string, leadId?: string): string {
@@ -143,18 +115,36 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
   try {
     const { transporter, account } = await getTransporter(options.accountId);
 
+    // Fetch sender profile from settings if not provided
+    let senderName = options.senderName;
+    let senderTitle = options.senderTitle;
+    let senderCompany = options.senderCompany;
+
+    if (!senderName || !senderTitle || !senderCompany) {
+      try {
+        const settingsMap = await getCachedSettings(account.organizationId);
+        senderName = senderName || settingsMap.senderName || account.email;
+        senderTitle = senderTitle || settingsMap.senderTitle || "";
+        senderCompany = senderCompany || settingsMap.senderCompany || "";
+      } catch {
+        senderName = senderName || account.email;
+        senderTitle = senderTitle || "";
+        senderCompany = senderCompany || "";
+      }
+    }
+
     // Generate tracking ID if not provided
     const trackingId = options.trackingId || `trk_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-    // Wrap in template if not already a full HTML document
+    // Wrap in template if not already full HTML
     let html = options.html;
-    if (!html.includes('<!DOCTYPE html>') && !html.includes('<body')) {
-      html = wrapEmailHTML(html);
+    if (!html.includes("<!DOCTYPE html>") && !html.includes("<body")) {
+      html = wrapEmailHTML(html, options.templateStyle || 'professional');
     }
 
     // Add tracking reference to email body
-    const htmlWithTracking = html.includes('</body>')
-      ? html.replace('</body>', `<!-- tracking:${trackingId} --></body>`)
+    const htmlWithTracking = html.includes("</body>")
+      ? html.replace("</body>", `<!-- tracking:${trackingId} --></body>`)
       : `${html}<!-- tracking:${trackingId} -->`;
 
     const htmlWithUnsubscribe = injectUnsubscribeLink(
@@ -163,16 +153,45 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
       options.leadId,
     );
 
-    const info = await transporter.sendMail({
-      from: `"${account.email}" <${account.email}>`,
-      to: options.to,
-      subject: options.subject,
-      html: htmlWithUnsubscribe,
-      headers: {
-        'X-LeadFlowX-Tracking': trackingId,
-        'X-LeadFlowX-Lead': options.leadId || '',
-      },
-    });
+    // Build from address with sender name
+    const fromName = senderCompany ? `${senderName} — ${senderCompany}` : senderName;
+
+    let messageId: string | undefined;
+
+    // Check if account has OAuth tokens — use Gmail API instead of SMTP
+    if (account.oauthRefreshToken) {
+      const { sendViaGmailApi } = await import('./gmail-oauth');
+      const result = await sendViaGmailApi(
+        account.id,
+        options.to,
+        options.subject,
+        htmlWithUnsubscribe,
+        account.email,
+        trackingId,
+        options.leadId,
+      );
+
+      if (!result.success) {
+        throw new Error(result.error);
+      }
+
+      messageId = result.messageId;
+    } else {
+      // Use SMTP
+      if (!transporter) throw new Error('No transport method available');
+      const fromAddress = `"${fromName}" <${account.email}>`;
+      const info = await transporter.sendMail({
+        from: fromAddress,
+        to: options.to,
+        subject: options.subject,
+        html: htmlWithUnsubscribe,
+        headers: {
+          'X-LeadFlowX-Tracking': trackingId,
+          'X-LeadFlowX-Lead': options.leadId || '',
+        },
+      });
+      messageId = info.messageId;
+    }
 
     await prisma.emailAccount.update({
       where: { id: account.id },
@@ -194,7 +213,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
           leadId: options.leadId,
           data: JSON.stringify({
             subject: options.subject,
-            messageId: info.messageId,
+            messageId,
             sequenceId: options.sequenceId,
             trackingId,
           }),
@@ -202,7 +221,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
       });
     }
 
-    return { success: true, messageId: info.messageId, trackingId };
+    return { success: true, messageId, trackingId };
   } catch (error: any) {
     console.error('Email send failed:', error.message);
 
@@ -219,8 +238,16 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
 
 export async function verifyConnection(accountId: string): Promise<{ ok: boolean; error?: string }> {
   try {
-    const { transporter } = await getTransporter(accountId);
-    await transporter.verify();
+    const { transporter, account } = await getTransporter(accountId);
+
+    // If account uses OAuth, verify by getting a valid access token
+    if (!transporter && account?.oauthRefreshToken) {
+      const { getValidAccessToken } = await import('./gmail-oauth');
+      await getValidAccessToken(account.id);
+      return { ok: true };
+    }
+
+    await transporter!.verify();
     return { ok: true };
   } catch (error: any) {
     return { ok: false, error: error.message };

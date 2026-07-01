@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
         title: `Duplicate rejected: ${name}`,
         message: `Lead already in ${existing.pipelineStage.replace("_", " ")} stage. New lead from ${getSourceLabel(sourceId)} was rejected.`,
         leadId: existing.id,
+        organizationId: existing.organizationId,
         data: {
           source: sourceId,
           email,
@@ -116,6 +117,7 @@ export async function POST(request: NextRequest) {
       title: `Lead updated: ${name}`,
       message: `Existing lead enriched with data from ${getSourceLabel(sourceId)}. Updated: ${updatedFields.join(", ") || "none"}.`,
       leadId: existing.id,
+      organizationId: existing.organizationId,
       data: {
         source: sourceId,
         email,

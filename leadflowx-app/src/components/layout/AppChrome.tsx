@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopNav } from "@/components/layout/TopNav";
+import { HelpPanel } from "@/components/ui/HelpPanel";
+import { OnboardingTour } from "@/components/ui/OnboardingTour";
 
 // Pages that should NOT show app chrome (sidebar, topnav, bottom nav)
 const CHROMELESS_PATHS = [
@@ -11,10 +14,12 @@ const CHROMELESS_PATHS = [
   '/privacy',
   '/terms',
   '/cookies',
+  '/docs',
 ];
 
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [helpOpen, setHelpOpen] = useState(false);
   const isChromeless = CHROMELESS_PATHS.some(p =>
     pathname === p || pathname.startsWith(p + '/')
   );
@@ -25,13 +30,15 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <Sidebar />
+      <Sidebar onHelpClick={() => setHelpOpen(true)} />
       <div className="flex-1 flex flex-col sm:pl-sidebar-icon pb-16 sm:pb-0">
         <TopNav />
         <main className="flex-1 p-4 sm:p-6 lg:p-8">
           {children}
         </main>
       </div>
+      <HelpPanel isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <OnboardingTour />
     </div>
   );
 }

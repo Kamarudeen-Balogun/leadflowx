@@ -206,6 +206,7 @@ export default function PipelinePage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [openStage, setOpenStage] = useState<PipelineStage | null>(null);
+  const [closedView, setClosedView] = useState<"won" | "lost" | null>(null);
 
   const fetchLeads = useCallback(async () => {
     try {
@@ -238,8 +239,28 @@ export default function PipelinePage() {
   return (
     <div className="max-w-full mx-auto animate-fade-in">
       <div className="mb-6">
-        <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
-        <p className="text-text-secondary text-sm mt-1">Tap a stage to view leads</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
+            <p className="text-text-secondary text-sm mt-1">Tap a stage to view leads</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setClosedView("won")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">trophy</span>
+              Won ({leads.filter((l) => (l.pipelineStage as string) === "CLOSED_WON").length})
+            </button>
+            <button
+              onClick={() => setClosedView("lost")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">archive</span>
+              Lost ({leads.filter((l) => (l.pipelineStage as string) === "CLOSED_LOST").length})
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -287,6 +308,118 @@ export default function PipelinePage() {
           onClose={() => setOpenStage(null)}
         />
       )}
+
+      {closedView && (
+        <ClosedLeadsModal
+          type={closedView}
+          leads={leads.filter((l) => (l.pipelineStage as string) === (closedView === "won" ? "CLOSED_WON" : "CLOSED_LOST"))}
+          onClose={() => setClosedView(null)}
+          onReopen={(leadId) => {
+            fetch(`/api/leads/${leadId}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ pipelineStage: "INBOUND" }),
+            }).then(() => fetchLeads());
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ClosedLeadsModal({
+  type,
+  leads,
+  onClose,
+  onReopen,
+}: {
+  type: "won" | "lost";
+  leads: Lead[];
+  onClose: () => void;
+  onReopen: (leadId: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const filtered = leads.filter(
+    (l) =>
+      l.name.toLowerCase().includes(search.toLowerCase()) ||
+      l.company?.toLowerCase().includes(search.toLowerCase()) ||
+      l.email.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const isWon = type === "won";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative bg-surface-container w-full sm:max-w-lg sm:rounded-xl rounded-t-xl border border-border-subtle shadow-2xl flex flex-col max-h-[85vh] animate-slide-up">
+        {/* Header */}
+        <div className={`p-4 pb-3 rounded-t-xl border-b border-border-subtle ${isWon ? "border-t-2 border-t-emerald-400" : "border-t-2 border-t-red-400"}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className={`material-symbols-outlined ${isWon ? "text-emerald-400" : "text-red-400"}`}>
+                {isWon ? "trophy" : "archive"}
+              </span>
+              <h2 className="text-lg font-bold">{isWon ? "Won Leads" : "Lost Leads"}</h2>
+              <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded-full">
+                {leads.length}
+              </span>
+            </div>
+            <button onClick={onClose} className="text-text-secondary hover:text-text-primary">
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          <div className="relative mt-3">
+            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-lg">search</span>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search closed leads..."
+              className="w-full bg-bg-deep border border-border-subtle rounded-lg pl-9 pr-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+            />
+          </div>
+        </div>
+
+        {/* Lead list */}
+        <div className="flex-1 overflow-y-auto p-3 space-y-2">
+          {filtered.length === 0 ? (
+            <div className="text-center py-8">
+              <span className="material-symbols-outlined text-3xl text-text-secondary/30 mb-2 block">
+                {isWon ? "trophy" : "archive"}
+              </span>
+              <p className="text-sm text-text-secondary">No {isWon ? "won" : "lost"} leads yet</p>
+            </div>
+          ) : (
+            filtered.map((lead) => (
+              <Link
+                key={lead.id}
+                href={`/leads/${lead.id}`}
+                className="flex items-center justify-between p-3 rounded-lg bg-surface-container/50 hover:bg-surface-container-high border border-border-subtle transition-colors group"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary text-xs font-bold shrink-0">
+                    {getInitials(lead.name).charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{lead.name}</p>
+                    <p className="text-xs text-text-secondary truncate">{lead.company || lead.email}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onReopen(lead.id);
+                  }}
+                  className="shrink-0 ml-2 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-primary/15 text-primary-light border border-primary/30 hover:bg-primary/25 transition-colors opacity-0 group-hover:opacity-100"
+                  title="Move back to pipeline"
+                >
+                  Reopen
+                </button>
+              </Link>
+            ))
+          )}
+        </div>
+      </div>
     </div>
   );
 }

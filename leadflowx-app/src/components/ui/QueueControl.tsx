@@ -73,6 +73,24 @@ export function QueueControl() {
     } finally { setProcessing(false); }
   };
 
+  const retryFailed = async () => {
+    setProcessing(true);
+    try {
+      await fetch("/api/queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "retry" }),
+      });
+      // Trigger processing immediately after retry
+      await fetch("/api/queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "process" }),
+      });
+      await fetchStatus();
+    } finally { setProcessing(false); }
+  };
+
   if (loading) return (
     <div className="p-4 text-center text-text-secondary text-sm">Loading queue...</div>
   );
@@ -80,7 +98,7 @@ export function QueueControl() {
   const total = (status?.pending || 0) + (status?.processing || 0);
 
   return (
-    <div className="space-y-4">
+    <div data-tour="queue-control" className="space-y-4">
       {/* Header: Toggle + Process Button */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -92,6 +110,18 @@ export function QueueControl() {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {(status?.failed || 0) > 0 && (
+            <button
+              onClick={retryFailed}
+              disabled={processing}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all
+                bg-red-500/15 text-red-400 hover:bg-red-500/25
+                disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">replay</span>
+              Retry {status?.failed} Failed
+            </button>
+          )}
           <button
             onClick={triggerProcess}
             disabled={processing || total === 0}
@@ -162,9 +192,10 @@ export function QueueControl() {
               <div className="flex items-center gap-2 min-w-0">
                 <span className={`material-symbols-outlined text-sm ${
                   item.status === "processing" ? "text-primary-light animate-pulse" :
-                  item.status === "pending" ? "text-amber-400" : "text-text-secondary"
+                  item.status === "pending" ? "text-amber-400" :
+                  item.status === "failed" ? "text-red-400" : "text-text-secondary"
                 }`}>
-                  {item.status === "processing" ? "sync" : item.status === "pending" ? "schedule" : "check_circle"}
+                  {item.status === "processing" ? "sync" : item.status === "pending" ? "schedule" : item.status === "failed" ? "error" : "check_circle"}
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-medium truncate">{item.lead?.name || "Unknown"}</p>
@@ -185,6 +216,7 @@ export function QueueControl() {
                 <span className={`text-[10px] px-1.5 py-0.5 rounded ${
                   item.status === "processing" ? "bg-primary/15 text-primary-light" :
                   item.status === "pending" ? "bg-amber-500/15 text-amber-400" :
+                  item.status === "failed" ? "bg-red-500/15 text-red-400" :
                   "bg-emerald-500/15 text-emerald-400"
                 }`}>
                   {item.status}

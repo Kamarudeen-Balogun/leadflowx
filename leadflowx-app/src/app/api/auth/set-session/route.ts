@@ -10,11 +10,9 @@ export async function POST(request: NextRequest) {
   }
 
   const cookieValue = createSessionCookie(userId, email);
-  console.log('[SetSession] Setting cookie:', cookieValue.substring(0, 40));
   const response = NextResponse.json({ success: true });
 
   response.headers.set('Set-Cookie', `lfx_session=${cookieValue}; Path=/; Max-Age=604800; SameSite=Lax`);
-  console.log('[SetSession] Set-Cookie header set');
 
   return response;
 }

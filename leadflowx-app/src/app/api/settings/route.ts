@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import { getCachedSettings, invalidateSettingsCache } from "@/lib/settings-cache";
 
 export async function GET() {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // Get app settings
-  const settings = await prisma.appSettings.findMany({
-    where: { organizationId: auth.organizationId },
-  });
-  console.log('[Settings GET] Found', settings.length, 'settings for org', auth.organizationId);
-  const map: Record<string, string> = {};
-  for (const s of settings) {
-    map[s.key] = s.value;
-    console.log('[Settings GET]', s.key, '=', s.value.substring(0, 20) + '...');
-  }
+  const map = await getCachedSettings(auth.organizationId);
 
   // Add user profile data
   map.name = auth.userName;
@@ -29,7 +21,6 @@ export async function GET() {
   });
   if (org) map.company = org.name;
 
-  console.log('[Settings GET] Returning keys:', Object.keys(map).join(', '));
   return NextResponse.json(map);
 }
 
@@ -46,6 +37,9 @@ export async function PUT(request: NextRequest) {
       update: { value: String(value) },
     });
   }
+
+  // Invalidate cache so next read gets fresh data
+  invalidateSettingsCache(auth.organizationId);
 
   return NextResponse.json({ status: "saved" });
 }

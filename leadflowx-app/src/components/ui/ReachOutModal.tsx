@@ -82,16 +82,15 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
 
     setSending(true);
     try {
-      const res = await fetch(`/api/leads/${lead.id}/sequence`, {
+      const htmlBody = `<p>${body.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
+      const res = await fetch(`/api/leads/${lead.id}/send-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          templateStyle: selectedStyle,
+          subject,
+          htmlBody,
           emailAccountId: selectedAccount,
-          intervalValue: 0,
-          intervalUnit: "days",
-          useAI: false,
-          customEmails: [{ step: 1, subject, body }],
+          templateStyle: selectedStyle,
         }),
       });
 

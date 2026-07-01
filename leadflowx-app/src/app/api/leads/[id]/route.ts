@@ -71,6 +71,19 @@ export async function PUT(
       return NextResponse.json(serializeLead(existing));
     }
 
+    // Check for duplicate email before updating
+    if (updateData.email && updateData.email !== existing.email) {
+      const duplicate = await prisma.lead.findFirst({
+        where: { email: updateData.email, id: { not: id } },
+      });
+      if (duplicate) {
+        return NextResponse.json(
+          { error: `A lead with the email "${updateData.email}" already exists.` },
+          { status: 409 },
+        );
+      }
+    }
+
     const lead = await prisma.lead.update({
       where: { id },
       data: updateData,

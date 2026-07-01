@@ -25,7 +25,7 @@ export function Button({
 
   return (
     <button
-      className={`inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 ${variants[variant]} ${sizes[size]} ${className}`}
       {...props}
     >
       {children}

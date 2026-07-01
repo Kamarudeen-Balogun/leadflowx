@@ -1,0 +1,768 @@
+import { notFound } from "next/navigation";
+import { getAllSlugs, getNavForSlug, docsNav } from "@/lib/docs-nav";
+import Link from "next/link";
+import { use } from "react";
+
+export function generateStaticParams() {
+  return getAllSlugs().map((slug) => ({ slug }));
+}
+
+function CodeBlock({ children, title }: { children: string; title?: string }) {
+  return (
+    <div className="rounded-lg border border-border-subtle overflow-hidden my-3">
+      {title && (
+        <div className="bg-bg-deep px-3 py-1.5 border-b border-border-subtle text-[11px] font-semibold text-text-secondary uppercase tracking-wider">
+          {title}
+        </div>
+      )}
+      <pre className="bg-bg-deep p-3 overflow-x-auto text-[12px] leading-relaxed font-mono text-text-secondary">
+        {children}
+      </pre>
+    </div>
+  );
+}
+
+function Callout({ type = "info", children }: { type?: "info" | "warning" | "tip"; children: React.ReactNode }) {
+  const styles = {
+    info: "bg-primary/5 border-primary/20 text-primary-light",
+    warning: "bg-amber-500/5 border-amber-500/20 text-amber-400",
+    tip: "bg-tertiary/5 border-tertiary/20 text-tertiary",
+  };
+  const icons = { info: "info", warning: "warning", tip: "lightbulb" };
+  return (
+    <div className={`flex gap-2.5 p-3 rounded-lg border text-sm my-4 ${styles[type]}`}>
+      <span className="material-symbols-outlined text-base mt-0.5 shrink-0">{icons[type]}</span>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+function ParamTable({ params }: { params: { name: string; type: string; required?: boolean; desc: string }[] }) {
+  return (
+    <div className="rounded-lg border border-border-subtle overflow-hidden my-3">
+      <table className="w-full text-left text-sm">
+        <thead>
+          <tr className="bg-bg-deep">
+            <th className="px-3 py-2 font-semibold text-text-primary text-xs">Parameter</th>
+            <th className="px-3 py-2 font-semibold text-text-primary text-xs">Type</th>
+            <th className="px-3 py-2 font-semibold text-text-primary text-xs">Description</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border-subtle">
+          {params.map((p) => (
+            <tr key={p.name} className="bg-surface-container/30">
+              <td className="px-3 py-2 font-mono text-primary-light text-xs">{p.name}</td>
+              <td className="px-3 py-2 text-text-secondary text-xs">{p.type}</td>
+              <td className="px-3 py-2 text-text-secondary text-xs">
+                {p.desc}{p.required && <span className="text-amber-400 font-semibold ml-1">(required)</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Endpoint({ method, path, auth, desc }: { method: string; path: string; auth: string; desc: string }) {
+  const methodColors: Record<string, string> = {
+    GET: "bg-emerald-500/15 text-emerald-400",
+    POST: "bg-primary/15 text-primary-light",
+    PUT: "bg-amber-500/15 text-amber-400",
+    DELETE: "bg-red-500/15 text-red-400",
+  };
+  return (
+    <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container/30 border border-border-subtle my-2">
+      <span className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${methodColors[method] || "bg-bg-deep text-text-secondary"}`}>{method}</span>
+      <div className="min-w-0">
+        <code className="text-xs font-mono text-text-primary">{path}</code>
+        <p className="text-xs text-text-secondary mt-0.5">{desc}</p>
+        <p className="text-[10px] text-text-secondary/60 mt-0.5">Auth: {auth}</p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Page Content ──────────────────────────────────────────────────────────────
+
+function GettingStarted() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Quick Start Guide</h1>
+      <p className="text-text-secondary mb-6">Get up and running with LeadFlowX in under 5 minutes.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">1. Create Your Account</h2>
+      <p className="text-sm text-text-secondary mb-2">Sign up at the landing page with your email, name, company, and password. You&apos;ll receive a confirmation email — click the link to verify.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">2. Add Your First Lead</h2>
+      <p className="text-sm text-text-secondary mb-2">Click the <strong>+ New Lead</strong> button in the top nav, or send a POST request to your webhook URL:</p>
+      <CodeBlock title="cURL">{`curl -X POST https://your-app.vercel.app/api/webhook/YOUR_TOKEN \\
+  -H "Content-Type: application/json" \\
+  -d '{"email": "jane@acme.com", "name": "Jane Doe", "company": "Acme Corp"}'`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">3. Configure Email (Optional)</h2>
+      <p className="text-sm text-text-secondary mb-2">Go to <strong>Email Setup</strong> in the sidebar to connect your SMTP account. This enables AI-drafted outreach emails and reply detection.</p>
+      <Callout type="tip">Use the <strong>Test Connection</strong> button after adding your email account to verify everything works before sending real emails.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">4. Run AI Agents</h2>
+      <p className="text-sm text-text-secondary mb-2">Navigate to <strong>AI Agents</strong> and enable the agents you want:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li><strong>Web Scraper</strong> — Enriches leads with AI research</li>
+        <li><strong>Intent Scorer</strong> — Scores leads 0-100 based on buying signals</li>
+        <li><strong>Outreach Drafter</strong> — Generates personalized email drafts for high-intent leads</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-2">Click <strong>Run Now</strong> on each agent, or enable <strong>Auto-Process</strong> in the queue to have leads processed automatically.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">5. Monitor the Pipeline</h2>
+      <p className="text-sm text-text-secondary mb-2">The <strong>Pipeline</strong> page shows your leads in a Kanban board. Leads move through stages automatically as AI agents process them:</p>
+      <p className="text-sm text-text-secondary ml-4">
+        <code className="bg-bg-deep px-1.5 py-0.5 rounded text-xs">Inbound</code> → <code className="bg-bg-deep px-1.5 py-0.5 rounded text-xs">AI Qualifying</code> → <code className="bg-bg-deep px-1.5 py-0.5 rounded text-xs">High Intent</code> → <code className="bg-bg-deep px-1.5 py-0.5 rounded text-xs">Ready for Human</code> → <code className="bg-bg-deep px-1.5 py-0.5 rounded text-xs">Closed</code>
+      </p>
+
+      <Callout type="info">
+        <p className="font-semibold mb-1">What&apos;s next?</p>
+        <ul className="space-y-1">
+          <li>Connect a webhook from Make.com, Zapier, or your website → <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link></li>
+          <li>Set up email for outreach → <Link href="/docs/email-setup" className="text-primary-light underline">Email Setup</Link></li>
+          <li>Explore the API → <Link href="/docs/api-reference" className="text-primary-light underline">API Reference</Link></li>
+        </ul>
+      </Callout>
+    </>
+  );
+}
+
+function Webhooks() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Webhooks & Integrations</h1>
+      <p className="text-text-secondary mb-6">Capture leads from any source using your unique webhook URL.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Your Webhook URL</h2>
+      <p className="text-sm text-text-secondary mb-2">Find your webhook URL in <strong>Settings → Webhook URL</strong>. It looks like:</p>
+      <CodeBlock>https://your-app.vercel.app/api/webhook/your-secret-token</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Sending Leads</h2>
+      <p className="text-sm text-text-secondary mb-2">Send a <code className="bg-bg-deep px-1 rounded">POST</code> request with <code className="bg-bg-deep px-1 rounded">Content-Type: application/json</code>. Only <code className="bg-bg-deep px-1 rounded">email</code> is required.</p>
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">Accepted Fields</h3>
+      <ParamTable params={[
+        { name: "email", type: "string", required: true, desc: "Lead email address (must be unique)" },
+        { name: "name", type: "string", desc: "Full name" },
+        { name: "phone", type: "string", desc: "Phone number" },
+        { name: "company", type: "string", desc: "Company name" },
+        { name: "title", type: "string", desc: "Job title" },
+        { name: "linkedin", type: "string", desc: "LinkedIn profile URL" },
+        { name: "location", type: "string", desc: "City, state, or country" },
+        { name: "companyWebsite", type: "string", desc: "Company website URL" },
+        { name: "company_website", type: "string", desc: "Alias for companyWebsite" },
+        { name: "bio", type: "string", desc: "Short bio or description" },
+        { name: "notes", type: "string", desc: "Free-form notes" },
+        { name: "industry", type: "string", desc: "Industry sector" },
+        { name: "companySize", type: "string", desc: "Company size (e.g. '50-200')" },
+        { name: "interests", type: "string", desc: "Areas of interest" },
+        { name: "campaignId", type: "string", desc: "Campaign ID to associate" },
+        { name: "source", type: "string", desc: "Source label (see below)" },
+      ]} />
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">Source Values</h3>
+      <p className="text-sm text-text-secondary mb-2">Set <code className="bg-bg-deep px-1 rounded">source</code> to categorize the lead. Defaults to <code className="bg-bg-deep px-1 rounded">WEBHOOK</code>.</p>
+      <div className="flex flex-wrap gap-1.5 my-2">
+        {["WEB_FORM", "CAMPAIGN", "LINKEDIN", "REFERRAL", "CONFERENCE", "COLD_OUTREACH", "WEBHOOK", "MAKE_COM", "API", "FACEBOOK_ADS", "INSTAGRAM_ADS", "GOOGLE_ADS", "LINKEDIN_ADS", "CHAT_WIDGET", "EMAIL_INBOUND", "LINKEDIN_ORGANIC"].map((s) => (
+          <code key={s} className="px-2 py-0.5 rounded bg-bg-deep text-text-secondary font-mono text-xs">{s}</code>
+        ))}
+      </div>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Example Payloads</h2>
+      <CodeBlock title="Minimal">{`{ "email": "jane@acme.com" }`}</CodeBlock>
+      <CodeBlock title="Full payload">{`{
+  "email": "jane@acme.com",
+  "name": "Jane Doe",
+  "company": "Acme Corp",
+  "title": "VP of Marketing",
+  "phone": "+1234567890",
+  "linkedin": "https://linkedin.com/in/janedoe",
+  "location": "San Francisco, CA",
+  "companyWebsite": "https://acme.com",
+  "industry": "SaaS",
+  "source": "WEBHOOK"
+}`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Response Format</h2>
+      <CodeBlock title="New lead (201)">{`{ "status": "created", "leadId": "clx...", "source": "WEBHOOK" }`}</CodeBlock>
+      <CodeBlock title="Duplicate merged (200)">{`{ "status": "merged", "leadId": "clx...", "updatedFields": ["title", "company"] }`}</CodeBlock>
+      <CodeBlock title="Duplicate rejected (200)">{`{ "status": "duplicate_rejected", "matchedLeadId": "clx..." }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Integration Guides</h2>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Make.com</h3>
+      <p className="text-sm text-text-secondary mb-2">Use the HTTP module to send a POST request to your webhook URL. Map your form fields to the accepted field names above.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Zapier</h3>
+      <p className="text-sm text-text-secondary mb-2">Create a Zap with &quot;Webhooks by Zapier&quot; as the action. Choose POST, set your webhook URL, and map fields.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Custom Website Form</h3>
+      <CodeBlock title="HTML Form Handler">{`<form action="https://your-app.vercel.app/api/webhook/YOUR_TOKEN" method="POST">
+  <input name="email" type="email" required />
+  <input name="name" type="text" />
+  <input name="company" type="text" />
+  <input name="source" type="hidden" value="WEB_FORM" />
+  <button type="submit">Submit</button>
+</form>`}</CodeBlock>
+
+      <Callout type="info">
+        <p className="font-semibold">Deduplication</p>
+        <p className="mt-1">If a lead with the same email already exists, LeadFlowX will either merge the new data (if the existing lead is in an early stage) or reject it (if the lead is already in High Intent or Ready for Human stage).</p>
+      </Callout>
+    </>
+  );
+}
+
+function EmailSetup() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Email Setup</h1>
+      <p className="text-text-secondary mb-6">Configure SMTP and IMAP to send outreach emails and detect replies.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">SMTP Configuration</h2>
+      <p className="text-sm text-text-secondary mb-3">SMTP is used to send outreach emails. Go to <strong>Email Setup</strong> in the sidebar and click <strong>Add Email Account</strong>.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Gmail</h3>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>SMTP Host: <code className="bg-bg-deep px-1 rounded">smtp.gmail.com</code></li>
+        <li>SMTP Port: <code className="bg-bg-deep px-1 rounded">587</code></li>
+        <li>SMTP User: your full Gmail address</li>
+        <li>SMTP Password: <strong>App Password</strong> (not your regular password)</li>
+      </ul>
+      <Callout type="warning">You must enable 2FA on your Google account, then generate an App Password at: Google Account → Security → 2-Step Verification → App Passwords.</Callout>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Outlook / Hotmail</h3>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>SMTP Host: <code className="bg-bg-deep px-1 rounded">smtp-mail.outlook.com</code></li>
+        <li>SMTP Port: <code className="bg-bg-deep px-1 rounded">587</code></li>
+        <li>SMTP User: your full Outlook email</li>
+        <li>SMTP Password: your account password or App Password</li>
+      </ul>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Yahoo</h3>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>SMTP Host: <code className="bg-bg-deep px-1 rounded">smtp.mail.yahoo.com</code></li>
+        <li>SMTP Port: <code className="bg-bg-deep px-1 rounded">587</code></li>
+        <li>SMTP User: your full Yahoo email</li>
+        <li>SMTP Password: <strong>App Password</strong> (Account Security → Generate app password)</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">IMAP Configuration (Reply Detection)</h2>
+      <p className="text-sm text-text-secondary mb-2">IMAP lets LeadFlowX detect replies to your outreach emails automatically. Click <strong>Auto-detect</strong> to find IMAP settings, or use <strong>Copy from SMTP</strong> to copy credentials and auto-detect the IMAP host.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Common IMAP Settings</h3>
+      <ParamTable params={[
+        { name: "imap.gmail.com", type: "993", desc: "Gmail / Google Workspace" },
+        { name: "outlook.office365.com", type: "993", desc: "Outlook / Hotmail / Office 365" },
+        { name: "imap.mail.yahoo.com", type: "993", desc: "Yahoo Mail" },
+        { name: "imap.mail.me.com", type: "993", desc: "iCloud / Me.com" },
+        { name: "imap.zoho.com", type: "993", desc: "Zoho Mail" },
+        { name: "imap.fastmail.com", type: "993", desc: "Fastmail" },
+      ]} />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Testing Your Connection</h2>
+      <p className="text-sm text-text-secondary mb-2">After adding your email account, click the <strong>Test Connection</strong> button in the Email Accounts card. Select the account and enter a destination email to receive a test message.</p>
+      <Callout type="tip">If the test fails, double-check your App Password and ensure your provider allows less-secure app access or SMTP connections.</Callout>
+    </>
+  );
+}
+
+function AIAgents() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">AI Agents</h1>
+      <p className="text-text-secondary mb-6">LeadFlowX uses three AI agents to automatically process and qualify leads.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">The Pipeline</h2>
+      <p className="text-sm text-text-secondary mb-3">Agents run in sequence, each building on the previous step:</p>
+      <div className="flex flex-wrap items-center gap-2 my-4">
+        {[
+          { label: "Web Scraper", sub: "Enrich", icon: "travel_explore" },
+          { label: "Intent Scorer", sub: "Score 0-100", icon: "psychology" },
+          { label: "Outreach Drafter", sub: "Draft email", icon: "edit_note" },
+        ].map((step, i) => (
+          <div key={step.label} className="flex items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container/50 border border-border-subtle">
+              <span className="material-symbols-outlined text-base text-primary">{step.icon}</span>
+              <div>
+                <p className="text-xs font-semibold">{step.label}</p>
+                <p className="text-[10px] text-text-secondary">{step.sub}</p>
+              </div>
+            </div>
+            {i < 2 && <span className="material-symbols-outlined text-text-secondary text-sm">arrow_forward</span>}
+          </div>
+        ))}
+      </div>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Web Scraper Agent</h2>
+      <p className="text-sm text-text-secondary mb-2">Analyzes the lead&apos;s profile, company, and online presence to generate a context summary and buying signals. Uses AI-first enrichment (tries AI research before web crawling).</p>
+      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads with <code className="bg-bg-deep px-1 rounded">aiProcessing: true</code> and no context summary yet.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Intent Scorer Agent</h2>
+      <p className="text-sm text-text-secondary mb-2">Scores enriched leads from 0-100 based on their context summary, signals, and profile. Leads scoring 80+ are moved to <strong>High Intent</strong> stage.</p>
+      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads in <code className="bg-bg-deep px-1 rounded">AI_QUALIFYING</code> stage with a context summary but no intent score.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Outreach Drafter Agent</h2>
+      <p className="text-sm text-text-secondary mb-2">Generates personalized outreach email subject and body for high-intent leads. Drafts are stored for human review before sending.</p>
+      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads in <code className="bg-bg-deep px-1 rounded">HIGH_INTENT</code> stage with no outreach draft yet.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Auto-Processing</h2>
+      <p className="text-sm text-text-secondary mb-2">Enable <strong>Auto-Process</strong> in the AI Processing Queue (on the Agents page) to have leads processed automatically as they arrive. The queue runs every 2 minutes via cron.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Manual Processing</h2>
+      <p className="text-sm text-text-secondary mb-2">Click <strong>Run Now</strong> on any agent to process up to 5 leads in a batch. Check the results panel below each agent card for per-lead outcomes.</p>
+
+      <Callout type="info">
+        <p className="font-semibold">Failed Leads</p>
+        <p className="mt-1">If a lead fails processing, it&apos;s retried once. If it fails again, it&apos;s marked as failed. Use the <strong>Retry Failed</strong> button in the queue to reset and reprocess failed leads.</p>
+      </Callout>
+    </>
+  );
+}
+
+function Pipeline() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Pipeline & Leads</h1>
+      <p className="text-text-secondary mb-6">Manage your leads through the sales pipeline.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Pipeline Stages</h2>
+      <ParamTable params={[
+        { name: "INBOUND", type: "stage", desc: "New leads from webhooks, forms, or manual entry" },
+        { name: "AI_QUALIFYING", type: "stage", desc: "Being enriched and scored by AI agents" },
+        { name: "HIGH_INTENT", type: "stage", desc: "Scored 80+ — outreach draft is being generated" },
+        { name: "READY_FOR_HUMAN", type: "stage", desc: "Positive reply received — ready for personal follow-up" },
+        { name: "CLOSED_WON", type: "stage", desc: "Deal closed successfully" },
+        { name: "CLOSED_LOST", type: "stage", desc: "Deal lost or lead disqualified" },
+      ]} />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Kanban Board</h2>
+      <p className="text-sm text-text-secondary mb-2">The Pipeline page displays leads in a Kanban board. Click any lead card to open the detail view with full AI intelligence, events, and email sequences.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Lead Detail View</h2>
+      <p className="text-sm text-text-secondary mb-2">Each lead page shows:</p>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>AI context summary and buying signals</li>
+        <li>Intent score and pipeline stage</li>
+        <li>Outreach email draft (if generated)</li>
+        <li>Email sequence status and replies</li>
+        <li>Event timeline (all actions taken on the lead)</li>
+        <li>Close as Won/Lost with revenue tracking</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Email Sequences</h2>
+      <p className="text-sm text-text-secondary mb-2">For high-intent leads, create an email sequence from the lead detail page. Sequences can be AI-generated or manually written. Supports automated and manual send modes.</p>
+    </>
+  );
+}
+
+function ApiReference() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API Reference</h1>
+      <p className="text-text-secondary mb-6">Complete reference for all LeadFlowX API endpoints.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Authentication</h2>
+      <p className="text-sm text-text-secondary mb-2">Most endpoints require session authentication (cookie-based). Webhook endpoints use token-based auth via the URL path.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Base URL</h2>
+      <CodeBlock>https://your-app.vercel.app/api</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Endpoints by Category</h2>
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">Leads</h3>
+      <Endpoint method="GET" path="/api/leads" auth="Session" desc="List leads with optional stage/search filters" />
+      <Endpoint method="POST" path="/api/leads" auth="Session" desc="Create a new lead" />
+      <Endpoint method="GET" path="/api/leads/[id]" auth="Session" desc="Get lead details with events and agent actions" />
+      <Endpoint method="PUT" path="/api/leads/[id]" auth="Session" desc="Update lead fields" />
+      <Endpoint method="DELETE" path="/api/leads/[id]" auth="Session" desc="Delete a lead" />
+      <Endpoint method="POST" path="/api/leads/[id]/close" auth="Session" desc="Close lead as won or lost" />
+      <Endpoint method="GET" path="/api/leads/[id]/replies" auth="Session" desc="Get email replies for a lead" />
+      <Endpoint method="GET" path="/api/leads/[id]/sequence" auth="Session" desc="Get email sequence for a lead" />
+      <Endpoint method="POST" path="/api/leads/[id]/sequence" auth="Session" desc="Create email sequence" />
+      <Endpoint method="PUT" path="/api/leads/[id]/sequence" auth="Session" desc="Update/activate/send/cancel sequence" />
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">Webhooks</h3>
+      <Endpoint method="POST" path="/api/webhook/[token]" auth="Token (URL)" desc="Ingest a lead via per-user webhook" />
+      <Endpoint method="POST" path="/api/webhooks/lead" auth="None" desc="Ingest a lead (general webhook)" />
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">Email</h3>
+      <Endpoint method="GET" path="/api/email-accounts" auth="Session" desc="List email accounts" />
+      <Endpoint method="POST" path="/api/email-accounts" auth="Session" desc="Add email account" />
+      <Endpoint method="PUT" path="/api/email-accounts" auth="Session" desc="Update email account" />
+      <Endpoint method="DELETE" path="/api/email-accounts" auth="Session" desc="Delete email account" />
+      <Endpoint method="POST" path="/api/email-accounts/test" auth="None" desc="Verify SMTP connection" />
+      <Endpoint method="POST" path="/api/email-accounts/send-test" auth="None" desc="Send a test email" />
+      <Endpoint method="POST" path="/api/email-accounts/imap-detect" auth="None" desc="Auto-detect IMAP settings" />
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">AI Agents</h3>
+      <Endpoint method="GET" path="/api/agents/config" auth="Session" desc="List agent configurations" />
+      <Endpoint method="PUT" path="/api/agents/config" auth="Session" desc="Update agent config (enable/disable)" />
+      <Endpoint method="POST" path="/api/agents/run" auth="Session" desc="Run an agent (batch mode)" />
+      <Endpoint method="POST" path="/api/agents/enrich" auth="Session" desc="Enrich a single lead" />
+      <Endpoint method="POST" path="/api/agents/score" auth="Session" desc="Score a single lead" />
+      <Endpoint method="POST" path="/api/agents/draft" auth="Session" desc="Draft outreach for a lead" />
+      <Endpoint method="GET" path="/api/agents/pipeline" auth="Session" desc="List leads ready for processing" />
+      <Endpoint method="POST" path="/api/agents/pipeline" auth="Session" desc="Run full pipeline for a lead" />
+
+      <h3 className="text-sm font-semibold mt-6 mb-2">Queue & Settings</h3>
+      <Endpoint method="GET" path="/api/queue" auth="Session" desc="Get queue status" />
+      <Endpoint method="POST" path="/api/queue" auth="Session" desc="Queue actions (process, retry, toggle)" />
+      <Endpoint method="GET" path="/api/settings" auth="Session" desc="Get all settings" />
+      <Endpoint method="PUT" path="/api/settings" auth="Session" desc="Update settings" />
+      <Endpoint method="GET" path="/api/sources" auth="Session" desc="List available lead sources" />
+      <Endpoint method="GET" path="/api/duplicates" auth="Session" desc="List duplicate leads" />
+      <Endpoint method="GET" path="/api/notifications" auth="Session" desc="List notifications" />
+
+      <Callout type="info">
+        <p>See the individual API pages for detailed request/response schemas for each endpoint.</p>
+      </Callout>
+    </>
+  );
+}
+
+function ApiLeads() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API: Leads</h1>
+      <p className="text-text-secondary mb-6">Create, read, update, and delete leads.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">List Leads</h2>
+      <Endpoint method="GET" path="/api/leads" auth="Session" desc="List leads for the authenticated organization" />
+      <h3 className="text-sm font-semibold mt-4 mb-2">Query Parameters</h3>
+      <ParamTable params={[
+        { name: "stage", type: "string", desc: "Filter by pipeline stage (e.g., INBOUND, HIGH_INTENT)" },
+        { name: "search", type: "string", desc: "Search across name, email, company" },
+        { name: "limit", type: "number", desc: "Max results (default: 50)" },
+      ]} />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Create Lead</h2>
+      <Endpoint method="POST" path="/api/leads" auth="Session" desc="Create a new lead" />
+      <h3 className="text-sm font-semibold mt-4 mb-2">Request Body</h3>
+      <ParamTable params={[
+        { name: "name", type: "string", required: true, desc: "Lead full name" },
+        { name: "email", type: "string", required: true, desc: "Lead email (must be unique)" },
+        { name: "phone", type: "string", desc: "Phone number" },
+        { name: "title", type: "string", desc: "Job title" },
+        { name: "company", type: "string", desc: "Company name" },
+        { name: "location", type: "string", desc: "Location" },
+        { name: "linkedin", type: "string", desc: "LinkedIn URL" },
+        { name: "source", type: "string", desc: "Source label (default: WEB_FORM)" },
+      ]} />
+      <CodeBlock title="Response (201)">{`{ "id": "clx...", "name": "Jane Doe", "email": "jane@acme.com", "pipelineStage": "INBOUND", ... }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Update Lead</h2>
+      <Endpoint method="PUT" path="/api/leads/[id]" auth="Session" desc="Update any lead fields" />
+      <p className="text-sm text-text-secondary mt-2">Send any subset of lead fields. Empty strings are ignored; use <code className="bg-bg-deep px-1 rounded">null</code> to clear a field.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Close Lead</h2>
+      <Endpoint method="POST" path="/api/leads/[id]/close" auth="Session" desc="Close as won or lost" />
+      <CodeBlock title="Request">{`{ "outcome": "won", "earnings": 5000 }`}</CodeBlock>
+      <CodeBlock title="Response">{`{ "status": "CLOSED_WON", "leadId": "clx...", "earnings": 5000 }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Email Sequences</h2>
+      <Endpoint method="POST" path="/api/leads/[id]/sequence" auth="Session" desc="Create an email sequence" />
+      <h3 className="text-sm font-semibold mt-4 mb-2">Request Body</h3>
+      <ParamTable params={[
+        { name: "templateStyle", type: "string", desc: "Style: professional, minimal, bold, elegant, friendly" },
+        { name: "intervalValue", type: "number", desc: "Days between emails (default: 2)" },
+        { name: "intervalUnit", type: "string", desc: "Unit: days, weeks, hours" },
+        { name: "emailAccountId", type: "string", desc: "Email account to send from" },
+        { name: "useAI", type: "boolean", desc: "Generate emails with AI (default: true)" },
+        { name: "customEmails", type: "array", desc: "Manual emails: [{subject, body}]" },
+      ]} />
+      <p className="text-sm text-text-secondary mt-2">Use the <code className="bg-bg-deep px-1 rounded">action</code> field in PUT to: <code className="bg-bg-deep px-1 rounded">activate</code>, <code className="bg-bg-deep px-1 rounded">send</code>, <code className="bg-bg-deep px-1 rounded">cancel</code>, or <code className="bg-bg-deep px-1 rounded">regenerate</code> the sequence.</p>
+    </>
+  );
+}
+
+function ApiWebhooks() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API: Webhooks</h1>
+      <p className="text-text-secondary mb-6">Ingest leads from external sources.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Per-User Webhook</h2>
+      <Endpoint method="POST" path="/api/webhook/[token]" auth="Token (in URL)" desc="Ingest a lead via your unique webhook URL" />
+      <p className="text-sm text-text-secondary mt-2">Your token is found in Settings → Webhook URL. Invalid tokens return 404.</p>
+      <p className="text-sm text-text-secondary mt-2">Request body and response format are identical to the general webhook endpoint. See the <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link> for full details.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">General Webhook</h2>
+      <Endpoint method="POST" path="/api/webhooks/lead" auth="None" desc="Ingest a lead (no auth required)" />
+      <Callout type="warning">This endpoint has no authentication. Use the per-user webhook for production integrations.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Email Reply Webhook</h2>
+      <Endpoint method="POST" path="/api/email-webhook" auth="None (trackingId)" desc="Receive email replies from providers" />
+      <ParamTable params={[
+        { name: "trackingId", type: "string", required: true, desc: "Tracking ID from sent email" },
+        { name: "from", type: "string", desc: "Sender email address" },
+        { name: "subject", type: "string", desc: "Email subject" },
+        { name: "body", type: "string", desc: "Email body (plain text or HTML)" },
+        { name: "text", type: "string", desc: "Plain text body" },
+        { name: "html", type: "string", desc: "HTML body" },
+      ]} />
+    </>
+  );
+}
+
+function ApiEmail() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API: Email</h1>
+      <p className="text-text-secondary mb-6">Manage email accounts and verify connections.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">List Accounts</h2>
+      <Endpoint method="GET" path="/api/email-accounts" auth="Session" desc="List all email accounts (passwords masked)" />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Add Account</h2>
+      <Endpoint method="POST" path="/api/email-accounts" auth="Session" desc="Add a new email account" />
+      <ParamTable params={[
+        { name: "email", type: "string", required: true, desc: "Email address" },
+        { name: "smtpPass", type: "string", required: true, desc: "SMTP password (encrypted at rest)" },
+        { name: "provider", type: "string", desc: "gmail, outlook, yahoo, or smtp (default)" },
+        { name: "smtpHost", type: "string", desc: "SMTP host (auto from provider)" },
+        { name: "smtpPort", type: "number", desc: "SMTP port (auto from provider)" },
+        { name: "smtpUser", type: "string", desc: "SMTP user (defaults to email)" },
+        { name: "imapHost", type: "string", desc: "IMAP host" },
+        { name: "imapPort", type: "number", desc: "IMAP port" },
+        { name: "imapUser", type: "string", desc: "IMAP user" },
+        { name: "imapPass", type: "string", desc: "IMAP password" },
+      ]} />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Test Connection</h2>
+      <Endpoint method="POST" path="/api/email-accounts/test" auth="None" desc="Verify SMTP connection (does not send email)" />
+      <CodeBlock title="Request">{`{ "accountId": "clx..." }`}</CodeBlock>
+      <CodeBlock title="Response">{`{ "success": true, "message": "SMTP connection verified successfully" }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Send Test Email</h2>
+      <Endpoint method="POST" path="/api/email-accounts/send-test" auth="None" desc="Send a test email to verify full pipeline" />
+      <CodeBlock title="Request">{`{ "accountId": "clx...", "toEmail": "you@example.com" }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">IMAP Auto-Detect</h2>
+      <Endpoint method="POST" path="/api/email-accounts/imap-detect" auth="None" desc="Detect IMAP host/port from email domain" />
+      <CodeBlock title="Request">{`{ "email": "user@gmail.com" }`}</CodeBlock>
+      <CodeBlock title="Response">{`{ "imapHost": "imap.gmail.com", "imapPort": 993, "reachable": true, "source": "known-provider" }`}</CodeBlock>
+    </>
+  );
+}
+
+function ApiAgents() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API: AI Agents</h1>
+      <p className="text-text-secondary mb-6">Configure and run AI agents for lead processing.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Agent Configuration</h2>
+      <Endpoint method="GET" path="/api/agents/config" auth="Session" desc="List all agent configurations" />
+      <Endpoint method="PUT" path="/api/agents/config" auth="Session" desc="Enable/disable an agent" />
+      <ParamTable params={[
+        { name: "agentType", type: "string", required: true, desc: "WEB_SCRAPER, INTENT_SCORER, or OUTREACH_DRAFTER" },
+        { name: "enabled", type: "boolean", desc: "Enable or disable the agent" },
+        { name: "autoRun", type: "boolean", desc: "Auto-run when new leads arrive" },
+      ]} />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Run Agent (Batch)</h2>
+      <Endpoint method="POST" path="/api/agents/run" auth="Session" desc="Run an agent on up to 5 leads" />
+      <CodeBlock title="Request">{`{ "agentType": "WEB_SCRAPER" }`}</CodeBlock>
+      <CodeBlock title="Response">{`{ "agent": "WEB_SCRAPER", "processed": 3, "results": [{ "leadId": "clx...", "name": "Jane", "status": "enriched" }] }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Single Lead Operations</h2>
+      <Endpoint method="POST" path="/api/agents/enrich" auth="Session" desc="Enrich a single lead" />
+      <Endpoint method="POST" path="/api/agents/score" auth="Session" desc="Score a single lead" />
+      <Endpoint method="POST" path="/api/agents/draft" auth="Session" desc="Draft outreach for a single lead" />
+      <p className="text-sm text-text-secondary mt-2">All three accept either <code className="bg-bg-deep px-1 rounded">leadId</code> or individual fields (<code className="bg-bg-deep px-1 rounded">name</code>, <code className="bg-bg-deep px-1 rounded">company</code>, etc.).</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Full Pipeline</h2>
+      <Endpoint method="POST" path="/api/agents/pipeline" auth="Session" desc="Run enrich → score → draft for a lead" />
+      <CodeBlock title="Request">{`{ "leadId": "clx...", "step": "enrich" }`}</CodeBlock>
+      <p className="text-sm text-text-secondary mt-2">Omit <code className="bg-bg-deep px-1 rounded">step</code> to run all three steps. Valid steps: <code className="bg-bg-deep px-1 rounded">enrich</code>, <code className="bg-bg-deep px-1 rounded">score</code>, <code className="bg-bg-deep px-1 rounded">draft</code>.</p>
+    </>
+  );
+}
+
+function ApiQueue() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API: Queue</h1>
+      <p className="text-text-secondary mb-6">Manage the AI processing queue.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Queue Status</h2>
+      <Endpoint method="GET" path="/api/queue" auth="Session" desc="Get queue stats and recent items" />
+      <CodeBlock title="Response">{`{ "pending": 3, "processing": 1, "done": 42, "failed": 2, "autoProcess": true, "recent": [...] }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Queue Actions</h2>
+      <Endpoint method="POST" path="/api/queue" auth="Session" desc="Trigger queue actions" />
+      <ParamTable params={[
+        { name: "action", type: "string", desc: "toggle, setAutoProcess, enqueue, retry, process" },
+        { name: "enabled", type: "boolean", desc: "For setAutoProcess: true/false" },
+        { name: "leadId", type: "string", desc: "For enqueue: the lead to enqueue" },
+        { name: "priority", type: "number", desc: "For enqueue: priority (higher = first)" },
+      ]} />
+      <CodeBlock title="Retry failed leads">{`{ "action": "retry" }`}</CodeBlock>
+      <CodeBlock title="Toggle auto-process">{`{ "action": "toggle" }`}</CodeBlock>
+    </>
+  );
+}
+
+function ApiSettings() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">API: Settings & Auth</h1>
+      <p className="text-text-secondary mb-6">Manage app settings and authentication.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Settings</h2>
+      <Endpoint method="GET" path="/api/settings" auth="Session" desc="Get all settings + user profile" />
+      <Endpoint method="PUT" path="/api/settings" auth="Session" desc="Upsert settings (key-value pairs)" />
+      <CodeBlock title="Update settings">{`{ "senderName": "John", "senderCompany": "Acme", "emailTemplateStyle": "bold" }`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Authentication</h2>
+      <Endpoint method="POST" path="/api/auth/onboard" auth="None" desc="Create org + user on first login" />
+      <Endpoint method="POST" path="/api/auth/set-session" auth="None" desc="Set session cookie after auth" />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Notifications</h2>
+      <Endpoint method="GET" path="/api/notifications" auth="Session" desc="List notifications" />
+      <Endpoint method="POST" path="/api/notifications" auth="Session" desc="Create a notification" />
+      <Endpoint method="PUT" path="/api/notifications" auth="Session" desc="Mark as read" />
+      <Endpoint method="DELETE" path="/api/notifications" auth="Session" desc="Delete notification" />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Other Endpoints</h2>
+      <Endpoint method="GET" path="/api/sources" auth="Session" desc="List available lead sources with field mappings" />
+      <Endpoint method="GET" path="/api/duplicates" auth="Session" desc="List duplicate leads" />
+      <Endpoint method="DELETE" path="/api/duplicates" auth="Session" desc="Delete duplicates (?id=x or ?all=true)" />
+      <Endpoint method="POST" path="/api/sentiment" auth="None" desc="Analyze email reply sentiment" />
+      <Endpoint method="POST" path="/api/email-replies" auth="Session" desc="Process email reply with sentiment" />
+      <Endpoint method="POST" path="/api/sequences/process" auth="None" desc="Process pending email sequences" />
+      <Endpoint method="GET" path="/api/unsubscribe" auth="None" desc="Process unsubscribe link" />
+      <Endpoint method="POST" path="/api/unsubscribe" auth="None" desc="Unsubscribe an email" />
+    </>
+  );
+}
+
+function FAQ() {
+  const faqs = [
+    {
+      q: "What AI provider does LeadFlowX use?",
+      a: "LeadFlowX uses a managed AI backend that handles enrichment, intent scoring, and outreach drafting. The platform takes care of all AI configuration — you just focus on your leads.",
+    },
+    {
+      q: "How does deduplication work?",
+      a: "Leads are deduplicated by email. If a duplicate arrives and the existing lead is in an early stage (Inbound, AI Qualifying), the data is merged. If the existing lead is in High Intent or Ready for Human, the duplicate is rejected and sent to the Duplicates page.",
+    },
+    {
+      q: "Why did my agent run fail?",
+      a: "Make sure the agent is enabled in the config. If it's enabled and still failing, check that your AI service is reachable. You can also retry failed leads using the 'Retry Failed' button in the queue.",
+    },
+    {
+      q: "How do I retry failed leads?",
+      a: "Go to the AI Agents page. In the AI Processing Queue section, click the red 'Retry N Failed' button. This resets failed items and immediately triggers reprocessing.",
+    },
+    {
+      q: "Can I use a custom email provider?",
+      a: "Yes. Select 'SMTP' as the provider and enter your SMTP host, port, username, and password manually. The IMAP auto-detect will try to find your IMAP settings automatically.",
+    },
+    {
+      q: "How often does the queue process?",
+      a: "The cron job runs every 2 minutes. If Auto-Process is enabled, leads are processed immediately when they arrive. Otherwise, click 'Process Now' in the queue.",
+    },
+    {
+      q: "What happens when a lead replies?",
+      a: "The IMAP listener checks for replies every 5 minutes. Replies are matched via tracking headers, analyzed for sentiment by AI, and trigger auto-actions: positive replies move the lead to 'Ready for Human', negative replies pause the sequence.",
+    },
+    {
+      q: "How are passwords stored?",
+      a: "SMTP and IMAP passwords are encrypted before storage. They are never shown in plain text — the UI only displays masked values.",
+    },
+  ];
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">FAQ & Troubleshooting</h1>
+      <p className="text-text-secondary mb-6">Common questions and solutions.</p>
+
+      <div className="space-y-4 mt-8">
+        {faqs.map((faq, i) => (
+          <details key={i} className="group rounded-lg border border-border-subtle overflow-hidden">
+            <summary className="flex items-center justify-between p-4 cursor-pointer bg-surface-container/30 hover:bg-surface-container/50 transition-colors text-sm font-semibold">
+              {faq.q}
+              <span className="material-symbols-outlined text-text-secondary text-base group-open:rotate-180 transition-transform">expand_more</span>
+            </summary>
+            <div className="p-4 pt-0 text-sm text-text-secondary">
+              {faq.a}
+            </div>
+          </details>
+        ))}
+      </div>
+
+      <Callout type="info">
+        <p className="font-semibold">Need more help?</p>
+        <p className="mt-1">Check the <Link href="/docs/api-reference" className="text-primary-light underline">API Reference</Link> for endpoint details, or the <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link> for integration help.</p>
+      </Callout>
+    </>
+  );
+}
+
+// ─── Page Router ───────────────────────────────────────────────────────────────
+
+const pages: Record<string, () => React.JSX.Element> = {
+  "getting-started": GettingStarted,
+  "webhooks": Webhooks,
+  "email-setup": EmailSetup,
+  "ai-agents": AIAgents,
+  "pipeline": Pipeline,
+  "api-reference": ApiReference,
+  "api-leads": ApiLeads,
+  "api-webhooks": ApiWebhooks,
+  "api-email": ApiEmail,
+  "api-agents": ApiAgents,
+  "api-queue": ApiQueue,
+  "api-settings": ApiSettings,
+  "faq": FAQ,
+};
+
+export default function DocsPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params);
+  const Component = pages[slug];
+
+  if (!Component) {
+    notFound();
+  }
+
+  const navItem = getNavForSlug(slug);
+
+  return (
+    <article>
+      <Component />
+
+      {/* Prev / Next navigation */}
+      <PageNav currentSlug={slug} />
+    </article>
+  );
+}
+
+function PageNav({ currentSlug }: { currentSlug: string }) {
+  const allItems = docsNav.flatMap((g) => g.items);
+  const idx = allItems.findIndex((i) => i.slug === currentSlug);
+  const prev = idx > 0 ? allItems[idx - 1] : null;
+  const next = idx < allItems.length - 1 ? allItems[idx + 1] : null;
+
+  return (
+    <div className="flex items-center justify-between mt-12 pt-6 border-t border-border-subtle">
+      {prev ? (
+        <Link href={`/docs/${prev.slug}`} className="flex items-center gap-2 text-sm text-text-secondary hover:text-primary transition-colors">
+          <span className="material-symbols-outlined text-base">arrow_back</span>
+          {prev.title}
+        </Link>
+      ) : <div />}
+      {next ? (
+        <Link href={`/docs/${next.slug}`} className="flex items-center gap-2 text-sm text-text-secondary hover:text-primary transition-colors">
+          {next.title}
+          <span className="material-symbols-outlined text-base">arrow_forward</span>
+        </Link>
+      ) : <div />}
+    </div>
+  );
+}

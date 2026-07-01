@@ -7,14 +7,18 @@ import { createClient } from "@/lib/supabase/client";
 
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-  { label: "Pipeline", href: "/pipeline", icon: "view_kanban" },
-  { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE" },
+  { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
+  { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
   { label: "Duplicates", href: "/duplicates", icon: "content_copy" },
-  { label: "Email Setup", href: "/email-setup", icon: "mail" },
-  { label: "Settings", href: "/settings", icon: "settings" },
+  { label: "Email Setup", href: "/email-setup", icon: "mail", tourId: "nav-email" },
+  { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  onHelpClick?: () => void;
+}
+
+export function Sidebar({ onHelpClick }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [userName, setUserName] = useState("");
@@ -106,6 +110,7 @@ export function Sidebar() {
                   onClick={handleNavClick}
                   onMouseEnter={() => setHoveredItem(item.href)}
                   onMouseLeave={() => setHoveredItem(null)}
+                  data-tour={item.tourId}
                   className={`flex items-center justify-center w-full py-2.5 rounded-lg transition-colors duration-200 group relative ${
                     isActive
                       ? "bg-primary/10 text-primary-light"
@@ -131,6 +136,26 @@ export function Sidebar() {
               </div>
             );
           })}
+
+          {/* Help button */}
+          {onHelpClick && (
+            <div className="relative">
+              <button
+                onClick={onHelpClick}
+                onMouseEnter={() => setHoveredItem("__help")}
+                onMouseLeave={() => setHoveredItem(null)}
+                className="flex items-center justify-center w-full py-2.5 rounded-lg transition-colors duration-200 text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
+              >
+                <span className="material-symbols-outlined text-xl">help</span>
+              </button>
+              {hoveredItem === "__help" && collapsed && (
+                <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-surface-container-high border border-border-subtle rounded-lg shadow-xl z-50 whitespace-nowrap animate-fade-in">
+                  <span className="text-xs font-medium text-text-primary">Help & Docs</span>
+                  <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-surface-container-high border-l border-t border-border-subtle rotate-45" />
+                </div>
+              )}
+            </div>
+          )}
         </nav>
 
         {/* User profile icon */}
@@ -174,6 +199,7 @@ export function Sidebar() {
                     key={item.href}
                     href={item.href}
                     onClick={handleNavClick}
+                    data-tour={item.tourId}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 group relative ${
                       isActive ? "bg-primary/10 text-primary-light" : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
                     }`}
@@ -191,6 +217,17 @@ export function Sidebar() {
                   </Link>
                 );
               })}
+
+              {/* Help link */}
+              {onHelpClick && (
+                <button
+                  onClick={onHelpClick}
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 text-text-secondary hover:bg-surface-container-high hover:text-text-primary w-full"
+                >
+                  <span className="material-symbols-outlined text-xl">help</span>
+                  <span>Help</span>
+                </button>
+              )}
             </nav>
 
             {/* User profile */}

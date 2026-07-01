@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
@@ -21,6 +22,9 @@ interface EmailAccount {
   imapPort?: number;
   imapUser?: string;
   imapPass?: string;
+  oauthToken?: string;
+  oauthRefreshToken?: string;
+  oauthTokenExpiry?: string;
 }
 
 interface NewAccountForm {
@@ -52,6 +56,14 @@ const emptyForm: NewAccountForm = {
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function EmailSetupPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]"><span className="material-symbols-outlined animate-spin text-text-secondary text-3xl">progress_activity</span></div>}>
+      <EmailSetupContent />
+    </Suspense>
+  );
+}
+
+function EmailSetupContent() {
   // Email accounts
   const [accounts, setAccounts] = useState<EmailAccount[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
@@ -61,6 +73,36 @@ export default function EmailSetupPage() {
 
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<EmailAccount | null>(null);
+
+  // Test connection modal
+  const [showTestModal, setShowTestModal] = useState(false);
+  const [testAccountId, setTestAccountId] = useState("");
+  const [testToEmail, setTestToEmail] = useState("");
+  const [testSending, setTestSending] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  // Check replies
+  const [checkingReplies, setCheckingReplies] = useState(false);
+  const [replyCheckResult, setReplyCheckResult] = useState<{ checked: number; replies: number; message: string } | null>(null);
+
+  // Gmail OAuth
+  const [connectingGmail, setConnectingGmail] = useState(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const handleConnectGmail = async () => {
+    setConnectingGmail(true);
+    try {
+      const res = await fetch('/api/auth/gmail/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      // Redirect to Google OAuth
+      window.location.href = data.authUrl;
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to connect Gmail', variant: "info", icon: "error" });
+      setConnectingGmail(false);
+    }
+  };
 
   // Template style
   const [selectedStyle, setSelectedStyle] = useState("professional");
@@ -87,6 +129,22 @@ export default function EmailSetupPage() {
       setLoadingAccounts(false);
     }
   }, []);
+
+  // Handle OAuth callback results
+  useEffect(() => {
+    const gmailConnected = searchParams.get('gmail_connected');
+    const error = searchParams.get('error');
+
+    if (gmailConnected === 'true') {
+      setToast({ message: "Gmail connected successfully! Replies will be detected automatically.", variant: "success", icon: "check_circle" });
+      fetchAccounts();
+      // Clean up URL
+      router.replace('/email-setup');
+    } else if (error) {
+      setToast({ message: `Gmail connection failed: ${error}`, variant: "info", icon: "error" });
+      router.replace('/email-setup');
+    }
+  }, [searchParams, router, fetchAccounts]);
 
   // ── Fetch settings (selected style) ─────────────────────────────────────
 
@@ -143,15 +201,36 @@ export default function EmailSetupPage() {
     }
   };
 
-  const handleCopySmtpToImap = () => {
+  const handleCopySmtpToImap = async () => {
+    // Only copy credentials (user/pass) — derive IMAP host/port from known defaults
+    let imapHost = "";
+    let imapPort = "993";
+
+    if (form.email) {
+      try {
+        const res = await fetch("/api/email-accounts/imap-detect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.email }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          imapHost = data.imapHost || "";
+          imapPort = data.imapPort ? String(data.imapPort) : "993";
+        }
+      } catch {
+        // fall through to empty
+      }
+    }
+
     setForm((f) => ({
       ...f,
-      imapHost: f.smtpHost || f.imapHost,
-      imapPort: f.smtpPort || f.imapPort,
-      imapUser: f.smtpUser || f.imapUser,
+      imapHost: imapHost || f.imapHost,
+      imapPort: imapPort || f.imapPort,
+      imapUser: f.smtpUser || f.email || f.imapUser,
       imapPass: f.smtpPass || f.imapPass,
     }));
-    setToast({ message: "SMTP credentials copied to IMAP", variant: "success", icon: "content_copy" });
+    setToast({ message: "SMTP credentials copied to IMAP, host auto-detected", variant: "success", icon: "content_copy" });
   };
 
   const handleAddAccount = async () => {
@@ -233,7 +312,55 @@ export default function EmailSetupPage() {
     }
   };
 
+  // ── Test email connection ─────────────────────────────────────────────
 
+  const openTestModal = () => {
+    setTestAccountId(accounts[0]?.id || "");
+    setTestToEmail("");
+    setTestResult(null);
+    setShowTestModal(true);
+  };
+
+  const handleSendTestEmail = async () => {
+    if (!testAccountId || !testToEmail) return;
+    setTestSending(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/email-accounts/send-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: testAccountId, toEmail: testToEmail }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setTestResult({ ok: true, message: data.message || "Test email sent successfully!" });
+      } else {
+        setTestResult({ ok: false, message: data.error || "Failed to send test email" });
+      }
+    } catch (e: any) {
+      setTestResult({ ok: false, message: "Network error — could not reach the server" });
+    } finally {
+      setTestSending(false);
+    }
+  };
+
+  const handleCheckReplies = async () => {
+    setCheckingReplies(true);
+    setReplyCheckResult(null);
+    try {
+      const res = await fetch("/api/email-accounts/check-replies", { method: "POST" });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setReplyCheckResult({ checked: data.checked, replies: data.replies, message: data.message });
+      } else {
+        setReplyCheckResult({ checked: 0, replies: 0, message: data.error || "Failed to check replies" });
+      }
+    } catch {
+      setReplyCheckResult({ checked: 0, replies: 0, message: "Network error — could not reach the server" });
+    } finally {
+      setCheckingReplies(false);
+    }
+  };
 
 
   // ── Render ──────────────────────────────────────────────────────────────
@@ -263,6 +390,98 @@ export default function EmailSetupPage() {
         onCancel={() => setDeleteTarget(null)}
       />
 
+      {/* Test Connection Modal */}
+      {showTestModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm animate-fade-in">
+          <div className="bg-surface-container border border-border-subtle rounded-xl shadow-2xl w-full max-w-md mx-4 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-semibold flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-lg">science</span>
+                Test Email Connection
+              </h3>
+              <button
+                onClick={() => setShowTestModal(false)}
+                className="text-text-secondary hover:text-text-primary transition-colors"
+              >
+                <span className="material-symbols-outlined text-xl">close</span>
+              </button>
+            </div>
+
+            <p className="text-xs text-text-secondary">
+              Send a test email to verify your SMTP configuration is working correctly.
+            </p>
+
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
+                From Account
+              </label>
+              <select
+                value={testAccountId}
+                onChange={(e) => setTestAccountId(e.target.value)}
+                className={inputClass}
+              >
+                {accounts.map((acct) => (
+                  <option key={acct.id} value={acct.id}>
+                    {acct.email} ({acct.provider})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">
+                Send Test Email To
+              </label>
+              <input
+                type="email"
+                value={testToEmail}
+                onChange={(e) => setTestToEmail(e.target.value)}
+                placeholder="recipient@example.com"
+                className={inputClass}
+              />
+            </div>
+
+            {testResult && (
+              <div
+                className={`flex items-start gap-2 p-3 rounded-lg text-sm ${
+                  testResult.ok
+                    ? "bg-green-500/10 border border-green-500/30 text-green-400"
+                    : "bg-red-500/10 border border-red-500/30 text-red-400"
+                }`}
+              >
+                <span className="material-symbols-outlined text-base mt-0.5">
+                  {testResult.ok ? "check_circle" : "error"}
+                </span>
+                <span>{testResult.message}</span>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="secondary" size="sm" onClick={() => setShowTestModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleSendTestEmail}
+                disabled={testSending || !testAccountId || !testToEmail}
+              >
+                {testSending ? (
+                  <>
+                    <span className="material-symbols-outlined text-sm animate-spin mr-1">progress_activity</span>
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-sm">send</span>
+                    Send Test Email
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Page header */}
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">Email Setup</h1>
@@ -279,10 +498,30 @@ export default function EmailSetupPage() {
               <span className="material-symbols-outlined text-primary text-lg">mail</span>
               Email Accounts
             </h2>
-            <Button size="sm" onClick={() => setShowAddForm(!showAddForm)}>
-              <span className="material-symbols-outlined text-sm">add</span>
-              Add Email Account
-            </Button>
+            <div className="flex items-center gap-2">
+              {accounts.length > 0 && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={handleCheckReplies} disabled={checkingReplies}>
+                    <span className={`material-symbols-outlined text-sm ${checkingReplies ? "animate-spin" : ""}`}>
+                      {checkingReplies ? "progress_activity" : "inbox"}
+                    </span>
+                    {checkingReplies ? "Checking..." : "Check Replies"}
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={openTestModal}>
+                    <span className="material-symbols-outlined text-sm">science</span>
+                    Test Connection
+                  </Button>
+                </>
+              )}
+              <Button size="sm" onClick={() => setShowAddForm(!showAddForm)}>
+                <span className="material-symbols-outlined text-sm">add</span>
+                Add Email Account
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handleConnectGmail} disabled={connectingGmail}>
+                <span className="material-symbols-outlined text-sm">mail</span>
+                {connectingGmail ? "Connecting..." : "Connect Gmail"}
+              </Button>
+            </div>
           </div>
 
           {/* Add/Edit account form */}
@@ -354,10 +593,10 @@ export default function EmailSetupPage() {
                     SMTP User
                   </label>
                   <input
-                    type="text"
+                    type="email"
                     value={form.smtpUser}
                     onChange={(e) => setForm((f) => ({ ...f, smtpUser: e.target.value }))}
-                    placeholder="username"
+                    placeholder={form.email || "you@company.com"}
                     className={inputClass}
                   />
                 </div>
@@ -462,10 +701,10 @@ export default function EmailSetupPage() {
                       IMAP User
                     </label>
                     <input
-                      type="text"
+                      type="email"
                       value={form.imapUser}
                       onChange={(e) => setForm((f) => ({ ...f, imapUser: e.target.value }))}
-                      placeholder="username"
+                      placeholder={form.email || "you@company.com"}
                       className={inputClass}
                     />
                   </div>
@@ -529,7 +768,15 @@ export default function EmailSetupPage() {
                     </div>
                     <div>
                       <p className="text-sm font-medium">{acct.email}</p>
-                      <p className="text-xs text-text-secondary capitalize">{acct.provider}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs text-text-secondary capitalize">{acct.provider}</p>
+                        {'oauthRefreshToken' in acct && acct.oauthRefreshToken && (
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                            <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                            OAuth
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -555,6 +802,35 @@ export default function EmailSetupPage() {
             </div>
           )}
         </GlassCard>
+
+        {/* Reply check result */}
+        {replyCheckResult && (
+          <GlassCard>
+            <div className={`flex items-start gap-3 p-3 rounded-lg ${
+              replyCheckResult.replies > 0
+                ? "bg-tertiary/5 border border-tertiary/20"
+                : replyCheckResult.message.startsWith("Failed") || replyCheckResult.message.startsWith("Network")
+                  ? "bg-red-500/5 border border-red-500/20"
+                  : "bg-surface-container/50 border border-border-subtle"
+            }`}>
+              <span className={`material-symbols-outlined text-lg mt-0.5 ${
+                replyCheckResult.replies > 0 ? "text-tertiary" :
+                replyCheckResult.message.startsWith("Failed") || replyCheckResult.message.startsWith("Network") ? "text-red-400" : "text-text-secondary"
+              }`}>
+                {replyCheckResult.replies > 0 ? "mark_email_read" : replyCheckResult.message.startsWith("Failed") || replyCheckResult.message.startsWith("Network") ? "error" : "inbox"}
+              </span>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-text-primary">{replyCheckResult.message}</p>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  {replyCheckResult.checked} email(s) scanned {replyCheckResult.replies > 0 ? `• ${replyCheckResult.replies} reply(ies) found and processed` : "• no new replies"}
+                </p>
+              </div>
+              <button onClick={() => setReplyCheckResult(null)} className="text-text-secondary hover:text-text-primary shrink-0">
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
+            </div>
+          </GlassCard>
+        )}
 
         {/* ── Template Style Preview ──────────────────────────────────────── */}
         <GlassCard>

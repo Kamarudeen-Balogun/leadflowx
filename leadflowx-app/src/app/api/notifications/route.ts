@@ -52,7 +52,15 @@ export async function PUT(request: NextRequest) {
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
-  const { id, read } = body;
+  const { id, read, markAllRead } = body;
+
+  if (markAllRead) {
+    await prisma.notification.updateMany({
+      where: { organizationId: auth.organizationId, read: false },
+      data: { read: true },
+    });
+    return NextResponse.json({ updated: true });
+  }
 
   if (id) {
     await prisma.notification.updateMany({

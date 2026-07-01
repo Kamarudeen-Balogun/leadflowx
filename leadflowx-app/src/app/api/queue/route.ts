@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
-import { getQueueStatus, processQueue, getAutoProcess, setAutoProcess, enqueueLead } from "@/lib/queue-processor";
+import { getQueueStatus, processQueue, getAutoProcess, setAutoProcess, enqueueLead, retryFailed } from "@/lib/queue-processor";
 
 // GET: Queue status + auto-process state
 export async function GET() {
@@ -39,6 +39,12 @@ export async function POST(request: NextRequest) {
   if (body.action === "enqueue" && body.leadId) {
     const item = await enqueueLead(body.leadId, body.priority || 0);
     return NextResponse.json(item);
+  }
+
+  // Retry failed queue items
+  if (body.action === "retry") {
+    const result = await retryFailed(auth.organizationId);
+    return NextResponse.json(result);
   }
 
   // Process queue now (manual trigger)

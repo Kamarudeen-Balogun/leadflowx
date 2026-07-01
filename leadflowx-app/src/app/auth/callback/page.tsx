@@ -10,11 +10,20 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN') {
+    supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_IN' && session?.user) {
+        // Set the app session cookie
+        try {
+          await fetch('/api/auth/set-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: session.user.id, email: session.user.email }),
+          });
+        } catch {
+          // Cookie set may fail in some contexts
+        }
         router.push('/dashboard');
       } else if (event === 'USER_UPDATED') {
-        // Email confirmed
         router.push('/dashboard');
       }
     });

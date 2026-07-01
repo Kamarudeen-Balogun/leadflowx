@@ -96,13 +96,11 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
   }, [isOpen, fetchNotifications]);
 
   const markAllRead = async () => {
-    for (const n of notifications.filter((n) => !n.read)) {
-      await fetch("/api/notifications", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: n.id, read: true }),
-      });
-    }
+    await fetch("/api/notifications", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ markAllRead: true }),
+    });
     onRead?.();
     fetchNotifications();
   };

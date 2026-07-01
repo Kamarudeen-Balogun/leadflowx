@@ -80,6 +80,12 @@
 
 ## Remaining Work
 
+### Pre-Production Cleanup
+- [ ] Remove all debug console.log statements from production code
+- [ ] Remove sensitive data from logs (session cookies, tokens, passwords, user IDs)
+- [ ] Keep only error-level logging for production (console.error for failures)
+- [ ] Audit all API routes for debug logging
+
 ### Testing
 - [ ] Unit tests for AI agents (mock AI calls)
 - [ ] Integration tests for API endpoints

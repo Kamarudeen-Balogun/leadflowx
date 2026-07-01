@@ -67,6 +67,7 @@ export default function SettingsPage() {
   // Webhook URL state
   const [webhookSecret, setWebhookSecret] = useState('');
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [showWebhookDocs, setShowWebhookDocs] = useState(false);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -270,8 +271,128 @@ export default function SettingsPage() {
           ) : (
             <p className="text-xs text-text-secondary italic">Webhook URL will appear here after your account is set up.</p>
           )}
-        </GlassCard>
-        <GlassCard>
+
+          {/* Webhook docs toggle */}
+          {webhookSecret && (
+            <div className="mt-4 pt-4 border-t border-border-subtle">
+              <button
+                onClick={() => setShowWebhookDocs(!showWebhookDocs)}
+                className="flex items-center gap-1.5 text-xs text-primary hover:text-primary-light transition-colors"
+              >
+                <span className="material-symbols-outlined text-sm">{showWebhookDocs ? "expand_more" : "chevron_right"}</span>
+                {showWebhookDocs ? "Hide" : "Show"} payload format & examples
+              </button>
+
+              {showWebhookDocs && (
+                <div className="mt-3 space-y-4 text-xs text-text-secondary">
+                  <p>Send a <code className="bg-bg-deep px-1.5 py-0.5 rounded text-primary-light font-mono">POST</code> request with <code className="bg-bg-deep px-1.5 py-0.5 rounded text-primary-light font-mono">Content-Type: application/json</code>. Only <code className="bg-bg-deep px-1.5 py-0.5 rounded text-primary-light font-mono">email</code> is required — all other fields are optional.</p>
+
+                  {/* Field reference */}
+                  <div>
+                    <p className="font-semibold text-text-primary mb-2">Accepted Fields</p>
+                    <div className="rounded-lg border border-border-subtle overflow-hidden">
+                      <table className="w-full text-left">
+                        <thead>
+                          <tr className="bg-bg-deep">
+                            <th className="px-3 py-1.5 font-semibold text-text-primary">Field</th>
+                            <th className="px-3 py-1.5 font-semibold text-text-primary">Required</th>
+                            <th className="px-3 py-1.5 font-semibold text-text-primary">Description</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border-subtle">
+                          {[
+                            { field: "email", required: true, desc: "Lead email address (must be unique)" },
+                            { field: "name", required: false, desc: "Full name" },
+                            { field: "phone", required: false, desc: "Phone number" },
+                            { field: "company", required: false, desc: "Company name" },
+                            { field: "title", required: false, desc: "Job title" },
+                            { field: "linkedin", required: false, desc: "LinkedIn profile URL" },
+                            { field: "location", required: false, desc: "City, state, or country" },
+                            { field: "companyWebsite", required: false, desc: "Company website URL" },
+                            { field: "company_website", required: false, desc: "Alias for companyWebsite" },
+                            { field: "bio", required: false, desc: "Short bio or description" },
+                            { field: "notes", required: false, desc: "Free-form notes" },
+                            { field: "industry", required: false, desc: "Industry sector" },
+                            { field: "companySize", required: false, desc: "Company size (e.g. '50-200')" },
+                            { field: "interests", required: false, desc: "Areas of interest" },
+                            { field: "campaignId", required: false, desc: "Campaign ID to associate" },
+                            { field: "source", required: false, desc: "Source label (see below)" },
+                          ].map((row) => (
+                            <tr key={row.field} className="bg-surface-container/30">
+                              <td className="px-3 py-1.5 font-mono text-primary-light">{row.field}</td>
+                              <td className="px-3 py-1.5">
+                                {row.required ? (
+                                  <span className="text-amber-400 font-semibold">required</span>
+                                ) : (
+                                  <span className="text-text-secondary">optional</span>
+                                )}
+                              </td>
+                              <td className="px-3 py-1.5">{row.desc}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Source values */}
+                  <div>
+                    <p className="font-semibold text-text-primary mb-1.5">Source Values</p>
+                    <p className="mb-2">Set <code className="bg-bg-deep px-1.5 py-0.5 rounded text-primary-light font-mono">source</code> to categorize where the lead came from. Defaults to <code className="bg-bg-deep px-1.5 py-0.5 rounded text-primary-light font-mono">WEBHOOK</code> if omitted.</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {["WEB_FORM", "CAMPAIGN", "LINKEDIN", "REFERRAL", "CONFERENCE", "COLD_OUTREACH", "WEBHOOK", "MAKE_COM", "API", "FACEBOOK_ADS", "INSTAGRAM_ADS", "GOOGLE_ADS", "LINKEDIN_ADS", "CHAT_WIDGET", "EMAIL_INBOUND", "LINKEDIN_ORGANIC"].map((s) => (
+                        <code key={s} className="px-1.5 py-0.5 rounded bg-bg-deep text-text-secondary font-mono text-[10px]">{s}</code>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Example payload */}
+                  <div>
+                    <p className="font-semibold text-text-primary mb-1.5">Example Payload</p>
+                    <pre className="bg-bg-deep border border-border-subtle rounded-lg p-3 overflow-x-auto text-[11px] leading-relaxed font-mono text-text-secondary">{`{
+  "email": "jane@acme.com",
+  "name": "Jane Doe",
+  "company": "Acme Corp",
+  "title": "VP of Marketing",
+  "phone": "+1234567890",
+  "linkedin": "https://linkedin.com/in/janedoe",
+  "location": "San Francisco, CA",
+  "companyWebsite": "https://acme.com",
+  "industry": "SaaS",
+  "source": "WEBHOOK"
+}`}</pre>
+                  </div>
+
+                  {/* cURL example */}
+                  <div>
+                    <p className="font-semibold text-text-primary mb-1.5">cURL Example</p>
+                    <pre className="bg-bg-deep border border-border-subtle rounded-lg p-3 overflow-x-auto text-[11px] leading-relaxed font-mono text-text-secondary">{`curl -X POST ${typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/${webhookSecret}` : "YOUR_WEBHOOK_URL"} \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "email": "jane@acme.com",
+    "name": "Jane Doe",
+    "company": "Acme Corp",
+    "source": "WEBHOOK"
+  }'`}</pre>
+                  </div>
+
+                  {/* Response format */}
+                  <div>
+                    <p className="font-semibold text-text-primary mb-1.5">Response</p>
+                    <pre className="bg-bg-deep border border-border-subtle rounded-lg p-3 overflow-x-auto text-[11px] leading-relaxed font-mono text-text-secondary">{`// New lead
+{ "status": "created", "leadId": "clx...", "source": "WEBHOOK" }
+
+// Duplicate (merged into existing lead)
+{ "status": "merged", "leadId": "clx...", "updatedFields": ["title", "company"] }
+
+// Duplicate rejected (existing lead in advanced stage)
+{ "status": "duplicate_rejected", "matchedLeadId": "clx..." }`}</pre>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </GlassCard>        <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-lg">person</span>
             Profile

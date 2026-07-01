@@ -56,7 +56,7 @@ interface SequenceEmail {
   stepNumber: number;
   subject: string;
   body: string;
-  status: "draft" | "scheduled" | "ready" | "sent" | "cancelled";
+  status: "draft" | "scheduled" | "ready" | "sent" | "cancelled" | "failed";
   scheduledDate: string;
 }
 
@@ -159,6 +159,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [outreachEditSubject, setOutreachEditSubject] = useState("");
   const [outreachEditBody, setOutreachEditBody] = useState("");
   const [savingOutreach, setSavingOutreach] = useState(false);
+  const [outreachSent, setOutreachSent] = useState(false);
+  const [regeneratingOutreach, setRegeneratingOutreach] = useState(false);
 
   // Interval editing state
   const [editingInterval, setEditingInterval] = useState(false);
@@ -201,6 +203,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       if (!res.ok) throw new Error("Failed to fetch lead");
       const data = await res.json();
       setLead(data);
+      // Set closed state from pipeline stage
+      const isClosed = data.pipelineStage === "CLOSED_WON" || data.pipelineStage === "CLOSED_LOST";
+      setLeadClosed(isClosed);
+      setClosedOutcome(data.pipelineStage === "CLOSED_WON" ? "won" : data.pipelineStage === "CLOSED_LOST" ? "lost" : null);
       setOutreachEditSubject(data.outreachSubject || "");
       setOutreachEditBody(data.outreachBody || "");
       setEditData({
@@ -357,19 +363,24 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     }
   };
 
-  const handleSendEmail = () => {
-    // Fetch email accounts if not already loaded
+  const handleSendEmail = async () => {
+    // Ensure email accounts are loaded before opening modal
     if (emailAccounts.length === 0) {
-      fetch("/api/email-accounts")
-        .then((res) => (res.ok ? res.json() : []))
-        .then((data) => {
+      try {
+        const res = await fetch("/api/email-accounts");
+        if (res.ok) {
+          const data = await res.json();
           const accts = Array.isArray(data) ? data : [];
           setEmailAccounts(accts);
           if (accts.length > 0) {
             setSelectedAccount(accts[0].id);
           }
-        })
-        .catch(() => {});
+        }
+      } catch {
+        // silently fail — modal will show empty state
+      }
+    } else if (!selectedAccount && emailAccounts.length > 0) {
+      setSelectedAccount(emailAccounts[0].id);
     }
     setShowEngageModal(true);
   };
@@ -386,15 +397,19 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
     setSendingEmail(true);
     try {
-      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+      // Build HTML body from the outreach draft
+      const htmlBody = lead.outreachBody
+        ? `<p>${lead.outreachBody.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`
+        : "";
+
+      const res = await fetch(`/api/leads/${resolved.id}/send-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          templateStyle: selectedStyle,
+          subject: lead.outreachSubject || "Outreach",
+          htmlBody,
           emailAccountId: selectedAccount,
-          intervalValue: 2,
-          intervalUnit: "days",
-          useAI: true,
+          templateStyle: selectedStyle,
         }),
       });
 
@@ -405,6 +420,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
       setToast({ message: `Email sent to ${lead.email}`, icon: "send", variant: "success" });
       setShowEngageModal(false);
+      setOutreachSent(true);
     } catch (err: any) {
       setToast({ message: err.message || "Failed to send email", icon: "error", variant: "info" });
     } finally {
@@ -429,6 +445,33 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: "Failed to save outreach", icon: "error", variant: "info" });
     } finally {
       setSavingOutreach(false);
+    }
+  };
+
+  const handleRegenerateOutreach = async () => {
+    setRegeneratingOutreach(true);
+    try {
+      const res = await fetch("/api/agents/draft", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: resolved.id }),
+      });
+      if (!res.ok) throw new Error("Failed to regenerate");
+      const data = await res.json();
+      setOutreachEditSubject(data.subject || "");
+      setOutreachEditBody(data.body || "");
+      setOutreachSent(false);
+      // Refresh lead data
+      const leadRes = await fetch(`/api/leads/${resolved.id}`);
+      if (leadRes.ok) {
+        const leadData = await leadRes.json();
+        setLead(leadData);
+      }
+      setToast({ message: "Outreach regenerated", icon: "auto_awesome", variant: "ai" });
+    } catch (err) {
+      setToast({ message: "Failed to regenerate outreach", icon: "error", variant: "info" });
+    } finally {
+      setRegeneratingOutreach(false);
     }
   };
 
@@ -464,6 +507,23 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: "Failed to close lead", icon: "error", variant: "info" });
     } finally {
       setIsClosing(false);
+    }
+  };
+
+  const handleReopenLead = async () => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pipelineStage: "INBOUND" }),
+      });
+      if (!res.ok) throw new Error("Failed to reopen lead");
+      setLeadClosed(false);
+      setClosedOutcome(null);
+      fetchLead();
+      setToast({ message: "Lead reopened — moved back to Inbound", icon: "replay", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to reopen lead", icon: "error", variant: "info" });
     }
   };
 
@@ -610,6 +670,21 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: "Email sent successfully", icon: "send", variant: "success" });
     } catch {
       setToast({ message: "Failed to send email", icon: "error", variant: "info" });
+    }
+  };
+
+  const handleRetrySequenceEmail = async (emailId: string) => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailId, action: "retry" }),
+      });
+      if (!res.ok) throw new Error("Failed to retry email");
+      await fetchSequence();
+      setToast({ message: "Email retry sent successfully", icon: "replay", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to retry email", icon: "error", variant: "info" });
     }
   };
 
@@ -826,31 +901,35 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </>
           ) : (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)} title="Check email responses">
+              <Button variant="secondary" size="sm" onClick={() => setShowResponses(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Check email responses"}>
                 <span className="material-symbols-outlined text-sm">mail</span>
                 <span className="hidden sm:inline">Responses</span>
               </Button>
-              <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)} title="Send outreach email">
+              <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Send outreach email"}>
                 <span className="material-symbols-outlined text-sm">send</span>
                 <span className="hidden sm:inline">Reach Out</span>
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)} title="Edit lead details">
+              <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Edit lead details"}>
                 <span className="material-symbols-outlined text-sm">edit</span>
                 <span className="hidden sm:inline">Edit</span>
               </Button>
-              <Button variant="primary" size="sm" onClick={handleApproveDraft} disabled={isDraftApproved} title={isDraftApproved ? "Draft already approved" : "Approve AI-generated draft"}>
-                <span className="material-symbols-outlined text-sm">{isDraftApproved ? "check_circle" : "robot_2"}</span>
-                <span className="hidden sm:inline">{isDraftApproved ? "Approved" : "Approve Draft"}</span>
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} disabled={leadClosed} title={leadClosed ? "Lead already closed" : "Close this lead"}>
-                <span className="material-symbols-outlined text-sm">{leadClosed ? "check_circle" : "close"}</span>
-                <span className="hidden sm:inline">{leadClosed ? "Closed" : "Close"}</span>
-              </Button>
+              {leadClosed ? (
+                <Button variant="primary" size="sm" onClick={handleReopenLead} title="Move this lead back to the active pipeline">
+                  <span className="material-symbols-outlined text-sm">replay</span>
+                  <span className="hidden sm:inline">Reopen</span>
+                </Button>
+              ) : (
+                <Button variant="secondary" size="sm" onClick={() => setShowCloseModal(true)} title="Close this lead">
+                  <span className="material-symbols-outlined text-sm">close</span>
+                  <span className="hidden sm:inline">Close</span>
+                </Button>
+              )}
               <button
                 type="button"
                 onClick={openDeleteModal}
                 title="Delete this lead"
-                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-2 sm:px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50 shrink-0"
+                className="inline-flex items-center gap-1.5 sm:gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-2 sm:px-3 py-1.5 text-xs bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 hover:border-red-500/50 shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled={leadClosed}
               >
                 <span className="material-symbols-outlined text-sm">delete</span>
                 <span className="hidden sm:inline">Delete</span>
@@ -885,6 +964,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       )}
 
       {/* Profile Header */}
+      <div className={leadClosed && closedOutcome === "lost" ? "opacity-40 pointer-events-none select-none" : ""}>
       <div className="glass-card rounded-xl p-3 sm:p-5 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 sm:w-64 sm:h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
         <div className="flex items-center gap-3 sm:gap-5 relative z-10">
@@ -1154,7 +1234,26 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     <span className="material-symbols-outlined text-secondary">auto_awesome</span>
                     AI Context Summary
                   </h3>
-                  <span className="text-xs font-semibold px-2 py-1 rounded bg-secondary/20 text-secondary-light border border-secondary/30">Live Analysis</span>
+                  <div className="flex items-center gap-2">
+                    {!isDraftApproved && (
+                      <Button variant="primary" size="sm" onClick={handleApproveDraft} title="Moves this lead to 'Ready for Human' stage for personal follow-up">
+                        <span className="material-symbols-outlined text-sm">robot_2</span>
+                        <span className="hidden sm:inline">Approve Draft</span>
+                      </Button>
+                    )}
+                    {isDraftApproved && (
+                      <span className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded bg-tertiary/20 text-tertiary border border-tertiary/30">
+                        <span className="material-symbols-outlined text-sm">check_circle</span>
+                        Approved
+                      </span>
+                    )}
+                    <div className="group relative">
+                      <span className="material-symbols-outlined text-sm text-text-secondary/60 hover:text-text-primary cursor-help transition-colors">help</span>
+                      <div className="absolute right-0 top-full mt-1 w-56 p-2.5 rounded-lg bg-surface-container-high border border-border-subtle shadow-xl text-xs text-text-secondary opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+                        Approving the draft moves this lead to the <strong className="text-text-primary">Ready for Human</strong> stage, signaling it&apos;s ready for personal follow-up.
+                      </div>
+                    </div>
+                  </div>
                 </div>
                 <p className="text-base text-text-primary leading-relaxed bg-bg-deep/40 p-4 rounded-lg border border-secondary/20 backdrop-blur-sm">
                   {lead.aiContextSummary}
@@ -1189,15 +1288,28 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 Suggested Outreach
               </h3>
               <div className="flex gap-2">
-                <button className="p-1.5 rounded-lg hover:bg-surface-container text-text-secondary hover:text-primary transition-colors cursor-pointer" title="Regenerate">
-                  <span className="material-symbols-outlined text-sm">refresh</span>
+                <button
+                  onClick={handleRegenerateOutreach}
+                  disabled={regeneratingOutreach}
+                  className="p-1.5 rounded-lg hover:bg-surface-container text-text-secondary hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
+                  title="Regenerate"
+                >
+                  <span className={`material-symbols-outlined text-sm ${regeneratingOutreach ? "animate-spin" : ""}`}>refresh</span>
                 </button>
                 <button className="p-1.5 rounded-lg hover:bg-surface-container text-text-secondary hover:text-primary transition-colors cursor-pointer" title="Settings">
                   <span className="material-symbols-outlined text-sm">tune</span>
                 </button>
               </div>
             </div>
-            {lead.outreachSubject && lead.outreachBody ? (
+            {outreachSent ? (
+              <div className="p-8 flex-1 flex items-center justify-center">
+                <div className="text-center">
+                  <span className="material-symbols-outlined text-5xl text-tertiary mb-3 block">check_circle</span>
+                  <p className="text-base font-semibold text-text-primary mb-1">Outreach Email Sent</p>
+                  <p className="text-sm text-text-secondary">This email has been delivered. Generate a new draft to send another.</p>
+                </div>
+              </div>
+            ) : lead.outreachSubject && lead.outreachBody ? (
               <>
                 <div className="p-5 flex-1 flex flex-col gap-4">
                   <div className="flex flex-col gap-1.5">
@@ -1624,6 +1736,12 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                             Send Now
                           </Button>
                         )}
+                        {email.status === "failed" && (
+                          <Button variant="secondary" size="sm" onClick={() => handleRetrySequenceEmail(email.id)} className="text-red-400 border-red-400/30 hover:bg-red-500/10">
+                            <span className="material-symbols-outlined text-sm">replay</span>
+                            Retry
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </React.Fragment>
@@ -1768,6 +1886,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             />
           )}
         </div>
+      </div>
       </div>
     </div>
   );

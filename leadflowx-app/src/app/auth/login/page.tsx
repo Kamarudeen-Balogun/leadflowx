@@ -33,14 +33,27 @@ export default function LoginPage() {
     setLoading(true);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error, data } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
       setError(error.message);
       setLoading(false);
-    } else {
+    } else if (data.user) {
+      // Set the app session cookie so getAuthContext() works
+      try {
+        await fetch('/api/auth/set-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: data.user.id, email: data.user.email }),
+        });
+      } catch {
+        // Cookie set may fail in some contexts, continue anyway
+      }
       router.push('/dashboard');
       router.refresh();
+    } else {
+      setError('Login failed — no user returned');
+      setLoading(false);
     }
   };
 

@@ -8,7 +8,7 @@ interface CreateNotificationInput {
   leadId?: string | null;
   data?: Record<string, unknown> | null;
   sendTelegram?: boolean;
-  organizationId?: string;
+  organizationId: string;
 }
 
 export async function createNotification(input: CreateNotificationInput) {

@@ -334,6 +334,9 @@ model EmailAccount {
   imapPort        Int?
   imapUser        String?
   imapPass        String?
+  oauthToken      String?  // Encrypted Gmail OAuth access token
+  oauthRefreshToken String? // Encrypted Gmail OAuth refresh token
+  oauthTokenExpiry DateTime? // When the access token expires
   isActive        Boolean  @default(true)
   isDefault       Boolean  @default(false)
   dailyLimit      Int      @default(500)
