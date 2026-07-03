@@ -40,6 +40,7 @@ interface LeadData {
   notes: string | null;
   interests: string | null;
   companyWebsite: string | null;
+  earnings: number | null;
   organization: {
     id: string;
     name: string;
@@ -126,6 +127,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [isClosing, setIsClosing] = useState(false);
   const [leadClosed, setLeadClosed] = useState(false);
   const [closedOutcome, setClosedOutcome] = useState<"won" | "lost" | null>(null);
+  const [closedEarnings, setClosedEarnings] = useState<number | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteStep, setDeleteStep] = useState<1 | 2>(1);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -215,6 +217,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       const isClosed = data.pipelineStage === "CLOSED_WON" || data.pipelineStage === "CLOSED_LOST";
       setLeadClosed(isClosed);
       setClosedOutcome(data.pipelineStage === "CLOSED_WON" ? "won" : data.pipelineStage === "CLOSED_LOST" ? "lost" : null);
+      setClosedEarnings(data.earnings ?? null);
       setOutreachEditSubject(data.outreachSubject || "");
       setOutreachEditBody(data.outreachBody || "");
       setEditData({
@@ -505,8 +508,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         }),
       });
       if (!res.ok) throw new Error("Failed to close lead");
+      const responseData = await res.json();
       setLeadClosed(true);
       setClosedOutcome(closeOutcome);
+      setClosedEarnings(responseData.earnings ?? (closeOutcome === "won" ? Number(closeEarnings) || 0 : null));
       setShowCloseModal(false);
       setCloseOutcome(null);
       setCloseEarnings("");
@@ -963,7 +968,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </p>
             <p className="text-xs opacity-80">
               {closedOutcome === "won"
-                ? `Earnings: $${Number(closeEarnings || 0).toLocaleString()} USD`
+                ? `Earnings: $${Number(closedEarnings || 0).toLocaleString()} USD`
                 : "This lead was marked as lost."}
             </p>
           </div>

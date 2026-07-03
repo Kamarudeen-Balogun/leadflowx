@@ -177,7 +177,6 @@ export async function POST(request: NextRequest) {
     if (campaign) {
       validCampaignId = campaignId;
     } else {
-      console.log(`[Webhook] campaignId "${campaignId}" not found in DB, skipping`);
     }
   }
 

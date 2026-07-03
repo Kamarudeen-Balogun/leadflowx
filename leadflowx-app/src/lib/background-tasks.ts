@@ -7,13 +7,9 @@ let emailListenerInterval: NodeJS.Timeout | null = null;
 export function startBackgroundTasks() {
   // Process email sequences every 60 seconds
   if (!sequenceInterval) {
-    console.log('[Background] Starting sequence processor (every 60s)');
     sequenceInterval = setInterval(async () => {
       try {
-        const stats = await processSequences();
-        if (stats.sent > 0) {
-          console.log(`[Background] Sequence processor: sent ${stats.sent} emails`);
-        }
+        await processSequences();
       } catch (err) {
         console.error('[Background] Sequence processor error:', err);
       }
@@ -22,13 +18,9 @@ export function startBackgroundTasks() {
 
   // Check email replies every 5 minutes
   if (!emailListenerInterval) {
-    console.log('[Background] Starting email reply listener (every 5min)');
     emailListenerInterval = setInterval(async () => {
       try {
-        const stats = await checkEmailReplies();
-        if (stats.replies > 0) {
-          console.log(`[Background] Email listener: checked ${stats.checked}, found ${stats.replies} replies`);
-        }
+        await checkEmailReplies();
       } catch (err) {
         console.error('[Background] Email listener error:', err);
       }

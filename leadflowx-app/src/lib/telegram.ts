@@ -35,13 +35,11 @@ async function getChatIds(): Promise<string[]> {
 
 export async function sendTelegramNotification(notification: TelegramNotification): Promise<boolean> {
   if (!TELEGRAM_BOT_TOKEN) {
-    console.log("[Telegram] Not configured — skipping notification");
     return false;
   }
 
   const chatIds = await getChatIds();
   if (chatIds.length === 0) {
-    console.log("[Telegram] No chat IDs configured — skipping notification");
     return false;
   }
 

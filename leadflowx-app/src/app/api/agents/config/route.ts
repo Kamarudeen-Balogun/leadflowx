@@ -51,7 +51,6 @@ export async function PUT(request: NextRequest) {
   let autoRunResult = null;
   if (config.enabled) {
     try {
-      console.log(`[AgentConfig] Agent ${agentType} enabled — triggering auto-run`);
       autoRunResult = await executeAgent(agentType, auth.organizationId);
       await prisma.agentConfig.update({
         where: { agentType_organizationId: { agentType, organizationId: auth.organizationId } },

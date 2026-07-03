@@ -70,7 +70,6 @@ async function checkGmailOAuthReplies(accountId: string): Promise<{ checked: num
 async function checkAccountReplies(account: EmailAccount): Promise<{ checked: number; replies: number }> {
   // Skip accounts without IMAP credentials
   if (!account.imapHost || !account.imapPass) {
-    console.log(`[EmailListener] Skipping ${account.email} — no IMAP credentials configured`);
     return { checked: 0, replies: 0 };
   }
 

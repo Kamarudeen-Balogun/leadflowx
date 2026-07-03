@@ -93,8 +93,6 @@ export async function triggerAgentsForLead(leadId: string): Promise<void> {
       data: { aiProcessing: true },
     });
 
-    console.log(`[AutoRun] Triggering ${configs.length} agent(s) for lead ${leadId}`);
-
     for (const config of configs) {
       try {
         await executeAgent(config.agentType, config.organizationId || undefined);

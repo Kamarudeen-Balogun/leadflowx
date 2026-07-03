@@ -52,7 +52,6 @@ export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES):
         // Don't retry client errors (4xx) — they won't resolve with retries
         // Only retry on 5xx server errors or timeouts
         if (response.status >= 500 && attempt <= retries) {
-          console.log(`[AI] Attempt ${attempt} failed (${response.status}), retrying...`);
           await sleep(AI_RETRY_DELAY_MS * attempt);
           continue;
         }
@@ -64,7 +63,6 @@ export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES):
       if (content) return content;
 
       if (attempt <= retries) {
-        console.log(`[AI] Attempt ${attempt} returned empty, retrying...`);
         await sleep(AI_RETRY_DELAY_MS * attempt);
         continue;
       }
@@ -72,7 +70,6 @@ export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES):
       throw new Error("AI returned empty response after retries");
     } catch (error: any) {
       if (attempt <= retries && error.name !== "AbortError") {
-        console.log(`[AI] Attempt ${attempt} error: ${error.message}, retrying...`);
         await sleep(AI_RETRY_DELAY_MS * attempt);
         continue;
       }
@@ -188,7 +185,6 @@ ${leadData.notes ? `Notes: ${leadData.notes}` : ""}`,
     parsed = { needsMoreData: true, reason: "AI response parsing failed" };
   }
   if (!parsed.needsMoreData && parsed.contextSummary && parsed.contextSummary.length > 50) {
-    console.log(`[AI] Enrichment complete without crawling — AI had enough data`);
     return {
       contextSummary: parsed.contextSummary,
       signals: parsed.signals || [],
@@ -197,7 +193,6 @@ ${leadData.notes ? `Notes: ${leadData.notes}` : ""}`,
   }
 
   // AI needs more data — now crawl the website
-  console.log(`[AI] AI needs more data (${parsed.reason || "sparse data"}), crawling website...`);
 
   const domain = leadData.companyWebsite
     ? (leadData.companyWebsite.startsWith("http") ? leadData.companyWebsite : `https://${leadData.companyWebsite}`)

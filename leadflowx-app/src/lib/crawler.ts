@@ -177,10 +177,9 @@ async function checkModalHealth(): Promise<boolean> {
     const res = await fetch(`${MODAL_CRAWLER_URL}/health`, { signal: controller.signal });
     clearTimeout(timeout);
     modalHealthy = res.ok;
-    if (!res.ok) console.log("[Crawler] Modal health check failed — skipping Modal until next check");
+    if (!res.ok) { /* Modal health check failed — will retry next time */ }
   } catch {
     modalHealthy = false;
-    console.log("[Crawler] Modal unreachable — skipping Modal until next check");
   }
   return modalHealthy;
 }
@@ -197,9 +196,6 @@ export async function smartCrawl(url: string, company?: string): Promise<CrawlRe
     // Mark unhealthy if Modal failed — avoid hammering it
     modalHealthy = false;
     lastHealthCheck = 0; // Force re-check next time
-    console.log(`[Crawler] Modal failed (${modalResult.error}), using direct fetch fallback`);
-  } else {
-    console.log("[Crawler] Modal unhealthy, going straight to direct fetch");
   }
 
   const fallbackResult = await fallbackCompanyResearch(company || "", url);

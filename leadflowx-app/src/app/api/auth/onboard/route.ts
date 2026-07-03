@@ -81,7 +81,6 @@ export async function POST(request: NextRequest) {
 
   // Save profile settings (delete existing first to avoid conflicts)
   const webhookSecret = randomUUID().replace(/-/g, '');
-  console.log('[Onboard] Saving webhookSecret:', webhookSecret);
   
   // Delete any existing settings for this org
   await adminClient.from('app_settings').delete().eq('organizationId', org.id);
@@ -97,8 +96,6 @@ export async function POST(request: NextRequest) {
 
   if (settingsError) {
     console.error('[Onboard] Settings save error:', JSON.stringify(settingsError));
-  } else {
-    console.log('[Onboard] Settings saved successfully:', insertedData?.length, 'rows');
   }
 
   return NextResponse.json({ success: true, organizationId: org.id });
