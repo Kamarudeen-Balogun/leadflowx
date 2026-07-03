@@ -34,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     senderName: sequence.senderName,
     senderTitle: sequence.senderTitle,
     senderCompany: sequence.senderCompany,
-    emails: sequence.emails.map((e) => ({
+    emails: sequence.emails.map((e: any) => ({
       id: e.id,
       step: e.step,
       subject: e.subject,
@@ -140,7 +140,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     templateStyle: sequence.templateStyle,
     intervalValue: sequence.intervalValue,
     intervalUnit: sequence.intervalUnit,
-    emails: sequence.emails.map((e) => ({
+    emails: sequence.emails.map((e: any) => ({
       id: e.id, step: e.step, subject: e.subject, body: e.body, status: e.status,
       intervalValue: e.intervalValue, intervalUnit: e.intervalUnit, scheduledAt: e.scheduledAt?.toISOString(),
     })),
@@ -370,7 +370,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     senderName: updated!.senderName,
     senderTitle: updated!.senderTitle,
     senderCompany: updated!.senderCompany,
-    emails: updated!.emails.map((e) => ({
+    emails: updated!.emails.map((e: any) => ({
       id: e.id, step: e.step, subject: e.subject, body: e.body, htmlBody: e.htmlBody,
       status: e.status, intervalValue: e.intervalValue, intervalUnit: e.intervalUnit,
       scheduledAt: e.scheduledAt?.toISOString(), sentAt: e.sentAt?.toISOString(),

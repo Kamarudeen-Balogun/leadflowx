@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 // ── Auth & Organization ─────────────────────────────────────────────────────
@@ -32,12 +31,11 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users     User[]
-  leads     Lead[]
-  campaigns Campaign[]
-  websites  Website[]
+   users     User[]
+   leads     Lead[]
+   campaigns Campaign[]
 
-  @@map("organizations")
+   @@map("organizations")
 }
 
 model User {
@@ -415,46 +413,4 @@ model ProcessQueue {
   @@index([status])
   @@index([priority])
   @@map("process_queue")
-}
-
-// ── Website Builder ───────────────────────────────────────────────────────────
-
-model Website {
-  id            String   @id @default(cuid())
-  name          String   @map("name")
-  subdomain     String   @unique @map("subdomain")
-  description   String?  @map("description")
-  fields        String   @default("[]") @map("fields")
-  webhookUrl    String?  @map("webhook_url")
-  landingPage   String?  @map("landing_page")
-  status        String   @default("draft") @map("status")
-  publishedAt   DateTime? @map("published_at")
-  views         Int      @default(0) @map("views")
-  submissions   Int      @default(0) @map("submissions")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
-
-  organizationId String? @map("organization_id")
-  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
-  submissionLogs WebsiteSubmission[]
-
-  @@index([organizationId])
-  @@index([subdomain])
-  @@index([status])
-  @@map("websites")
-}
-
-model WebsiteSubmission {
-  id          String   @id @default(cuid())
-  websiteId   String   @map("website_id")
-  data        String   @map("data")
-  ipAddress   String?  @map("ip_address")
-  userAgent   String?  @map("user_agent")
-  createdAt   DateTime @default(now()) @map("created_at")
-
-  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
-
-  @@index([websiteId])
-  @@index([createdAt])
-  @@map("website_submissions")
 }

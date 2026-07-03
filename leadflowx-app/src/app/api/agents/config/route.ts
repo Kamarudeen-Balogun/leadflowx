@@ -13,8 +13,8 @@ export async function GET() {
     where: { organizationId: auth.organizationId },
   });
 
-  const result = AGENT_TYPES.map((type) => {
-    const config = configs.find((c) => c.agentType === type);
+const result = AGENT_TYPES.map((type) => {
+    const config = configs.find((c: any) => c.agentType === type);
     return {
       agentType: type,
       enabled: config?.enabled ?? false,

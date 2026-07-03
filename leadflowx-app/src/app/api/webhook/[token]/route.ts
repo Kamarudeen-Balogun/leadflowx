@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { LeadSource } from '@prisma/client';
 import {
   normalizeLeadData,
   mergeLeadData,
@@ -189,12 +190,13 @@ export async function POST(
   }, { status: 201 });
 }
 
-function mapToPrismaSource(sourceId: string): any {
-  const valid = [
-    'WEB_FORM', 'CAMPAIGN', 'LINKEDIN', 'REFERRAL', 'CONFERENCE',
-    'COLD_OUTREACH', 'WEBHOOK', 'MAKE_COM', 'API',
-    'FACEBOOK_ADS', 'INSTAGRAM_ADS', 'GOOGLE_ADS', 'LINKEDIN_ADS',
-    'CHAT_WIDGET', 'EMAIL_INBOUND', 'LINKEDIN_ORGANIC', 'OTHER',
-  ];
-  return valid.includes(sourceId) ? sourceId : 'WEBHOOK';
+const VALID_SOURCES: LeadSource[] = [
+  'WEB_FORM', 'CAMPAIGN', 'LINKEDIN', 'REFERRAL', 'CONFERENCE',
+  'COLD_OUTREACH', 'WEBHOOK', 'MAKE_COM', 'API',
+  'FACEBOOK_ADS', 'INSTAGRAM_ADS', 'GOOGLE_ADS', 'LINKEDIN_ADS',
+  'CHAT_WIDGET', 'EMAIL_INBOUND', 'LINKEDIN_ORGANIC', 'OTHER',
+];
+
+function mapToPrismaSource(sourceId: string): LeadSource {
+  return VALID_SOURCES.includes(sourceId as LeadSource) ? (sourceId as LeadSource) : 'WEBHOOK';
 }

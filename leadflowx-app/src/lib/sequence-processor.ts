@@ -45,12 +45,12 @@ export async function processSequences(): Promise<{
     const now = new Date();
 
     const nextEmail = sequence.emails.find(
-      (e) => e.status === 'ready' && e.scheduledAt && e.scheduledAt <= now,
+      (e: any) => e.status === 'ready' && e.scheduledAt && e.scheduledAt <= now,
     );
 
     if (!nextEmail) {
       const hasPending = sequence.emails.some(
-        (e) => e.status === 'ready' || e.status === 'draft',
+        (e: any) => e.status === 'ready' || e.status === 'draft',
       );
 
       if (!hasPending) {
@@ -78,9 +78,9 @@ export async function processSequences(): Promise<{
       stats.sent++;
 
       const sentStep = nextEmail.step;
-      const followingEmail = sequence.emails.find(
-        (e) => e.step === sentStep + 1 && e.status === 'draft',
-      );
+const followingEmail = sequence.emails.find(
+         (e: any) => e.step === sentStep + 1 && e.status === 'draft',
+       );
 
       if (followingEmail) {
         const intervalMs = getIntervalMs(
@@ -95,9 +95,9 @@ export async function processSequences(): Promise<{
           },
         });
       } else {
-        const allDone = sequence.emails.every(
-          (e) => e.step <= sentStep || e.status === 'cancelled',
-        );
+const allDone = sequence.emails.every(
+           (e: any) => e.step <= sentStep || e.status === 'cancelled',
+         );
         if (allDone) {
           await prisma.emailSequence.update({
             where: { id: sequence.id },

@@ -13,7 +13,7 @@ export async function GET() {
     where: { organizationId: auth.organizationId },
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json(accounts.map((a) => ({
+  return NextResponse.json(accounts.map((a: any) => ({
     ...a,
     smtpPass: a.smtpPass ? "••••••" : null,
     imapPass: a.imapPass ? "••••••" : null,

@@ -67,7 +67,7 @@ export async function processQueue(organizationId?: string) {
 
       if (batch.length === 0) break;
 
-      const promises = batch.map((item) => processOne(item).then((r) => {
+const promises = batch.map((item: any) => processOne(item).then((r) => {
         if (r.success) results.succeeded++;
         else results.failed++;
         results.processed++;
@@ -297,8 +297,8 @@ export async function retryFailed(organizationId?: string): Promise<{ retried: n
 
   if (failed.length === 0) return { retried: 0 };
 
-  await prisma.processQueue.updateMany({
-    where: { id: { in: failed.map((f) => f.id) } },
+await prisma.processQueue.updateMany({
+    where: { id: { in: failed.map((f: any) => f.id) } },
     data: { status: "pending", attempts: 0, lastError: null, completedAt: null, startedAt: null },
   });
 

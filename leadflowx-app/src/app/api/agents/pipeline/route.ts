@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { PipelineStage } from "@prisma/client";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
 import { createNotification } from "@/lib/notifications";
@@ -9,12 +10,13 @@ export async function GET(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const stage = request.nextUrl.searchParams.get("stage") || "INBOUND";
+  const stageParam = request.nextUrl.searchParams.get("stage") || "INBOUND";
+  const stage = stageParam as PipelineStage;
 
   const leads = await prisma.lead.findMany({
     where: {
       organizationId: auth.organizationId,
-      pipelineStage: stage as any,
+      pipelineStage: stage,
       unsubscribed: false,
       ...(stage === "INBOUND" ? { aiProcessing: true } : {}),
     },

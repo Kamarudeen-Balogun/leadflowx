@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { LeadSource } from "@prisma/client";
 import { triggerEnrichment } from "@/lib/make-webhooks";
 import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
 import { createNotification } from "@/lib/notifications";
@@ -250,12 +251,13 @@ export async function POST(request: NextRequest) {
 
 // ─── Map source ID to Prisma LeadSource enum ────────────────────────────────
 
-function mapToPrismaSource(sourceId: string): any {
-  const valid = [
-    "WEB_FORM", "CAMPAIGN", "LINKEDIN", "REFERRAL", "CONFERENCE",
-    "COLD_OUTREACH", "WEBHOOK", "MAKE_COM", "API",
-    "FACEBOOK_ADS", "INSTAGRAM_ADS", "GOOGLE_ADS", "LINKEDIN_ADS",
-    "CHAT_WIDGET", "EMAIL_INBOUND", "LINKEDIN_ORGANIC", "OTHER",
-  ];
-  return valid.includes(sourceId) ? sourceId : "WEBHOOK";
+const VALID_SOURCES: LeadSource[] = [
+  "WEB_FORM", "CAMPAIGN", "LINKEDIN", "REFERRAL", "CONFERENCE",
+  "COLD_OUTREACH", "WEBHOOK", "MAKE_COM", "API",
+  "FACEBOOK_ADS", "INSTAGRAM_ADS", "GOOGLE_ADS", "LINKEDIN_ADS",
+  "CHAT_WIDGET", "EMAIL_INBOUND", "LINKEDIN_ORGANIC", "OTHER",
+];
+
+function mapToPrismaSource(sourceId: string): LeadSource {
+  return VALID_SOURCES.includes(sourceId as LeadSource) ? (sourceId as LeadSource) : "WEBHOOK";
 }
