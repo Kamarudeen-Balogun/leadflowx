@@ -78,6 +78,30 @@
 
 ---
 
+## 🚧 In Progress / Recent Fixes
+
+### Email Sequence Interval Fix
+- [x] Fix email sending sequence interval defaulting to one day instead of 5 minutes
+  - Issue: Default interval was hardcoded to 2 days in multiple places
+  - Files fixed:
+    - `leadflowx-app/src/app/pipeline/page.tsx` - Changed from 2 days to 5 minutes
+    - `leadflowx-app/src/app/leads/[id]/page.tsx` - Changed default to 5 minutes
+    - `leadflowx-app/src/app/api/leads/[id]/sequence/route.ts` - Changed default to 5 minutes
+  - The `getIntervalMs` function in `sequence-processor.ts` already correctly handles minutes, hours, and days
+
+### Website Builder & Landing Page Generator
+- [x] Create WebsiteBuilderModal component with wizard flow
+- [x] Add Website and WebsiteSubmission models to database schema
+- [x] Create API endpoints for website management (GET, POST, PUT, DELETE)
+- [x] Create publish/unpublish API endpoint
+- [x] Create form submission API endpoint
+- [x] Create landing page component with dynamic subdomain routing
+- [x] Form builder with field mapping to webhook
+- [x] Landing page preview functionality
+- [x] Publish to subdomain functionality
+
+---
+
 ## Remaining Work
 
 ### Pre-Production Cleanup
@@ -98,17 +122,136 @@
 - [ ] Deployment guide (Vercel + Supabase setup)
 - [ ] Video walkthrough
 
-### Post-MVP Features
-- [ ] Advanced analytics dashboard
-- [ ] Custom agent creation
-- [ ] Calendar integration (scheduling)
+---
+
+## 🎯 Post-MVP Features (Prioritized)
+
+### 1. Website Builder & Landing Page Generator
+**Priority:** High - Enables non-technical users to generate leads
+
+- [ ] Create website builder feature
+- [ ] Allow users to generate simple interactive landing pages with:
+  - [ ] Icons, pictures, and visual elements
+  - [ ] Customizable layouts
+  - [ ] Brand color customization
+- [ ] Form builder that automatically connects to user's webhook
+- [ ] Form inputs automatically formatted to match webhook requirements
+- [ ] Compulsory fields: email and name (with validation)
+- [ ] Lead data immediately pushed to user's account when form is submitted
+- [ ] Support for multiple form field types:
+  - [ ] Text input
+  - [ ] Email input
+  - [ ] Phone input
+  - [ ] Dropdown/select
+  - [ ] Checkbox
+  - [ ] Radio buttons
+  - [ ] Textarea
+
+### 2. Automated Customer Journey Workflows
+**Priority:** High - Core value proposition for LeadFlowX
+
+- [ ] Create workflow templates for common business scenarios:
+  - [ ] **Gym Membership** (example use case):
+    - [ ] Sign-up → Welcome message from coach
+    - [ ] Subscription purchase → Move to VIP status
+    - [ ] Regular interval updates (tips, reminders)
+    - [ ] Subscription expiry reminder (1 month before)
+    - [ ] Post-expiry re-subscription message
+    - [ ] Status tracking: Regular → VIP → Regular
+  - [ ] **Real Estate**:
+    - [ ] Property inquiry → Initial response
+    - [ ] Follow-up sequence based on engagement
+    - [ ] Open house reminders
+    - [ ] Price drop notifications
+  - [ ] **E-commerce**:
+    - [ ] Cart abandonment → Recovery sequence
+    - [ ] Post-purchase → Thank you + review request
+    - [ ] Re-engagement for inactive customers
+  - [ ] **Consulting/Services**:
+    - [ ] Inquiry → Discovery call booking
+    - [ ] Follow-up with case studies
+    - [ ] Proposal sent → Nurturing sequence
+- [ ] Workflow automation engine:
+  - [ ] Trigger-based email sequences
+  - [ ] Status-based transitions
+  - [ ] Interval-based follow-ups
+  - [ ] Conditional logic (if/else branches)
+- [ ] Customer status management:
+  - [ ] Custom status definitions per user
+  - [ ] Auto-status updates based on actions
+  - [ ] Status-based segmentation
+
+### 3. Non-Technical User Lead Generation
+**Priority:** High - Remove technical barriers
+
+- [ ] Webhook-less lead ingestion:
+  - [ ] Embedded form code (JavaScript snippet)
+  - [ ] No coding required for integration
+  - [ ] Drag-and-drop form builder
+- [ ] Zapier/Make.com integration:
+  - [ ] Pre-built integrations
+  - [ ] One-click connection
+- [ ] Email-to-lead conversion:
+  - [ ] Forward leads to dedicated email address
+  - [ ] Auto-extract info from email body
+- [ ] Social media lead forms:
+  - [ ] Facebook/Instagram lead ads integration
+  - [ ] LinkedIn lead gen forms
+
+### 4. Advanced Analytics Dashboard
+**Priority:** Medium
+
+- [ ] Lead source analysis
+- [ ] Email open/click rates
+- [ ] Conversion funnel visualization
+- [ ] ROI tracking
+- [ ] Team performance metrics
+
+### 5. Custom Agent Creation
+**Priority:** Medium
+
+- [ ] AI agent configuration UI
+- [ ] Custom prompt templates
+- [ ] Agent behavior settings
+- [ ] Multi-agent workflows
+
+### 6. Calendar Integration
+**Priority:** Medium
+
+- [ ] Scheduling integration (Calendly-style)
+- [ ] Availability settings
+- [ ] Timezone handling
+- [ ] Calendar sync
+
+### 7. Communication Channel Expansion
+**Priority:** Medium
+
 - [ ] Slack/Teams notifications
-- [ ] Email template editor
-- [ ] A/B testing for email sequences
-- [ ] CRM integrations (Salesforce, HubSpot)
-- [ ] LinkedIn automation
-- [ ] Call tracking
-- [ ] Website builder feature
+- [ ] SMS notifications
+- [ ] WhatsApp integration
+- [ ] Push notifications
+
+### 8. Email Template Editor
+**Priority:** Medium
+
+- [ ] Visual email builder
+- [ ] Template library
+- [ ] Personalization variables
+- [ ] A/B testing support
+
+### 9. CRM Integrations
+**Priority:** Low
+
+- [ ] Salesforce integration
+- [ ] HubSpot integration
+- [ ] Zoho CRM integration
+
+### 10. LinkedIn Automation
+**Priority:** Low
+
+- [ ] Connection requests
+- [ ] InMail automation
+- [ ] Profile scraping
 
 ---
 
@@ -176,12 +319,140 @@ npx tsx scripts/capture-screenshots.ts  # Capture page screenshots
 
 ## Project Stats
 
-- **Total Features:** 60+
-- **API Endpoints:** 28
-- **Database Tables:** 14
+- **Total Features:** 65+
+- **API Endpoints:** 34
+- **Database Tables:** 16 (added Website, WebsiteSubmission)
 - **Source Types:** 10
-- **Lines of Code:** ~18,000
+- **Lines of Code:** ~20,000
 
 ---
 
-*Last updated: June 27, 2026*
+## Website Builder API Reference
+
+### Endpoints
+
+#### GET /api/websites
+Get all websites for the current organization.
+
+**Headers:**
+- `x-organization-id`: Organization ID
+
+**Response (200):**
+```json
+[
+  {
+    "id": "cmq...",
+    "name": "Contact Form",
+    "subdomain": "contact",
+    "description": "Contact us form",
+    "fields": "[...]",
+    "webhookUrl": "https://...",
+    "status": "draft",
+    "views": 0,
+    "submissions": 0,
+    "createdAt": "2026-07-02T...",
+    "updatedAt": "2026-07-02T..."
+  }
+]
+```
+
+#### POST /api/websites
+Create a new website.
+
+**Body:**
+```json
+{
+  "name": "Contact Form",
+  "subdomain": "contact",
+  "description": "Contact us form",
+  "fields": [...],
+  "webhookUrl": "https://...",
+  "status": "draft"
+}
+```
+
+#### POST /api/websites/publish
+Publish a website to its subdomain.
+
+**Body:**
+```json
+{
+  "id": "cmq...",
+  "subdomain": "contact"
+}
+```
+
+#### POST /api/websites/submit
+Submit form data to a published website.
+
+**Body:**
+```json
+{
+  "websiteId": "cmq...",
+  "data": {
+    "name": "John Doe",
+    "email": "john@example.com",
+    "company": "Acme Corp"
+  }
+}
+```
+
+#### GET /api/websites/submit?subdomain=contact
+Get form configuration for a published website.
+
+---
+
+## Website Builder Modal Usage
+
+```tsx
+import { WebsiteBuilderModal } from "@/components/ui/WebsiteBuilderModal";
+
+export default function Page() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  return (
+    <>
+      <Button onClick={() => setIsModalOpen(true)}>Create Website</Button>
+      <WebsiteBuilderModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={(website) => console.log("Saved:", website)}
+      />
+    </>
+  );
+}
+```
+
+---
+
+## Database Schema
+
+### Website Table
+| Column | Type | Description |
+|--------|------|-------------|
+| id | String | Primary key (cuid) |
+| name | String | Website name |
+| subdomain | String | Unique subdomain |
+| description | String? | Website description |
+| fields | String | JSON array of form fields |
+| webhookUrl | String? | Webhook URL |
+| status | String | draft/published |
+| publishedAt | DateTime? | When published |
+| views | Int | Page views count |
+| submissions | Int | Form submissions count |
+| createdAt | DateTime | Creation timestamp |
+| updatedAt | DateTime | Last update timestamp |
+
+### WebsiteSubmission Table
+| Column | Type | Description |
+|--------|------|-------------|
+| id | String | Primary key (cuid) |
+| websiteId | String | Foreign key to Website |
+| data | String | JSON form data |
+| ipAddress | String? | Visitor IP |
+| userAgent | String? | Browser user agent |
+| createdAt | DateTime | Submission timestamp |
+
+---
+
+*Last updated: July 2, 2026*

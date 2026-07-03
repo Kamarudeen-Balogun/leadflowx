@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
-  const { subject, htmlBody, emailAccountId, templateStyle = "professional" } = body;
+  const { subject, htmlBody, emailAccountId, templateStyle = "professional", senderName, senderTitle, senderCompany } = body;
 
   if (!subject) return NextResponse.json({ error: "subject is required" }, { status: 400 });
   if (!htmlBody) return NextResponse.json({ error: "htmlBody is required" }, { status: 400 });
@@ -38,9 +38,23 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     html,
     accountId: emailAccountId,
     leadId: lead.id,
+    senderName,
+    senderTitle,
+    senderCompany,
+    templateStyle,
   });
 
   if (result.success) {
+    // Clear outreach draft after sending
+    await prisma.lead.update({
+      where: { id: lead.id },
+      data: {
+        outreachSubject: null,
+        outreachBody: null,
+        outreachConfidence: null,
+      },
+    });
+
     return NextResponse.json({
       success: true,
       messageId: result.messageId,

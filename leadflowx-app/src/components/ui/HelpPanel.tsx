@@ -51,17 +51,6 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/ai-agents",
     docsLabel: "AI Agents Guide",
   },
-  "/duplicates": {
-    title: "Duplicates",
-    description: "Review and manage duplicate lead detections.",
-    tips: [
-      "Duplicates are detected automatically when leads with the same email arrive",
-      "Leads in advanced stages (High Intent+) reject new duplicates",
-      "Early-stage leads merge new data automatically",
-    ],
-    docsLink: "/docs/faq",
-    docsLabel: "FAQ — Deduplication",
-  },
   "/email-setup": {
     title: "Email Setup",
     description: "Configure SMTP/IMAP for outreach and reply detection.",

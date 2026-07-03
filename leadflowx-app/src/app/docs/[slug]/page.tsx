@@ -648,10 +648,10 @@ function FAQ() {
       q: "What AI provider does LeadFlowX use?",
       a: "LeadFlowX uses a managed AI backend that handles enrichment, intent scoring, and outreach drafting. The platform takes care of all AI configuration — you just focus on your leads.",
     },
-    {
-      q: "How does deduplication work?",
-      a: "Leads are deduplicated by email. If a duplicate arrives and the existing lead is in an early stage (Inbound, AI Qualifying), the data is merged. If the existing lead is in High Intent or Ready for Human, the duplicate is rejected and sent to the Duplicates page.",
-    },
+      {
+        q: "How does deduplication work?",
+        a: "Leads are deduplicated by email. If a duplicate arrives and the existing lead is in an early stage (Inbound, AI Qualifying), the data is merged. If the existing lead is in High Intent or Ready for Human, the duplicate is rejected and shown in the Pipeline page's Duplicates modal.",
+      },
     {
       q: "Why did my agent run fail?",
       a: "Make sure the agent is enabled in the config. If it's enabled and still failing, check that your AI service is reachable. You can also retry failed leads using the 'Retry Failed' button in the queue.",

@@ -1,6 +1,6 @@
 interface StatusBadgeProps {
   label: string;
-  color: "green" | "purple" | "blue" | "red" | "gray";
+  color: "green" | "purple" | "blue" | "red" | "gray" | "amber";
 }
 
 export function StatusBadge({ label, color }: StatusBadgeProps) {
@@ -10,6 +10,7 @@ export function StatusBadge({ label, color }: StatusBadgeProps) {
     blue: "bg-primary/15 text-primary-light",
     red: "bg-red-500/15 text-red-300",
     gray: "bg-surface-container-highest text-text-secondary",
+    amber: "bg-amber-500/15 text-amber-400",
   };
 
   return (

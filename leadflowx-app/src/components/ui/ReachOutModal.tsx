@@ -18,15 +18,21 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
   const [selectedStyle, setSelectedStyle] = useState("professional");
   const [selectedAccount, setSelectedAccount] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [senderName, setSenderName] = useState("");
+  const [senderTitle, setSenderTitle] = useState("");
+  const [senderCompany, setSenderCompany] = useState("");
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
 
   const styles = [
-    { id: "professional", name: "Professional", color: "#3B82F6" },
-    { id: "minimal", name: "Minimal", color: "#6B7280" },
-    { id: "bold", name: "Bold", color: "#EF4444" },
-    { id: "elegant", name: "Elegant", color: "#8B5CF6" },
-    { id: "friendly", name: "Friendly", color: "#10B981" },
+    { id: "professional", name: "Professional", color: "#1e40af" },
+    { id: "minimal", name: "Minimal", color: "#0f172a" },
+    { id: "bold", name: "Bold", color: "#b91c1c" },
+    { id: "elegant", name: "Elegant", color: "#0f0f1a" },
+    { id: "friendly", name: "Friendly", color: "#059669" },
+    { id: "modern", name: "Modern", color: "#1e1b4b" },
+    { id: "creative", name: "Creative", color: "#db2777" },
+    { id: "trust", name: "Trust", color: "#0c4a6e" },
   ];
 
   useEffect(() => {
@@ -91,6 +97,9 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
           htmlBody,
           emailAccountId: selectedAccount,
           templateStyle: selectedStyle,
+          senderName,
+          senderTitle,
+          senderCompany,
         }),
       });
 
@@ -100,7 +109,10 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
       }
 
       setToast({ message: "Email sent successfully!", icon: "send", variant: "success" });
-      setTimeout(onSent, 1500);
+      setTimeout(() => {
+        onSent();
+        onClose();
+      }, 1500);
     } catch (err: any) {
       setToast({ message: err.message || "Failed to send email", icon: "error", variant: "info" });
     } finally {
@@ -208,6 +220,34 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
             </select>
           </div>
         )}
+
+        {/* Sender Details */}
+        <div className="mb-4">
+          <label className="text-xs text-text-secondary font-semibold mb-2 block">Sender Details (Optional)</label>
+          <div className="grid grid-cols-3 gap-2">
+            <input
+              type="text"
+              placeholder="Sender name"
+              value={senderName}
+              onChange={(e) => setSenderName(e.target.value)}
+              className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+            />
+            <input
+              type="text"
+              placeholder="Title"
+              value={senderTitle}
+              onChange={(e) => setSenderTitle(e.target.value)}
+              className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+            />
+            <input
+              type="text"
+              placeholder="Company"
+              value={senderCompany}
+              onChange={(e) => setSenderCompany(e.target.value)}
+              className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+            />
+          </div>
+        </div>
 
         {/* Actions */}
         <div className="flex gap-3 pt-2">

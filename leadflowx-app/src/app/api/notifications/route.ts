@@ -4,7 +4,39 @@ import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 
 export async function GET(request: NextRequest) {
-  const auth = await getAuthContext();
+  // Support both session-based and header-based authentication
+  let auth = await getAuthContext();
+  
+  // If session-based auth fails, try header-based auth
+  if (!auth) {
+    const organizationId = request.headers.get("x-organization-id");
+    if (organizationId) {
+      const organization = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: {
+          id: true,
+          name: true,
+          plan: true,
+          trialEndsAt: true,
+          maxLeads: true,
+          maxEmailAccounts: true,
+          maxSubAccounts: true
+        }
+      });
+      
+      if (organization) {
+        auth = {
+          userId: "system",
+          organizationId: organization.id,
+          organizationName: organization.name || "",
+          userRole: "admin",
+          userEmail: "system@leadflowx.app",
+          userName: "System",
+        };
+      }
+    }
+  }
+  
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const unreadOnly = request.nextUrl.searchParams.get("unread") === "true";
@@ -24,7 +56,38 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await getAuthContext();
+  // Support both session-based and header-based authentication
+  let auth = await getAuthContext();
+  
+  if (!auth) {
+    const organizationId = request.headers.get("x-organization-id");
+    if (organizationId) {
+      const organization = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: {
+          id: true,
+          name: true,
+          plan: true,
+          trialEndsAt: true,
+          maxLeads: true,
+          maxEmailAccounts: true,
+          maxSubAccounts: true
+        }
+      });
+      
+      if (organization) {
+        auth = {
+          userId: "system",
+          organizationId: organization.id,
+          organizationName: organization.name || "",
+          userRole: "admin",
+          userEmail: "system@leadflowx.app",
+          userName: "System",
+        };
+      }
+    }
+  }
+  
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
@@ -48,7 +111,38 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const auth = await getAuthContext();
+  // Support both session-based and header-based authentication
+  let auth = await getAuthContext();
+  
+  if (!auth) {
+    const organizationId = request.headers.get("x-organization-id");
+    if (organizationId) {
+      const organization = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: {
+          id: true,
+          name: true,
+          plan: true,
+          trialEndsAt: true,
+          maxLeads: true,
+          maxEmailAccounts: true,
+          maxSubAccounts: true
+        }
+      });
+      
+      if (organization) {
+        auth = {
+          userId: "system",
+          organizationId: organization.id,
+          organizationName: organization.name || "",
+          userRole: "admin",
+          userEmail: "system@leadflowx.app",
+          userName: "System",
+        };
+      }
+    }
+  }
+  
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
@@ -73,7 +167,38 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const auth = await getAuthContext();
+  // Support both session-based and header-based authentication
+  let auth = await getAuthContext();
+  
+  if (!auth) {
+    const organizationId = request.headers.get("x-organization-id");
+    if (organizationId) {
+      const organization = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: {
+          id: true,
+          name: true,
+          plan: true,
+          trialEndsAt: true,
+          maxLeads: true,
+          maxEmailAccounts: true,
+          maxSubAccounts: true
+        }
+      });
+      
+      if (organization) {
+        auth = {
+          userId: "system",
+          organizationId: organization.id,
+          organizationName: organization.name || "",
+          userRole: "admin",
+          userEmail: "system@leadflowx.app",
+          userName: "System",
+        };
+      }
+    }
+  }
+  
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();

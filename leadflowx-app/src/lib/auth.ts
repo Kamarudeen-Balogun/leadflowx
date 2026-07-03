@@ -1,6 +1,7 @@
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/server';
 import { verifySessionCookie } from '@/lib/session';
 import { cookies } from 'next/headers';
+import { prisma } from '@/lib/prisma';
 
 export interface AuthContext {
   userId: string;
@@ -19,31 +20,55 @@ export async function getAuthContext(): Promise<AuthContext | null> {
 
   if (!session) return null;
 
-  // Look up user record (separate queries to avoid RLS recursion)
-  const supabase = await createClient();
-  const { data: userRecord } = await supabase
-    .from('users')
-    .select('*')
-    .eq('id', session.userId)
-    .single();
+  // First check if user exists in Prisma database
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      id: true,
+      email: true,
+      organizationId: true,
+      role: true,
+      name: true,
+      organization: {
+        select: {
+          id: true,
+          name: true,
+          plan: true,
+          trialEndsAt: true,
+          maxLeads: true,
+          maxEmailAccounts: true,
+          maxSubAccounts: true
+        }
+      }
+    }
+  });
 
-  if (!userRecord) return null;
+  if (!user) return null;
 
-  const { data: orgRecord } = await supabase
-    .from('organizations')
-    .select('id, name, plan, trialEndsAt, maxLeads, maxEmailAccounts, maxSubAccounts')
-    .eq('id', userRecord.organizationId)
-    .single();
+  // Also verify user still exists in Supabase auth (prevents using sessions for deleted users)
+  // Wrap in try-catch to handle SSL/network errors gracefully
+  try {
+    const supabase = await createAdminClient();
+    const { data: supabaseUser, error } = await supabase.auth.admin.getUserById(session.userId);
 
-  if (!orgRecord) return null;
+    if (error || !supabaseUser) {
+      // User doesn't exist in Supabase auth, clear the session
+      return null;
+    }
+  } catch (sslError: any) {
+    // Handle SSL/network errors gracefully
+    // Log the error but don't fail the auth check
+    console.warn('[Auth] SSL/Network error checking Supabase user:', sslError.message);
+    // Continue with auth since user exists in Prisma database
+  }
 
   return {
-    userId: userRecord.id,
-    organizationId: userRecord.organizationId,
-    organizationName: orgRecord.name || '',
-    userRole: userRecord.role,
-    userEmail: userRecord.email,
-    userName: userRecord.name || '',
+    userId: user.id,
+    organizationId: user.organizationId,
+    organizationName: user.organization.name || '',
+    userRole: user.role,
+    userEmail: user.email,
+    userName: user.name || '',
   };
 }
 

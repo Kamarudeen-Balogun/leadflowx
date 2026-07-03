@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
+import { DuplicatesModal } from "@/components/ui/DuplicatesModal";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 function truncate(text: string, words: number): string {
   const w = text.split(/\s+/);
@@ -153,7 +156,7 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
       const res = await fetch(`/api/leads/${lead.id}/sequence`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateStyle: "professional", emailAccountId: selectedAccount, intervalValue: 2, intervalUnit: "days", useAI: true }),
+        body: JSON.stringify({ templateStyle: "professional", emailAccountId: selectedAccount, intervalValue: 5, intervalUnit: "minutes", useAI: true }),
       });
       if (!res.ok) throw new Error("Failed to send");
       setToast({ message: `Email sent to ${lead.email}`, icon: "send", variant: "success" });
@@ -202,11 +205,27 @@ function EngageModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
   );
 }
 
-export default function PipelinePage() {
+function PipelineContent() {
+  const searchParams = useSearchParams();
+  const showDuplicatesParam = searchParams.get("showDuplicates");
+  
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
   const [openStage, setOpenStage] = useState<PipelineStage | null>(null);
   const [closedView, setClosedView] = useState<"won" | "lost" | null>(null);
+  const [showDuplicates, setShowDuplicates] = useState(false);
+  
+  // Read showDuplicates from query parameter on mount
+  useEffect(() => {
+    if (showDuplicatesParam === "true") {
+      setShowDuplicates(true);
+    }
+  }, [showDuplicatesParam]);
+  const [duplicates, setDuplicates] = useState<{ id: string; name: string; email: string; phone: string | null; title: string | null; company: string | null; source: string; matchedLeadId: string | null; createdAt: string }[]>([]);
+  const [loadingDuplicates, setLoadingDuplicates] = useState(true);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
 
   const fetchLeads = useCallback(async () => {
     try {
@@ -221,6 +240,16 @@ export default function PipelinePage() {
   }, []);
 
   useEffect(() => { fetchLeads(); }, [fetchLeads]);
+
+  useEffect(() => {
+    if (showDuplicates) {
+      fetch("/api/duplicates")
+        .then((res) => res.json())
+        .then((data) => setDuplicates(Array.isArray(data) ? data : []))
+        .catch(() => setDuplicates([]))
+        .finally(() => setLoadingDuplicates(false));
+    }
+  }, [showDuplicates]);
 
   if (loading) {
     return (
@@ -245,6 +274,13 @@ export default function PipelinePage() {
             <p className="text-text-secondary text-sm mt-1">Tap a stage to view leads</p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowDuplicates(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-sm">content_copy</span>
+              Duplicates ({duplicates.length > 0 ? duplicates.length : "0"})
+            </button>
             <button
               onClick={() => setClosedView("won")}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer"
@@ -309,6 +345,31 @@ export default function PipelinePage() {
         />
       )}
 
+      {showDuplicates && (
+        <DuplicatesModal
+          duplicates={duplicates}
+          loading={loadingDuplicates}
+          onRefresh={() => {
+            fetch("/api/duplicates")
+              .then((res) => res.json())
+              .then((data) => setDuplicates(Array.isArray(data) ? data : []))
+              .catch(() => setDuplicates([]));
+          }}
+          onDelete={(id: string) => {
+            fetch(`/api/duplicates?id=${id}`, { method: "DELETE" })
+              .then(() => {
+                setDuplicates((prev) => prev.filter((d) => d.id !== id));
+                setToast({ message: "Duplicate removed", icon: "delete", variant: "success" });
+              })
+              .catch(() => setToast({ message: "Failed to remove duplicate", icon: "error", variant: "info" }));
+          }}
+          onClearAll={() => {
+            setConfirmClearAll(true);
+          }}
+          onClose={() => setShowDuplicates(false)}
+        />
+      )}
+
       {closedView && (
         <ClosedLeadsModal
           type={closedView}
@@ -323,6 +384,44 @@ export default function PipelinePage() {
           }}
         />
       )}
+
+      <ConfirmModal
+        isOpen={confirmDelete !== null}
+        title="Remove duplicate"
+        message="This will permanently remove this duplicate record. The original lead is unaffected."
+        confirmLabel="Remove"
+        onConfirm={() => {
+          if (confirmDelete) {
+            fetch(`/api/duplicates?id=${confirmDelete}`, { method: "DELETE" })
+              .then(() => {
+                setDuplicates((prev) => prev.filter((d) => d.id !== confirmDelete));
+                setToast({ message: "Duplicate removed", icon: "delete", variant: "success" });
+              })
+              .catch(() => setToast({ message: "Failed to remove duplicate", icon: "error", variant: "info" }));
+            setConfirmDelete(null);
+          }
+        }}
+        onCancel={() => setConfirmDelete(null)}
+      />
+
+      <ConfirmModal
+        isOpen={confirmClearAll}
+        title="Clear all duplicates"
+        message={`This will permanently delete all ${duplicates.length} duplicate records. This cannot be undone.`}
+        confirmLabel="Clear All"
+        onConfirm={() => {
+          fetch("/api/duplicates?all=true", { method: "DELETE" })
+            .then(() => {
+              setDuplicates([]);
+              setConfirmClearAll(false);
+              setToast({ message: "All duplicates cleared", icon: "cleaning_services", variant: "success" });
+            })
+            .catch(() => setToast({ message: "Failed to clear duplicates", icon: "error", variant: "info" }));
+        }}
+        onCancel={() => setConfirmClearAll(false)}
+      />
+
+      {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
     </div>
   );
 }
@@ -421,5 +520,23 @@ function ClosedLeadsModal({
         </div>
       </div>
     </div>
+  );
+}
+
+export default function PipelinePage() {
+  return (
+    <Suspense fallback={
+      <div className="max-w-full mx-auto animate-fade-in">
+        <div className="mb-6">
+          <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
+          <p className="text-text-secondary text-sm mt-1">Tap a stage to view leads</p>
+        </div>
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <span className="material-symbols-outlined text-4xl text-secondary animate-spin-slow">progress_activity</span>
+        </div>
+      </div>
+    }>
+      <PipelineContent />
+    </Suspense>
   );
 }

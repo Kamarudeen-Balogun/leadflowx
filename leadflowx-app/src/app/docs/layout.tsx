@@ -37,8 +37,8 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
       </header>
 
       <div className="max-w-7xl mx-auto flex">
-        {/* Sidebar nav */}
-        <aside className={`${mobileNavOpen ? "fixed inset-0 z-30 bg-bg-base pt-14 px-4 overflow-y-auto" : "hidden"} sm:sticky sm:top-14 sm:block sm:w-64 shrink-0 sm:h-[calc(100vh-3.5rem)] sm:overflow-y-auto border-r border-border-subtle p-4`}>
+         {/* Sidebar nav */}
+         <aside className={`${mobileNavOpen ? "fixed inset-0 z-30 bg-surface-container/95 backdrop-blur-xl pt-14 px-4 overflow-y-auto" : "hidden"} sm:sticky sm:top-14 sm:block sm:w-64 shrink-0 sm:h-[calc(100vh-3.5rem)] sm:overflow-y-auto border-r border-border-subtle p-4`}>
           <nav className="space-y-6">
             {docsNav.map((group) => (
               <div key={group.category}>

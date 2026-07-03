@@ -8,8 +8,8 @@ import { createClient } from "@/lib/supabase/client";
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
+  { label: "Websites", href: "/websites", icon: "public", tourId: "nav-websites" },
   { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
-  { label: "Duplicates", href: "/duplicates", icon: "content_copy" },
   { label: "Email Setup", href: "/email-setup", icon: "mail", tourId: "nav-email" },
   { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
 ];

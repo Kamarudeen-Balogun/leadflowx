@@ -1,4 +1,4 @@
-"use client";
+ "use client";
 
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
@@ -7,6 +7,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { Toast } from "@/components/ui/Toast";
+import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 
 interface Settings {
@@ -216,8 +217,10 @@ export default function SettingsPage() {
     }
   };
 
+  const [showHelpPanel, setShowHelpPanel] = useState(false);
+
   return (
-    <div className="max-w-4xl mx-auto animate-fade-in">
+    <div className="max-w-4xl mx-auto animate-fade-in overflow-x-hidden flex flex-col min-h-screen pb-24 sm:pb-0">
       {showToast && (
         <Toast
           message={toastMessage}
@@ -228,24 +231,35 @@ export default function SettingsPage() {
       )}
 
       <div className="mb-6">
-        <h1 className="text-headline-xl font-bold tracking-tight">Settings</h1>
-        <p className="text-text-secondary text-sm mt-1">Configure your LeadFlowX workspace</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-headline-xl font-bold tracking-tight">Settings</h1>
+            <p className="text-text-secondary text-sm mt-1">Configure your LeadFlowX workspace</p>
+          </div>
+          <button
+            onClick={() => setShowHelpPanel(true)}
+            className="sm:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-container-high transition-colors"
+            title="Help"
+          >
+            <span className="material-symbols-outlined text-xl">help</span>
+          </button>
+        </div>
       </div>
 
-      <div className="space-y-6">
+      <div className="space-y-6 flex-1 pb-20 sm:pb-0">
         {/* Subscription */}
         <Link href="/settings/subscription">
-          <GlassCard className="flex items-center justify-between hover:border-primary/20 transition-all">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+          <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
                 <span className="material-symbols-outlined text-primary">payments</span>
               </div>
-              <div>
-                <p className="text-sm font-semibold">Subscription & Billing</p>
-                <p className="text-xs text-text-secondary">Manage your plan and payment method</p>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold truncate">Subscription & Billing</p>
+                <p className="text-xs text-text-secondary truncate">Manage your plan and payment method</p>
               </div>
             </div>
-            <span className="material-symbols-outlined text-text-secondary">chevron_right</span>
+            <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
           </GlassCard>
         </Link>
 
@@ -260,10 +274,23 @@ export default function SettingsPage() {
           </p>
           {webhookSecret ? (
             <div className="flex items-center gap-2">
-              <code className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-xs text-text-primary truncate font-mono">
-                {typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/${webhookSecret}` : ''}
+              <code 
+                className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-xs text-text-primary font-mono overflow-hidden text-ellipsis whitespace-nowrap max-w-full cursor-pointer"
+                title={typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/${webhookSecret}` : ''}
+                onClick={() => {
+                  const url = typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/${webhookSecret}` : '';
+                  navigator.clipboard.writeText(url);
+                  setCopiedWebhook(true);
+                  setTimeout(() => setCopiedWebhook(false), 2000);
+                }}
+              >
+                {typeof window !== 'undefined' ? (() => {
+                  const url = `${window.location.origin}/api/webhook/${webhookSecret}`;
+                  // Truncate URL for mobile - show only first 25 chars + ... + last 3 chars
+                  return url.length > 30 ? url.substring(0, 25) + '...' + url.substring(url.length - 3) : url;
+                })() : ''}
               </code>
-              <Button size="sm" onClick={copyWebhookUrl}>
+              <Button size="sm" onClick={copyWebhookUrl} className="flex-shrink-0">
                 <span className="material-symbols-outlined text-sm">{copiedWebhook ? 'check' : 'content_copy'}</span>
                 <span className="hidden sm:inline ml-1">{copiedWebhook ? 'Copied' : 'Copy'}</span>
               </Button>
@@ -290,8 +317,8 @@ export default function SettingsPage() {
                   {/* Field reference */}
                   <div>
                     <p className="font-semibold text-text-primary mb-2">Accepted Fields</p>
-                    <div className="rounded-lg border border-border-subtle overflow-hidden">
-                      <table className="w-full text-left">
+                    <div className="rounded-lg border border-border-subtle overflow-x-auto -mx-2 px-2">
+                      <table className="w-full text-left min-w-max">
                         <thead>
                           <tr className="bg-bg-deep">
                             <th className="px-3 py-1.5 font-semibold text-text-primary">Field</th>
@@ -397,7 +424,7 @@ export default function SettingsPage() {
             <span className="material-symbols-outlined text-primary text-lg">person</span>
             Profile
           </h2>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Name</label>
               <input
@@ -698,19 +725,21 @@ export default function SettingsPage() {
           </div>
         </GlassCard>
 
-        <div className="flex justify-between items-center">
-          <Button variant="secondary" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:border-red-400/40">
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4">
+          <Button variant="secondary" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:border-red-400/40 w-full sm:w-auto">
             <span className="material-symbols-outlined text-sm">logout</span>
             <span className="ml-1">Sign Out</span>
           </Button>
-          <div className="flex gap-3">
-            <Button variant="secondary" onClick={() => router.back()}>Cancel</Button>
-            <Button variant="primary" onClick={handleSave}>
+          <div className="flex gap-3 w-full sm:w-auto">
+            <Button variant="secondary" onClick={() => router.back()} className="flex-1 sm:flex-none">Cancel</Button>
+            <Button variant="primary" onClick={handleSave} className="flex-1 sm:flex-none">
               {saving ? "Saving..." : "Save Changes"}
             </Button>
           </div>
         </div>
       </div>
+      <HelpPanel isOpen={showHelpPanel} onClose={() => setShowHelpPanel(false)} />
     </div>
   );
 }

@@ -1,19 +1,8 @@
--- Clear all existing data for fresh start
--- Run this AFTER RLS is enabled (requires service_role key to bypass RLS)
+-- WARNING: This migration was designed for local development only
+-- It has been disabled to prevent data loss on production databases
+-- If you need to clear data, use: npx supabase db reset
 
-TRUNCATE TABLE "process_queue" CASCADE;
-TRUNCATE TABLE "notifications" CASCADE;
-TRUNCATE TABLE "app_settings" CASCADE;
-TRUNCATE TABLE "unsubscribes" CASCADE;
-TRUNCATE TABLE "email_accounts" CASCADE;
-TRUNCATE TABLE "email_replies" CASCADE;
-TRUNCATE TABLE "sequence_emails" CASCADE;
-TRUNCATE TABLE "email_sequences" CASCADE;
-TRUNCATE TABLE "agent_configs" CASCADE;
-TRUNCATE TABLE "duplicate_leads" CASCADE;
-TRUNCATE TABLE "agent_actions" CASCADE;
-TRUNCATE TABLE "events" CASCADE;
-TRUNCATE TABLE "leads" CASCADE;
-TRUNCATE TABLE "campaigns" CASCADE;
-TRUNCATE TABLE "users" CASCADE;
-TRUNCATE TABLE "organizations" CASCADE;
+DO $$
+BEGIN
+    RAISE WARNING 'Migration 004_clear_data.sql is disabled to prevent data loss. If you need to clear data, use: npx supabase db reset';
+END $$;

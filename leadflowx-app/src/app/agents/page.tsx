@@ -17,7 +17,16 @@ interface AgentConfig {
 interface RunResult {
   agent: string;
   processed: number;
-  results: Array<{ leadId: string; name: string; status?: string; score?: number; confidence?: number; error?: string }>;
+  results: Array<{ 
+    leadId: string; 
+    name: string; 
+    status?: string; 
+    score?: number; 
+    confidence?: number; 
+    error?: string;
+    suggestions?: Array<{ type: string; title: string; description: string; priority: string }>;
+    completionRates?: Record<string, string>;
+  }>;
 }
 
 const agentMeta: Record<string, { name: string; icon: string; description: string; bgIcon: string }> = {
@@ -229,6 +238,36 @@ export default function AgentsPage() {
                         <span className={`font-semibold ${r.error ? "text-red-400" : r.score ? "text-tertiary" : r.confidence ? "text-secondary-light" : "text-tertiary"}`}>
                           {r.error ? "Failed" : r.score ? `${r.score}/100` : r.confidence ? `${r.confidence}%` : "Done"}
                         </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Website Builder Agent Suggestions */}
+                {agentType === "WEBSITE_BUILDER" && result && result.results && result.results[0]?.suggestions && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-secondary-light">Optimization Suggestions</p>
+                    {result.results[0].suggestions.map((s: any, i: number) => (
+                      <div key={i} className={`text-xs p-2 rounded-lg ${
+                        s.priority === "high" ? "bg-red-500/10 border border-red-500/20" :
+                        s.priority === "medium" ? "bg-amber-500/10 border border-amber-500/20" :
+                        s.priority === "low" ? "bg-blue-500/10 border border-blue-500/20" :
+                        "bg-surface-container border border-border-subtle"
+                      }`}>
+                        <p className="font-semibold text-text-primary mb-0.5">{s.title}</p>
+                        <p className="text-text-secondary">{s.description}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Website Builder Completion Rates */}
+                {agentType === "WEBSITE_BUILDER" && result && result.results && result.results[0]?.completionRates && (
+                  <div className="grid grid-cols-3 gap-2 mt-2">
+                    {Object.entries(result.results[0].completionRates).map(([field, rate]) => (
+                      <div key={field} className="bg-surface-container/50 rounded-lg p-2 text-center">
+                        <p className="text-[10px] text-text-secondary uppercase tracking-wider capitalize">{field}</p>
+                        <p className="text-sm font-bold text-text-primary">{rate}%</p>
                       </div>
                     ))}
                   </div>

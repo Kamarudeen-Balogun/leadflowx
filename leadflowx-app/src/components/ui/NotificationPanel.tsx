@@ -119,6 +119,12 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
     if (!notif.read) {
       await markRead(notif.id);
     }
+    // Handle duplicate notifications - redirect to pipeline with duplicates modal open
+    if (notif.type === "duplicate_rejected" || notif.type === "duplicate_merged") {
+      router.push("/pipeline?showDuplicates=true");
+      onClose();
+      return;
+    }
     if (notif.leadId) {
       router.push(`/leads/${notif.leadId}`);
       onClose();

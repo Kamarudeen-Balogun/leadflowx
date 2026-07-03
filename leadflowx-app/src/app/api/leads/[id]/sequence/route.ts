@@ -75,8 +75,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const {
     templateStyle = "professional",
-    intervalValue = 2,
-    intervalUnit = "days",
+    intervalValue = 5,
+    intervalUnit = "minutes",
     emailAccountId,
     senderName = settingsMap.senderName || userProfile?.name || auth.userName || 'User',
     senderTitle = settingsMap.senderTitle || userProfile?.role || 'Sales Representative',

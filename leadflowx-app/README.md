@@ -7,7 +7,7 @@ Autonomous AI-powered B2B CRM — Next.js 16 application.
 ### Lead Management
 - **Multi-Source Ingestion** — 10 source types with automatic field normalization
 - **Cross-Source Deduplication** — Smart merge when same lead comes from multiple sources
-- **Duplicate Detection** — Full duplicates rejected to separate table for review
+- **Duplicate Detection** — Full duplicates rejected and shown in pipeline with review modal
 - **Lead Editing** — Edit all fields including company size, revenue, industry, bio, notes, interests
 - **Kanban Pipeline** — 4 stages: Inbound → AI Qualifying → High Intent → Ready for Human
 
@@ -67,10 +67,9 @@ Open http://localhost:3000. Use ngrok for Make.com webhook testing.
 src/
 ├── app/
 │   ├── dashboard/          KPIs, chart, queue control
-│   ├── pipeline/           4-stage Kanban board
+│   ├── pipeline/           4-stage Kanban board with duplicate review modal
 │   ├── leads/[id]/         Lead detail, sequences, replies, close, delete
 │   ├── agents/             Agent management (toggle, auto-run)
-│   ├── duplicates/         Caught duplicate leads
 │   ├── email-setup/        SMTP account management
 │   ├── settings/           Workspace config, KPI targets, notifications
 │   ── api/
@@ -83,7 +82,7 @@ src/
 │       ├── email-webhook/  Receive email replies
 │       ├── sentiment/      AI sentiment analysis
 │       ├── sequences/      Sequence processor
-│       ├── duplicates/     List and clear
+│       └── duplicates/     API for duplicate management (used by pipeline modal)
 │       ├── settings/       App settings
 │       ├── sources/        List available lead sources
 │       └── webhooks/       Lead ingestion

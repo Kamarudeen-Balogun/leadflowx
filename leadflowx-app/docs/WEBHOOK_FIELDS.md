@@ -149,7 +149,7 @@ Replace `{{1.field}}` with the actual field names from your webhook trigger.
 
 The webhook automatically detects duplicates:
 
-- **Full duplicate** (same name + company + phone): Stored in `DuplicateLead` table, visible on `/duplicates` page
+- **Full duplicate** (same name + company + phone): Stored in `DuplicateLead` table, visible in the Pipeline page's Duplicates modal
 - **Partial match** (same email, different details): Updates the existing lead with new information
 
 ## Testing

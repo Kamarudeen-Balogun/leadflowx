@@ -10,6 +10,7 @@ import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { ResponseViewer } from "@/components/ui/ResponseViewer";
 import { ReachOutModal } from "@/components/ui/ReachOutModal";
+import { EmailPreviewModal } from "@/components/ui/EmailPreviewModal";
 
 interface LeadData {
   id: string;
@@ -79,12 +80,17 @@ interface EmailAccount {
   provider: string;
 }
 
+import { TEMPLATE_STYLES as EMAIL_TEMPLATE_STYLES } from "@/lib/email-styles";
+
 const TEMPLATE_STYLES = [
-  { name: "Professional", value: "professional", color: "#3B82F6" },
-  { name: "Minimal", value: "minimal", color: "#6B7280" },
-  { name: "Bold", value: "bold", color: "#EF4444" },
-  { name: "Elegant", value: "elegant", color: "#8B5CF6" },
-  { name: "Friendly", value: "friendly", color: "#F59E0B" },
+  { name: "Professional", value: "professional", color: "#1e40af" },
+  { name: "Minimal", value: "minimal", color: "#0f172a" },
+  { name: "Bold", value: "bold", color: "#b91c1c" },
+  { name: "Elegant", value: "elegant", color: "#0f0f1a" },
+  { name: "Friendly", value: "friendly", color: "#059669" },
+  { name: "Modern", value: "modern", color: "#1e1b4b" },
+  { name: "Creative", value: "creative", color: "#db2777" },
+  { name: "Trust", value: "trust", color: "#0c4a6e" },
 ] as const;
 
 function getInitials(name: string): string {
@@ -164,8 +170,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
   // Interval editing state
   const [editingInterval, setEditingInterval] = useState(false);
-  const [editIntervalValue, setEditIntervalValue] = useState<number>(1);
-  const [editIntervalUnit, setEditIntervalUnit] = useState<string>("days");
+  const [editIntervalValue, setEditIntervalValue] = useState<number>(5);
+  const [editIntervalUnit, setEditIntervalUnit] = useState<string>("minutes");
   const [savingInterval, setSavingInterval] = useState(false);
 
   // Send mode state
@@ -173,8 +179,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
   // Sequence builder state
   const [builderStyle, setBuilderStyle] = useState<string>("professional");
-  const [builderIntervalValue, setBuilderIntervalValue] = useState<number>(1);
-  const [builderIntervalUnit, setBuilderIntervalUnit] = useState<string>("days");
+  const [builderIntervalValue, setBuilderIntervalValue] = useState<number>(5);
+  const [builderIntervalUnit, setBuilderIntervalUnit] = useState<string>("minutes");
   const [builderEmailAccountId, setBuilderEmailAccountId] = useState<string>("");
   const [builderSenderName, setBuilderSenderName] = useState<string>("");
   const [builderSenderTitle, setBuilderSenderTitle] = useState<string>("");
@@ -190,6 +196,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [showActivateModal, setShowActivateModal] = useState(false);
   const [showCancelSequenceModal, setShowCancelSequenceModal] = useState(false);
   const [showPreviewEmail, setShowPreviewEmail] = useState<number | null>(null);
+  const [showEmailPreviewModal, setShowEmailPreviewModal] = useState(false);
+  const [previewEmailData, setPreviewEmailData] = useState<{ subject: string; body: string; style: string } | null>(null);
 
   const fetchLead = useCallback(async () => {
     try {
@@ -1565,52 +1573,30 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                         <div className="flex flex-col gap-1">
                           <p className="text-sm font-medium text-text-primary">{email.subject}</p>
                           <p className="text-xs text-text-secondary line-clamp-3">{email.body}</p>
-                          <div className="flex gap-2 mt-2">
-                            <Button variant="secondary" size="sm" onClick={() => startEditingEmail(email)}>
-                              <span className="material-symbols-outlined text-sm">edit</span>
-                              Edit
-                            </Button>
-                            <Button variant="secondary" size="sm" onClick={() => setShowPreviewEmail(email.stepNumber)}>
-                              <span className="material-symbols-outlined text-sm">visibility</span>
-                              Preview
-                            </Button>
-                          </div>
+                           <div className="flex gap-2 mt-2">
+                             <Button variant="secondary" size="sm" onClick={() => startEditingEmail(email)}>
+                               <span className="material-symbols-outlined text-sm">edit</span>
+                               Edit
+                             </Button>
+                             <Button variant="secondary" size="sm" onClick={() => {
+                               setPreviewEmailData({
+                                 subject: email.subject,
+                                 body: email.body,
+                                 style: sequence.templateStyle || "professional"
+                               });
+                               setShowEmailPreviewModal(true);
+                             }}>
+                               <span className="material-symbols-outlined text-sm">visibility</span>
+                               Preview
+                             </Button>
+                           </div>
                         </div>
                       )}
                     </div>
                   ))}
                 </div>
 
-                {/* Template Style Preview */}
-                {showPreviewEmail !== null && sequence.emails.find((e) => e.stepNumber === showPreviewEmail) && (
-                  <div className="bg-bg-deep rounded-lg border border-border-subtle p-4">
-                    <div className="flex items-center justify-between mb-3">
-                      <h4 className="text-sm font-semibold text-text-primary">Style Preview &mdash; Email {showPreviewEmail}</h4>
-                      <button onClick={() => setShowPreviewEmail(null)} className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
-                        <span className="material-symbols-outlined text-sm">close</span>
-                      </button>
-                    </div>
-                    <div
-                      className="rounded-lg border border-border-subtle bg-white p-4 overflow-auto max-h-[400px]"
-                      dangerouslySetInnerHTML={{
-                        __html: (() => {
-                          const email = sequence.emails.find((e) => e.stepNumber === showPreviewEmail);
-                          if (!email) return "";
-                          const style = sequence.templateStyle || "professional";
-                          const styleColors: Record<string, { accent: string; bg: string; font: string }> = {
-                            professional: { accent: "#3B82F6", bg: "#F8FAFC", font: "Georgia, serif" },
-                            minimal: { accent: "#6B7280", bg: "#FFFFFF", font: "system-ui, sans-serif" },
-                            bold: { accent: "#EF4444", bg: "#FEF2F2", font: "Impact, sans-serif" },
-                            elegant: { accent: "#8B5CF6", bg: "#FAF5FF", font: "Garamond, serif" },
-                            friendly: { accent: "#F59E0B", bg: "#FFFBEB", font: "Comic Sans MS, cursive" },
-                          };
-                          const c = styleColors[style] || styleColors.professional;
-                          return `<div style="font-family:${c.font};background:${c.bg};padding:24px;border-left:4px solid ${c.accent};border-radius:8px;"><h2 style="color:${c.accent};margin:0 0 12px;">${email.subject}</h2><div style="white-space:pre-wrap;color:#333;line-height:1.6;">${email.body}</div></div>`;
-                        })(),
-                      }}
-                    />
-                  </div>
-                )}
+                {/* Template Style Preview - Removed, using EmailPreviewModal instead */}
 
                 {/* Send mode toggle */}
                 <div className="flex items-center gap-3 bg-bg-deep rounded-lg border border-border-subtle p-3">
@@ -1813,11 +1799,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                       <p className="text-xs text-text-secondary font-semibold mb-2">Email Style:</p>
                       <div className="grid grid-cols-5 gap-2">
                         {[
-                          { id: "professional", name: "Professional", color: "#3B82F6" },
-                          { id: "minimal", name: "Minimal", color: "#6B7280" },
-                          { id: "bold", name: "Bold", color: "#EF4444" },
-                          { id: "elegant", name: "Elegant", color: "#8B5CF6" },
-                          { id: "friendly", name: "Friendly", color: "#10B981" },
+                          { id: "professional", name: "Professional", color: "#1e40af" },
+                          { id: "minimal", name: "Minimal", color: "#0f172a" },
+                          { id: "bold", name: "Bold", color: "#b91c1c" },
+                          { id: "elegant", name: "Elegant", color: "#0f0f1a" },
+                          { id: "friendly", name: "Friendly", color: "#059669" },
+                          { id: "modern", name: "Modern", color: "#1e1b4b" },
+                          { id: "creative", name: "Creative", color: "#db2777" },
+                          { id: "trust", name: "Trust", color: "#0c4a6e" },
                         ].map((style) => (
                           <button
                             key={style.id}
@@ -1883,6 +1872,17 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 setShowReachOutModal(false);
                 fetchLead();
               }}
+            />
+          )}
+
+          {/* Email Preview Modal */}
+          {showEmailPreviewModal && previewEmailData && (
+            <EmailPreviewModal
+              isOpen={showEmailPreviewModal}
+              onClose={() => setShowEmailPreviewModal(false)}
+              subject={previewEmailData.subject}
+              body={previewEmailData.body}
+              templateStyle={previewEmailData.style}
             />
           )}
         </div>
