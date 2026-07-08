@@ -275,7 +275,7 @@ export async function processWorkflowExecution(executionId: string): Promise<voi
 
     try {
       // Execute the action
-      const result = await executeAction(step.actionType, step.actionConfig ? JSON.parse(step.actionConfig) : {}, context);
+      const result = await executeAction(step.actionType as ActionType, step.actionConfig ? JSON.parse(step.actionConfig) : {}, context);
 
       // Handle condition result
       if (step.actionType === 'condition') {
