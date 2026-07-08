@@ -1,15 +1,17 @@
 version: 1
 frontend:
+  baseDirectory: leadflowx-app
+  buildDirectory: leadflowx-app
   phases:
     preBuild:
       commands:
         - nvm use 20
-        - npm install
+        - cd leadflowx-app && npm install
     build:
       commands:
-        - npm run build
+        - cd leadflowx-app && npm run build
   artifacts:
-    baseDirectory: .next
+    baseDirectory: leadflowx-app/.next
     files:
       - '**/*'
       - '!.env'
