@@ -37,16 +37,17 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.61.1",
-    "@tailwindcss/postcss": "^4.3.1",
+    "@types/autoprefixer": "^10.2.0",
     "@types/imap": "^0.8.43",
     "@types/mailparser": "^3.4.6",
     "@types/node": "^26.0.1",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.2.17",
+    "autoprefixer": "^10.4.20",
     "playwright": "^1.61.1",
     "postcss": "^8.5.15",
     "prisma": "^7.8.0",
-    "tailwindcss": "^4.3.1",
+    "tailwindcss": "^3.4.17",
     "tsx": "^4.22.4",
     "typescript": "^6.0.3"
   }
