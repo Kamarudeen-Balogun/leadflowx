@@ -2,16 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [preview, production]
+    branches: [main]
   pull_request:
-    branches: [preview, production]
+    branches: [main]
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: leadflowx-app
 
     steps:
       - name: Checkout
@@ -22,7 +19,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: leadflowx-app/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -40,72 +36,15 @@ jobs:
           AWS_MODEL: test-model
           AWS_API_KEY: test-key
           AWS_BASE_URL: https://test.example.com/v1
-          ENCRYPTION_KEY: test-encryption-key-32-characters!!
-          API_SECRET: test-api-secret-32-characters!!
-          NEXT_PUBLIC_API_SECRET: test-api-secret-32-characters!!
 
-  deploy-modal:
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/preview' || github.ref == 'refs/heads/production'
-    defaults:
-      run:
-        working-directory: leadflowx-app
-    env:
-      MODAL_TOKEN_ID: ${{ secrets.MODAL_API_ID }}
-      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_API_SECRET }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install Modal CLI
-        run: pip install modal
-
-      - name: Validate Modal secrets
-        run: |
-          if [ -z "$MODAL_TOKEN_ID" ]; then
-            echo "::error::MODAL_API_ID secret is empty. Go to Settings → Secrets → Actions and add it."
-            exit 1
-          fi
-          if [ -z "$MODAL_TOKEN_SECRET" ]; then
-            echo "::error::MODAL_API_SECRET secret is empty. Go to Settings → Secrets → Actions and add it."
-            exit 1
-          fi
-          echo "Modal secrets validated (token ID: ${MODAL_TOKEN_ID:0:4}...)"
-
-      - name: Configure Modal token
-        run: modal token set --token-id "$MODAL_TOKEN_ID" --token-secret "$MODAL_TOKEN_SECRET"
-
-      - name: Deploy Modal Crawler
-        run: |
-          cd modal
-          modal deploy crawler.py
-
-  deploy-preview:
+  deploy:
     needs: build
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/preview'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Deploy to preview
-        run: echo "Deploying preview build. Add your preview deploy step here (Vercel preview, Netlify, etc.)"
-
-  deploy-production:
-    needs: build
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/production'
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Deploy to production
-        run: echo "Deploying production build. Add your production deploy step here (Vercel, AWS, Railway, etc.)"
+      - name: Deploy placeholder
+        run: echo "Add your deployment step here (Vercel, AWS, Railway, etc.)"
