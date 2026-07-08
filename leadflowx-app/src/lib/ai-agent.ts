@@ -1,12 +1,12 @@
 import { smartCrawl, extractCompanyInfo } from "./crawler";
 
-const AWS_MODEL = process.env.AWS_MODEL || "";
-const AWS_API_KEY = process.env.AWS_API_KEY || "";
-const AWS_BASE_URL_RAW = process.env.AWS_BASE_URL || "";
+const AGENT_MODEL = process.env.AGENT_MODEL || "";
+const AGENT_API_KEY = process.env.AGENT_API_KEY || "";
+const AGENT_BASE_URL_RAW = process.env.AGENT_BASE_URL || "";
 // Ensure the URL ends with /chat/completions for OpenAI-compatible APIs
-const AWS_BASE_URL = AWS_BASE_URL_RAW.endsWith("/chat/completions")
-  ? AWS_BASE_URL_RAW
-  : `${AWS_BASE_URL_RAW.replace(/\/$/, "")}/chat/completions`;
+const AGENT_BASE_URL = AGENT_BASE_URL_RAW.endsWith("/chat/completions")
+  ? AGENT_BASE_URL_RAW
+  : `${AGENT_BASE_URL_RAW.replace(/\/$/, "")}/chat/completions`;
 
 interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -21,8 +21,8 @@ function sleep(ms: number) {
 }
 
 export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES): Promise<string> {
-  if (!AWS_BASE_URL || !AWS_API_KEY) {
-    throw new Error("AI provider not configured. Set AWS_BASE_URL and AWS_API_KEY in .env");
+  if (!AGENT_BASE_URL || !AGENT_API_KEY) {
+    throw new Error("AI provider not configured. Set AGENT_BASE_URL and AGENT_API_KEY in .env");
   }
 
   for (let attempt = 1; attempt <= retries + 1; attempt++) {
@@ -30,14 +30,14 @@ export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES):
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 120000); // 2 min for AI response
 
-      const response = await fetch(AWS_BASE_URL, {
+      const response = await fetch(AGENT_BASE_URL, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${AWS_API_KEY}`,
+          "Authorization": `Bearer ${AGENT_API_KEY}`,
         },
         body: JSON.stringify({
-          model: AWS_MODEL,
+          model: AGENT_MODEL,
           messages,
           temperature: 0.7,
           max_tokens: 2048,

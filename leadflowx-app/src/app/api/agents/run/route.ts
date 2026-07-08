@@ -19,10 +19,10 @@ export async function POST(request: NextRequest) {
   }
 
   // --- Pre-flight: validate AI provider configuration ---
-  if (!process.env.AWS_BASE_URL || !process.env.AWS_API_KEY) {
+  if (!process.env.AGENT_BASE_URL || !process.env.AGENT_API_KEY) {
     const missing = [
-      !process.env.AWS_BASE_URL ? "AWS_BASE_URL" : "",
-      !process.env.AWS_API_KEY ? "AWS_API_KEY" : "",
+      !process.env.AGENT_BASE_URL ? "AGENT_BASE_URL" : "",
+      !process.env.AGENT_API_KEY ? "AGENT_API_KEY" : "",
     ].filter(Boolean).join(" and ");
     console.error(`[AgentRun] AI provider not configured. Missing: ${missing}`);
     return NextResponse.json(
