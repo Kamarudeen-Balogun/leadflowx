@@ -6,12 +6,12 @@ frontend:
     preBuild:
       commands:
         - nvm use 20
-        - cd leadflowx-app && npm install
+        - npm install
     build:
       commands:
-        - cd leadflowx-app && npm run build
+        - npm run build
   artifacts:
-    baseDirectory: leadflowx-app/.next
+    baseDirectory: .next
     files:
       - '**/*'
       - '!.env'
