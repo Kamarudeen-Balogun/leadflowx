@@ -4,12 +4,13 @@ interface GlassCardProps {
   children: ReactNode;
   className?: string;
   variant?: "default" | "ai";
+  onClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
-export function GlassCard({ children, className = "", variant = "default" }: GlassCardProps) {
+export function GlassCard({ children, className = "", variant = "default", onClick }: GlassCardProps) {
   const base =
     variant === "ai"
       ? "ai-insight-card"
       : "glass-card";
-  return <div className={`${base} p-5 ${className}`}>{children}</div>;
+  return <div className={`${base} p-5 ${className}`} onClick={onClick}>{children}</div>;
 }

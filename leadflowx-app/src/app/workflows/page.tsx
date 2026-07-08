@@ -1,0 +1,399 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { Button } from "@/components/ui/Button";
+import { Toast } from "@/components/ui/Toast";
+
+interface WorkflowStep {
+  id: string;
+  stepOrder: number;
+  actionType: string;
+  name: string;
+  description?: string;
+  actionConfig: string;
+  conditionType?: string;
+}
+
+interface Workflow {
+  id: string;
+  name: string;
+  description?: string;
+  triggerType: string;
+  triggerConfig?: string;
+  isActive: boolean;
+  isTemplate: boolean;
+  templateCategory?: string;
+  executionCount: number;
+  lastExecutedAt?: string;
+  createdAt: string;
+  steps: WorkflowStep[];
+}
+
+interface Template {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  stepCount: number;
+  isTemplate: boolean;
+}
+
+const triggerTypeLabels: Record<string, string> = {
+  new_lead: "New Lead",
+  status_change: "Status Change",
+  time_based: "Time Based",
+  manual: "Manual",
+  tag_added: "Tag Added",
+};
+
+const actionTypeLabels: Record<string, string> = {
+  send_email: "Send Email",
+  update_status: "Update Status",
+  wait: "Wait",
+  condition: "Condition",
+  add_tag: "Add Tag",
+  notify: "Notify",
+  web_request: "Web Request",
+};
+
+const actionTypeIcons: Record<string, string> = {
+  send_email: "mail",
+  update_status: "swap_horiz",
+  wait: "schedule",
+  condition: "call_split",
+  add_tag: "label",
+  notify: "notifications",
+  web_request: "api",
+};
+
+export default function WorkflowsPage() {
+  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
+
+  const fetchData = useCallback(async () => {
+    try {
+      const res = await fetch("/api/workflows?templates=true");
+      if (!res.ok) throw new Error("Failed to fetch");
+      const data = await res.json();
+      setWorkflows(data.workflows || []);
+      setTemplates(data.templates || []);
+    } catch (err) {
+      console.error("Failed to fetch workflows:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const handleActivate = async (workflowId: string, active: boolean) => {
+    try {
+      const res = await fetch(`/api/workflows/${workflowId}/activate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active }),
+      });
+
+      if (!res.ok) throw new Error("Failed to update");
+
+      setWorkflows((prev) =>
+        prev.map((w) => (w.id === workflowId ? { ...w, isActive: active } : w))
+      );
+
+      setToast({
+        message: active ? "Workflow activated" : "Workflow deactivated",
+        icon: active ? "play_circle" : "pause_circle",
+        variant: "success",
+      });
+    } catch (err) {
+      setToast({ message: "Failed to update workflow", icon: "error", variant: "ai" });
+    }
+  };
+
+  const handleDelete = async (workflowId: string) => {
+    if (!confirm("Are you sure you want to delete this workflow?")) return;
+
+    try {
+      const res = await fetch(`/api/workflows/${workflowId}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) throw new Error("Failed to delete");
+
+      setWorkflows((prev) => prev.filter((w) => w.id !== workflowId));
+      setSelectedWorkflow(null);
+
+      setToast({
+        message: "Workflow deleted",
+        icon: "delete",
+        variant: "info",
+      });
+    } catch (err) {
+      setToast({ message: "Failed to delete workflow", icon: "error", variant: "ai" });
+    }
+  };
+
+  const handleCreateFromTemplate = async (templateId: string) => {
+    try {
+      const res = await fetch("/api/workflows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fromTemplate: templateId }),
+      });
+
+      if (!res.ok) throw new Error("Failed to create");
+
+      const newWorkflow = await res.json();
+      setWorkflows((prev) => [newWorkflow, ...prev]);
+      setShowTemplates(false);
+
+      setToast({
+        message: "Workflow created from template",
+        icon: "check_circle",
+        variant: "success",
+      });
+    } catch (err) {
+      setToast({ message: "Failed to create workflow", icon: "error", variant: "ai" });
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[50vh]">
+        <span className="material-symbols-outlined text-4xl text-secondary animate-spin-slow">autorenew</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto animate-fade-in">
+      {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
+
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-headline-xl font-bold tracking-tight">Workflows</h1>
+          <p className="text-text-secondary text-sm mt-1">Automate your lead nurturing with custom workflows</p>
+        </div>
+        <Button onClick={() => setShowTemplates(true)}>
+          <span className="material-symbols-outlined text-base">add</span>
+          New Workflow
+        </Button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-4 mb-8">
+        <GlassCard className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-lg bg-secondary/15 flex items-center justify-center">
+            <span className="material-symbols-outlined text-secondary-light">account_tree</span>
+          </div>
+          <div>
+            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Total Workflows</p>
+            <p className="text-2xl font-bold">{workflows.length}</p>
+          </div>
+        </GlassCard>
+        <GlassCard className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-lg bg-tertiary/15 flex items-center justify-center">
+            <span className="material-symbols-outlined text-tertiary">play_circle</span>
+          </div>
+          <div>
+            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Active</p>
+            <p className="text-2xl font-bold">{workflows.filter((w) => w.isActive).length}</p>
+          </div>
+        </GlassCard>
+        <GlassCard className="flex items-center gap-4">
+          <div className="w-10 h-10 rounded-lg bg-primary/15 flex items-center justify-center">
+            <span className="material-symbols-outlined text-primary">task_alt</span>
+          </div>
+          <div>
+            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Total Executions</p>
+            <p className="text-2xl font-bold">{workflows.reduce((sum, w) => sum + w.executionCount, 0)}</p>
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* Workflows List */}
+      {workflows.length === 0 ? (
+        <GlassCard className="text-center py-12">
+          <span className="material-symbols-outlined text-5xl text-text-secondary mb-4">account_tree</span>
+          <h3 className="text-lg font-semibold mb-2">No workflows yet</h3>
+          <p className="text-text-secondary mb-4">Create your first workflow from a template</p>
+          <Button onClick={() => setShowTemplates(true)}>
+            <span className="material-symbols-outlined text-base">add</span>
+            Create Workflow
+          </Button>
+        </GlassCard>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {workflows.map((workflow) => (
+            <GlassCard
+              key={workflow.id}
+              className={`cursor-pointer hover:border-secondary/30 transition-colors ${selectedWorkflow?.id === workflow.id ? "border-secondary" : ""}`}
+              onClick={() => setSelectedWorkflow(workflow)}
+            >
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${workflow.isActive ? "bg-tertiary/15 text-tertiary" : "bg-surface-container-highest text-text-secondary"}`}>
+                    <span className="material-symbols-outlined">account_tree</span>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold">{workflow.name}</h3>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <span className={`w-2 h-2 rounded-full ${workflow.isActive ? "bg-tertiary shadow-[0_0_8px_rgba(16,185,129,0.6)]" : "bg-text-secondary"}`} />
+                      <span className="text-xs text-text-secondary">{workflow.isActive ? "Active" : "Inactive"}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-sm text-text-secondary mb-3 line-clamp-2">{workflow.description || "No description"}</p>
+
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-xs bg-surface-container px-2 py-1 rounded-full">
+                  {triggerTypeLabels[workflow.triggerType] || workflow.triggerType}
+                </span>
+                <span className="text-xs bg-surface-container px-2 py-1 rounded-full">
+                  {workflow.steps.length} steps
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-xs text-text-secondary">
+                <span>{workflow.executionCount} executions</span>
+                <span>{workflow.lastExecutedAt ? formatTimeAgo(workflow.lastExecutedAt) : "Never run"}</span>
+              </div>
+            </GlassCard>
+          ))}
+        </div>
+      )}
+
+      {/* Workflow Detail Modal */}
+      {selectedWorkflow && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setSelectedWorkflow(null)}>
+          <GlassCard className="w-full max-w-2xl max-h-[80vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h2 className="text-xl font-bold">{selectedWorkflow.name}</h2>
+                <p className="text-sm text-text-secondary">{selectedWorkflow.description}</p>
+              </div>
+              <button onClick={() => setSelectedWorkflow(null)} className="text-text-secondary hover:text-text-primary">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 mb-4">
+              <span className={`px-2 py-1 rounded-full text-xs ${selectedWorkflow.isActive ? "bg-tertiary/15 text-tertiary" : "bg-surface-container text-text-secondary"}`}>
+                {selectedWorkflow.isActive ? "Active" : "Inactive"}
+              </span>
+              <span className="text-xs bg-surface-container px-2 py-1 rounded-full">
+                {triggerTypeLabels[selectedWorkflow.triggerType]}
+              </span>
+            </div>
+
+            {/* Steps */}
+            <div className="mb-6">
+              <h3 className="text-sm font-semibold mb-3">Workflow Steps</h3>
+              <div className="space-y-2">
+                {selectedWorkflow.steps.map((step, index) => (
+                  <div key={step.id} className="flex items-center gap-3 bg-surface-container/50 rounded-lg p-3">
+                    <div className="w-8 h-8 rounded-full bg-secondary/15 flex items-center justify-center text-sm font-bold text-secondary-light">
+                      {index + 1}
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-outlined text-sm text-text-secondary">
+                          {actionTypeIcons[step.actionType] || "settings"}
+                        </span>
+                        <span className="font-medium">{step.name || actionTypeLabels[step.actionType]}</span>
+                      </div>
+                      {step.description && (
+                        <p className="text-xs text-text-secondary">{step.description}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-2">
+              <Button
+                variant={selectedWorkflow.isActive ? "secondary" : "primary"}
+                onClick={() => handleActivate(selectedWorkflow.id, !selectedWorkflow.isActive)}
+              >
+                <span className="material-symbols-outlined text-base">
+                  {selectedWorkflow.isActive ? "pause" : "play_arrow"}
+                </span>
+                {selectedWorkflow.isActive ? "Deactivate" : "Activate"}
+              </Button>
+              <Button variant="secondary" onClick={() => handleDelete(selectedWorkflow.id)} className="!bg-red-500/10 !text-red-400 hover:!bg-red-500/20">
+                <span className="material-symbols-outlined text-base">delete</span>
+                Delete
+              </Button>
+            </div>
+          </GlassCard>
+        </div>
+      )}
+
+      {/* Templates Modal */}
+      {showTemplates && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowTemplates(false)}>
+          <GlassCard className="w-full max-w-3xl max-h-[80vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-bold">Create Workflow</h2>
+                <p className="text-sm text-text-secondary">Choose a template to get started</p>
+              </div>
+              <button onClick={() => setShowTemplates(false)} className="text-text-secondary hover:text-text-primary">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {templates.map((template) => (
+                <GlassCard
+                  key={template.id}
+                  className="cursor-pointer hover:border-secondary/30 transition-colors"
+                  onClick={() => handleCreateFromTemplate(template.id)}
+                >
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-xl bg-secondary/15 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-secondary-light">description</span>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold">{template.name}</h3>
+                      <span className="text-xs text-text-secondary">{template.stepCount} steps</span>
+                    </div>
+                  </div>
+                  <p className="text-sm text-text-secondary">{template.description}</p>
+                  <div className="mt-3">
+                    <span className="text-xs bg-primary/15 text-primary px-2 py-1 rounded-full capitalize">
+                      {template.category}
+                    </span>
+                  </div>
+                </GlassCard>
+              ))}
+            </div>
+          </GlassCard>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatTimeAgo(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}

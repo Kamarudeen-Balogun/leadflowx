@@ -48,10 +48,10 @@
 - [x] Processing queue with auto-process
 - [x] SMTP email sending with tracking IDs
 - [x] Email sequences with manual/automated modes
-- [x] IMAP email reply listener (background)
-- [x] Sentiment analysis for replies
+- [ ] IMAP email reply listener (background)
+- [ ] Sentiment analysis for replies
 - [x] Response viewer popup
-- [x] Auto-actions based on sentiment
+- [ ] Auto-actions based on sentiment
 - [x] Notification system with unread count
 - [x] API key authentication (proxy middleware)
 - [x] Encrypted SMTP credentials (AES-256)
@@ -61,7 +61,7 @@
 - [x] Multi-tenant architecture (organization_id on all tables)
 - [x] Row-level security policies (16 tables)
 - [x] Password strength validation with visual indicator
-- [x] Forgot password flow with email verification
+- [ ] Forgot password flow with email verification
 - [x] Landing page with login/signup modals
 - [x] Pricing page (3 tiers: Free, Monthly, Yearly)
 - [x] Legal pages (Privacy Policy, Terms of Service, Cookie Policy)
@@ -76,20 +76,7 @@
 - [x] Playwright visual regression tests (11 passing)
 - [x] Screenshot capture script for all pages
 
----
-
-## 🚧 In Progress / Recent Fixes
-
-### Email Sequence Interval Fix
-- [x] Fix email sending sequence interval defaulting to one day instead of 5 minutes
-  - Issue: Default interval was hardcoded to 2 days in multiple places
-  - Files fixed:
-    - `leadflowx-app/src/app/pipeline/page.tsx` - Changed from 2 days to 5 minutes
-    - `leadflowx-app/src/app/leads/[id]/page.tsx` - Changed default to 5 minutes
-    - `leadflowx-app/src/app/api/leads/[id]/sequence/route.ts` - Changed default to 5 minutes
-  - The `getIntervalMs` function in `sequence-processor.ts` already correctly handles minutes, hours, and days
-
-### Website Builder & Landing Page Generator
+### Phase 5: Website Builder & Landing Page Generator
 - [x] Create WebsiteBuilderModal component with wizard flow
 - [x] Add Website and WebsiteSubmission models to database schema
 - [x] Create API endpoints for website management (GET, POST, PUT, DELETE)
@@ -102,13 +89,198 @@
 
 ---
 
-## Remaining Work
+## 🚧 In Progress: Full Automation Platform Transformation
+
+### Phase 6: Workflow Engine Foundation (CURRENT PRIORITY)
+**Goal:** Build the core workflow engine that powers all automation
+
+- [x] **Database Schema Updates**
+  - [x] Add `SocialAccount` model (store OAuth tokens for all platforms)
+  - [x] Add `Workflow` model (workflow definitions)
+  - [x] Add `WorkflowStep` model (individual steps in a workflow)
+  - [x] Add `WorkflowExecution` model (track workflow runs for each lead)
+  - [x] Add `WorkflowStepExecution` model (track individual step execution)
+  - [x] Add `CustomerStatus` model (custom status definitions per organization)
+  - [x] Add `LeadTag` model (tagging system for leads)
+  - [x] Add `LeadTagRelation` model (many-to-many for leads and tags)
+  - [x] Add `LeadActivity` model (track all lead activities)
+
+- [x] **Workflow Engine Core**
+  - [x] Create workflow execution engine (`/lib/workflow-engine.ts`)
+  - [x] Implement trigger system (new lead, status change, time-based, manual, tag_added)
+  - [x] Implement action handlers (send_email, update_status, wait, condition, add_tag, notify, web_request)
+  - [x] Add workflow pause/resume/stop functionality
+  - [x] Add workflow templates (Gym, Real Estate, E-commerce, Consulting)
+
+- [x] **Workflow API Endpoints**
+  - [x] `GET /api/workflows` - List all workflows
+  - [x] `POST /api/workflows` - Create workflow
+  - [x] `GET /api/workflows/[id]` - Get single workflow
+  - [x] `PUT /api/workflows/[id]` - Update workflow
+  - [x] `DELETE /api/workflows/[id]` - Delete workflow
+  - [x] `POST /api/workflows/[id]/activate` - Activate workflow
+  - [x] `GET /api/workflows/executions` - List workflow executions
+  - [x] `POST /api/workflows/trigger` - Manually trigger workflow
+
+- [x] **Workflow UI**
+  - [x] Create Workflows page (`/app/workflows/page.tsx`)
+  - [x] Create workflow templates gallery
+  - [x] Add workflow execution history view
+  - [x] Add Workflows link to navigation sidebar
+  - [x] Update GlassCard component with onClick support
+
+---
+
+### Phase 7: Social Media Lead Acquisition (FREE Integrations)
+
+#### 7.1 LinkedIn Integration (FREE - OAuth + Basic API)
+- [x] **OAuth Connection**
+  - [x] Add LinkedIn OAuth flow (`/api/linkedin/oauth`)
+  - [x] Store LinkedIn tokens in `SocialAccount` table
+  - [x] Handle token refresh
+
+- [x] **Lead Import**
+  - [x] Import connections as potential leads (`/api/linkedin/connections`)
+  - [x] Parse LinkedIn profile data into lead format
+  - [x] Auto-enrich leads from LinkedIn data
+
+- [x] **Profile Scraping** (FREE - Public profiles)
+  - [x] Create LinkedIn profile scraper (`/api/linkedin/profile`)
+  - [x] Extract: name, title, company, location
+  - [x] Handle rate limiting gracefully
+
+#### 7.2 Twitter/X Integration (FREE - OAuth + Basic API)
+- [ ] **OAuth Connection**
+  - [ ] Add Twitter OAuth flow (`/api/auth/twitter`)
+  - [ ] Store Twitter tokens in `SocialAccount` table
+
+- [ ] **Lead Generation**
+  - [ ] Monitor hashtags for potential leads
+  - [ ] Monitor keywords for lead opportunities
+  - [ ] Track mentions and replies
+  - [ ] Auto-create leads from engaged users
+
+- [ ] **Auto-Engagement**
+  - [ ] Auto-like relevant tweets
+  - [ ] Auto-follow potential leads
+  - [ ] Send automated DMs to new followers
+
+#### 7.3 Facebook/Instagram Integration (FREE - OAuth + Graph API)
+- [ ] **OAuth Connection**
+  - [ ] Add Meta OAuth flow (`/api/auth/meta`)
+  - [ ] Store Meta tokens in `SocialAccount` table
+
+- [ ] **Lead Import**
+  - [ ] Import Facebook page followers
+  - [ ] Import Instagram followers
+  - [ ] Parse profile data into lead format
+
+- [ ] **Comment Monitoring**
+  - [ ] Monitor Facebook page comments
+  - [ ] Monitor Instagram post comments
+  - [ ] Auto-create leads from engaged users
+
+---
+
+### Phase 8: Workflow Templates (Pre-built Automations)
+
+#### 8.1 Gym/Fitness Automation Template
+- [ ] **Trigger:** New lead signs up
+- [ ] **Step 1:** Send welcome email from coach
+- [ ] **Step 2:** Wait 1 day → Send gym tips
+- [ ] **Step 3:** Wait 3 days → Send membership offer
+- [ ] **Step 4:** Wait 7 days → Follow-up call reminder
+- [ ] **Condition:** If subscription purchased → Move to VIP status
+- [ ] **Condition:** If subscription expiring → Send renewal reminder
+
+#### 8.2 Real Estate Automation Template
+- [ ] **Trigger:** Property inquiry received
+- [ ] **Step 1:** Send property details email
+- [ ] **Step 2:** Wait 2 hours → Send viewing schedule options
+- [ ] **Step 3:** Wait 1 day → Follow-up call
+- [ ] **Condition:** If viewing scheduled → Send reminder 1 hour before
+- [ ] **Condition:** If no response → Send alternative properties
+
+#### 8.3 E-commerce Automation Template
+- [ ] **Trigger:** Cart abandonment detected
+- [ ] **Step 1:** Wait 1 hour → Send cart reminder
+- [ ] **Step 2:** Wait 24 hours → Send discount offer
+- [ ] **Step 3:** Wait 48 hours → Send final reminder
+- [ ] **Condition:** If purchased → Send thank you + review request
+
+#### 8.4 Consulting/Services Automation Template
+- [ ] **Trigger:** Inquiry received
+- [ ] **Step 1:** Send discovery call booking link
+- [ ] **Step 2:** Wait 2 days → Send case studies
+- [ ] **Step 3:** Wait 5 days → Follow-up email
+- [ ] **Condition:** If call booked → Send preparation email
+
+---
+
+### Phase 9: Enhanced Lead Scoring
+
+- [ ] **Multi-factor Scoring**
+  - [ ] Engagement score (opens, clicks, replies)
+  - [ ] Fit score (job title, company size, industry)
+  - [ ] Timing score (when they engaged)
+  - [ ] Combined predictive score
+
+- [ ] **Custom Scoring Rules**
+  - [ ] User-defined scoring criteria
+  - [ ] Weighted scoring factors
+  - [ ] Industry-specific scoring templates
+
+- [ ] **Behavioral Tracking**
+  - [ ] Track email opens
+  - [ ] Track link clicks
+  - [ ] Track website visits
+  - [ ] Track social engagement
+
+---
+
+### Phase 10: Multi-Channel Messaging
+
+- [ ] **Email** (Already implemented)
+- [ ] **SMS Integration** (FREE - Twilio free tier available)
+  - [ ] Add SMS provider setup
+  - [ ] Create SMS templates
+  - [ ] Send SMS from workflows
+- [ ] **WhatsApp Integration** ~~(Requires WhatsApp Business API - PAID)~~ - SKIPPED FOR NOW
+- [ ] **In-App Notifications** (FREE)
+  - [ ] Push notifications to dashboard
+  - [ ] Browser notifications
+
+---
+
+## 💰 PAID Features (SKIPPED - To implement when budget allows)
+
+The following features require paid services and are marked for future implementation:
+
+### ~~LinkedIn Premium Features~~
+- ~~LinkedIn Sales Navigator integration~~ (PAID)
+- ~~LinkedIn InMail automation~~ (Requires premium)
+- ~~Advanced LinkedIn API access~~ (PAID)
+
+### ~~WhatsApp Business API~~
+- ~~WhatsApp messaging~~ (Requires Meta Business account + fees)
+- ~~WhatsApp chatbot~~ (PAID)
+
+### ~~SMS Notifications~~
+- ~~Full SMS automation~~ (Twilio paid tier)
+- ~~SMS two-way conversations~~ (PAID)
+
+### ~~Advanced Analytics~~
+- ~~Third-party analytics integrations~~ (May require paid plans)
+
+---
+
+## 📋 Remaining Work (Pre-Production)
 
 ### Pre-Production Cleanup
-- [ ] Remove all debug console.log statements from production code
-- [ ] Remove sensitive data from logs (session cookies, tokens, passwords, user IDs)
-- [ ] Keep only error-level logging for production (console.error for failures)
-- [ ] Audit all API routes for debug logging
+- [x] Remove all debug console.log statements from production code
+- [x] Remove sensitive data from logs (session cookies, tokens, passwords, user IDs)
+- [x] Keep only error-level logging for production (console.error for failures)
+- [x] Audit all API routes for debug logging
 
 ### Testing
 - [ ] Unit tests for AI agents (mock AI calls)
@@ -124,187 +296,41 @@
 
 ---
 
-## 🎯 Post-MVP Features (Prioritized)
+## 🗓️ Implementation Roadmap
 
-### 1. Website Builder & Landing Page Generator
-**Priority:** High - Enables non-technical users to generate leads
+### Sprint 1: Workflow Engine Foundation (Week 1-2)
+1. Add new database models
+2. Create workflow execution engine
+3. Build workflow API endpoints
+4. Create basic workflow UI
 
-- [ ] Create website builder feature
-- [ ] Allow users to generate simple interactive landing pages with:
-  - [ ] Icons, pictures, and visual elements
-  - [ ] Customizable layouts
-  - [ ] Brand color customization
-- [ ] Form builder that automatically connects to user's webhook
-- [ ] Form inputs automatically formatted to match webhook requirements
-- [ ] Compulsory fields: email and name (with validation)
-- [ ] Lead data immediately pushed to user's account when form is submitted
-- [ ] Support for multiple form field types:
-  - [ ] Text input
-  - [ ] Email input
-  - [ ] Phone input
-  - [ ] Dropdown/select
-  - [ ] Checkbox
-  - [ ] Radio buttons
-  - [ ] Textarea
+### Sprint 2: Workflow Templates (Week 3-4)
+1. Build Gym automation template
+2. Build Real Estate template
+3. Build E-commerce template
+4. Build Consulting template
 
-### 2. Automated Customer Journey Workflows
-**Priority:** High - Core value proposition for LeadFlowX
+### Sprint 3: LinkedIn Integration (Week 5-6)
+1. LinkedIn OAuth flow
+2. Connection import
+3. Profile scraping
+4. Lead creation from LinkedIn
 
-- [ ] Create workflow templates for common business scenarios:
-  - [ ] **Gym Membership** (example use case):
-    - [ ] Sign-up → Welcome message from coach
-    - [ ] Subscription purchase → Move to VIP status
-    - [ ] Regular interval updates (tips, reminders)
-    - [ ] Subscription expiry reminder (1 month before)
-    - [ ] Post-expiry re-subscription message
-    - [ ] Status tracking: Regular → VIP → Regular
-  - [ ] **Real Estate**:
-    - [ ] Property inquiry → Initial response
-    - [ ] Follow-up sequence based on engagement
-    - [ ] Open house reminders
-    - [ ] Price drop notifications
-  - [ ] **E-commerce**:
-    - [ ] Cart abandonment → Recovery sequence
-    - [ ] Post-purchase → Thank you + review request
-    - [ ] Re-engagement for inactive customers
-  - [ ] **Consulting/Services**:
-    - [ ] Inquiry → Discovery call booking
-    - [ ] Follow-up with case studies
-    - [ ] Proposal sent → Nurturing sequence
-- [ ] Workflow automation engine:
-  - [ ] Trigger-based email sequences
-  - [ ] Status-based transitions
-  - [ ] Interval-based follow-ups
-  - [ ] Conditional logic (if/else branches)
-- [ ] Customer status management:
-  - [ ] Custom status definitions per user
-  - [ ] Auto-status updates based on actions
-  - [ ] Status-based segmentation
+### Sprint 4: Twitter Integration (Week 7-8)
+1. Twitter OAuth flow
+2. Hashtag/keyword monitoring
+3. Lead generation from tweets
+4. Auto-engagement features
 
-### 3. Non-Technical User Lead Generation
-**Priority:** High - Remove technical barriers
-
-- [ ] Webhook-less lead ingestion:
-  - [ ] Embedded form code (JavaScript snippet)
-  - [ ] No coding required for integration
-  - [ ] Drag-and-drop form builder
-- [ ] Zapier/Make.com integration:
-  - [ ] Pre-built integrations
-  - [ ] One-click connection
-- [ ] Email-to-lead conversion:
-  - [ ] Forward leads to dedicated email address
-  - [ ] Auto-extract info from email body
-- [ ] Social media lead forms:
-  - [ ] Facebook/Instagram lead ads integration
-  - [ ] LinkedIn lead gen forms
-
-### 4. Advanced Analytics Dashboard
-**Priority:** Medium
-
-- [ ] Lead source analysis
-- [ ] Email open/click rates
-- [ ] Conversion funnel visualization
-- [ ] ROI tracking
-- [ ] Team performance metrics
-
-### 5. Custom Agent Creation
-**Priority:** Medium
-
-- [ ] AI agent configuration UI
-- [ ] Custom prompt templates
-- [ ] Agent behavior settings
-- [ ] Multi-agent workflows
-
-### 6. Calendar Integration
-**Priority:** Medium
-
-- [ ] Scheduling integration (Calendly-style)
-- [ ] Availability settings
-- [ ] Timezone handling
-- [ ] Calendar sync
-
-### 7. Communication Channel Expansion
-**Priority:** Medium
-
-- [ ] Slack/Teams notifications
-- [ ] SMS notifications
-- [ ] WhatsApp integration
-- [ ] Push notifications
-
-### 8. Email Template Editor
-**Priority:** Medium
-
-- [ ] Visual email builder
-- [ ] Template library
-- [ ] Personalization variables
-- [ ] A/B testing support
-
-### 9. CRM Integrations
-**Priority:** Low
-
-- [ ] Salesforce integration
-- [ ] HubSpot integration
-- [ ] Zoho CRM integration
-
-### 10. LinkedIn Automation
-**Priority:** Low
-
-- [ ] Connection requests
-- [ ] InMail automation
-- [ ] Profile scraping
+### Sprint 5: Facebook/Instagram Integration (Week 9-10)
+1. Meta OAuth flow
+2. Follower import
+3. Comment monitoring
+4. Lead creation from engagement
 
 ---
 
-## Deployment
-
-### Vercel Setup
-
-1. Import project from GitHub
-2. Add environment variables (see `.env.example`)
-3. Deploy
-
-Vercel handles:
-- Auto-scaling (serverless functions)
-- Edge caching (static assets)
-- SSL certificates
-- Custom domains
-
-### Background Tasks
-
-Vercel Cron Jobs run every 2-5 minutes:
-- Queue processor: `/api/cron/process-queue` (every 2 min)
-- Email listener: `/api/cron/check-email-replies` (every 5 min)
-
-### Database Migrations
-
-GitHub Actions auto-push migrations to Supabase on every commit to `main` or `preview` branches.
-
----
-
-## Environment Variables
-
-See `.env.example` for full list. Required for production:
-
-```
-NEXT_PUBLIC_SUPABASE_URL
-NEXT_PUBLIC_SUPABASE_ANON_KEY
-SUPABASE_SERVICE_ROLE_KEY
-UPSTASH_REDIS_REST_URL
-UPSTASH_REDIS_REST_TOKEN
-RESEND_API_KEY
-RESEND_FROM_EMAIL
-ENCRYPTION_KEY
-API_SECRET
-NEXT_PUBLIC_API_SECRET
-NEXT_PUBLIC_APP_URL
-AWS_BASE_URL
-AWS_API_KEY
-AWS_MODEL
-```
-
----
-
-## Quick Commands
+## 🚀 Quick Start Commands
 
 ```bash
 npm run dev          # Start dev server (localhost:3000)
@@ -317,142 +343,76 @@ npx tsx scripts/capture-screenshots.ts  # Capture page screenshots
 
 ---
 
-## Project Stats
+## 📊 Project Stats
 
 - **Total Features:** 65+
 - **API Endpoints:** 34
-- **Database Tables:** 16 (added Website, WebsiteSubmission)
+- **Database Tables:** 16 (adding 7 more)
 - **Source Types:** 10
 - **Lines of Code:** ~20,000
 
 ---
 
-## Website Builder API Reference
+## 📁 New Database Schema (Proposed)
 
-### Endpoints
-
-#### GET /api/websites
-Get all websites for the current organization.
-
-**Headers:**
-- `x-organization-id`: Organization ID
-
-**Response (200):**
-```json
-[
-  {
-    "id": "cmq...",
-    "name": "Contact Form",
-    "subdomain": "contact",
-    "description": "Contact us form",
-    "fields": "[...]",
-    "webhookUrl": "https://...",
-    "status": "draft",
-    "views": 0,
-    "submissions": 0,
-    "createdAt": "2026-07-02T...",
-    "updatedAt": "2026-07-02T..."
-  }
-]
-```
-
-#### POST /api/websites
-Create a new website.
-
-**Body:**
-```json
-{
-  "name": "Contact Form",
-  "subdomain": "contact",
-  "description": "Contact us form",
-  "fields": [...],
-  "webhookUrl": "https://...",
-  "status": "draft"
-}
-```
-
-#### POST /api/websites/publish
-Publish a website to its subdomain.
-
-**Body:**
-```json
-{
-  "id": "cmq...",
-  "subdomain": "contact"
-}
-```
-
-#### POST /api/websites/submit
-Submit form data to a published website.
-
-**Body:**
-```json
-{
-  "websiteId": "cmq...",
-  "data": {
-    "name": "John Doe",
-    "email": "john@example.com",
-    "company": "Acme Corp"
-  }
-}
-```
-
-#### GET /api/websites/submit?subdomain=contact
-Get form configuration for a published website.
-
----
-
-## Website Builder Modal Usage
-
-```tsx
-import { WebsiteBuilderModal } from "@/components/ui/WebsiteBuilderModal";
-
-export default function Page() {
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  return (
-    <>
-      <Button onClick={() => setIsModalOpen(true)}>Create Website</Button>
-      <WebsiteBuilderModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSave={(website) => console.log("Saved:", website)}
-      />
-    </>
-  );
-}
-```
-
----
-
-## Database Schema
-
-### Website Table
+### SocialAccount Table
 | Column | Type | Description |
 |--------|------|-------------|
 | id | String | Primary key (cuid) |
-| name | String | Website name |
-| subdomain | String | Unique subdomain |
-| description | String? | Website description |
-| fields | String | JSON array of form fields |
-| webhookUrl | String? | Webhook URL |
-| status | String | draft/published |
-| publishedAt | DateTime? | When published |
-| views | Int | Page views count |
-| submissions | Int | Form submissions count |
-| createdAt | DateTime | Creation timestamp |
-| updatedAt | DateTime | Last update timestamp |
+| platform | String | linkedin, twitter, facebook, instagram |
+| accountId | String | Platform's user ID |
+| username | String? | Platform username |
+| accessToken | String | Encrypted OAuth access token |
+| refreshToken | String? | Encrypted OAuth refresh token |
+| tokenExpiry | DateTime? | Token expiration date |
+| scopes | String? | JSON array of granted scopes |
+| isActive | Boolean | Account is active |
+| organizationId | String | FK to Organization |
 
-### WebsiteSubmission Table
+### Workflow Table
 | Column | Type | Description |
 |--------|------|-------------|
 | id | String | Primary key (cuid) |
-| websiteId | String | Foreign key to Website |
-| data | String | JSON form data |
-| ipAddress | String? | Visitor IP |
-| userAgent | String? | Browser user agent |
-| createdAt | DateTime | Submission timestamp |
+| name | String | Workflow name |
+| description | String? | Workflow description |
+| triggerType | String | new_lead, status_change, time_based, manual |
+| triggerConfig | String? | JSON config for trigger |
+| isActive | Boolean | Workflow is active |
+| organizationId | String | FK to Organization |
+
+### WorkflowStep Table
+| Column | Type | Description |
+|--------|------|-------------|
+| id | String | Primary key (cuid) |
+| workflowId | String | FK to Workflow |
+| stepOrder | Int | Order of execution |
+| actionType | String | send_email, update_status, wait, condition |
+| actionConfig | String | JSON config for action |
+| conditionType | String? | if, else_if, else |
+| conditionConfig | String? | JSON for condition logic |
+
+### WorkflowExecution Table
+| Column | Type | Description |
+|--------|------|-------------|
+| id | String | Primary key (cuid) |
+| workflowId | String | FK to Workflow |
+| leadId | String | FK to Lead |
+| currentStep | Int | Current step number |
+| status | String | running, completed, failed, paused |
+| startedAt | DateTime | Execution start time |
+| completedAt | DateTime? | Execution end time |
+| error | String? | Error message if failed |
+
+### CustomerStatus Table
+| Column | Type | Description |
+|--------|------|-------------|
+| id | String | Primary key (cuid) |
+| name | String | Status name |
+| color | String | Hex color code |
+| order | Int | Display order |
+| isDefault | Boolean | Is default status |
+| organizationId | String | FK to Organization |
 
 ---
 
-*Last updated: July 2, 2026*
+*Last updated: July 4, 2026*

@@ -31,9 +31,13 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-   users     User[]
-   leads     Lead[]
-   campaigns Campaign[]
+   users           User[]
+   leads           Lead[]
+   campaigns       Campaign[]
+   socialAccounts  SocialAccount[]
+   workflows       Workflow[]
+   customerStatuses CustomerStatus[]
+   leadTags        LeadTag[]
 
    @@map("organizations")
 }
@@ -105,6 +109,9 @@ model Lead {
   unsubscribes Unsubscribe[]
   queueItem    ProcessQueue?
   replies      EmailReply[]
+  workflowExecutions WorkflowExecution[]
+  tags         LeadTagRelation[]
+  activities   LeadActivity[]
 
   @@unique([email, organizationId])
   @@index([organizationId])
@@ -413,4 +420,195 @@ model ProcessQueue {
   @@index([status])
   @@index([priority])
   @@map("process_queue")
+}
+
+// ── Social Media Integrations ────────────────────────────────────────────────
+
+model SocialAccount {
+  id              String   @id @default(cuid())
+  platform         String   // linkedin, twitter, facebook, instagram
+  platformAccountId String  // Platform's user ID
+  username        String?
+  displayName     String?
+  profileUrl      String?
+  avatarUrl       String?
+  accessToken     String   // Encrypted
+  refreshToken    String?  // Encrypted
+  tokenExpiry     DateTime?
+  scopes          String?  // JSON array of granted scopes
+  isActive        Boolean  @default(true)
+  lastSyncAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([platform, platformAccountId, organizationId])
+  @@index([organizationId])
+  @@index([platform])
+  @@map("social_accounts")
+}
+
+// ── Workflow Engine ───────────────────────────────────────────────────────────
+
+model Workflow {
+  id              String   @id @default(cuid())
+  name            String
+  description     String?
+  triggerType     String   // new_lead, status_change, time_based, manual, tag_added
+  triggerConfig   String?  // JSON config for trigger conditions
+  isActive        Boolean  @default(false)
+  isTemplate      Boolean  @default(false)
+  templateCategory String? // gym, real_estate, ecommerce, consulting
+  executionCount  Int      @default(0)
+  lastExecutedAt  DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  steps           WorkflowStep[]
+  executions      WorkflowExecution[]
+
+  @@index([organizationId])
+  @@index([triggerType])
+  @@index([isActive])
+  @@map("workflows")
+}
+
+model WorkflowStep {
+  id              String   @id @default(cuid())
+  workflowId      String
+  stepOrder       Int
+  actionType      String   // send_email, update_status, wait, condition, add_tag, notify, web_request
+  actionConfig    String   // JSON config for action
+  conditionType   String?  // if, else_if, else, end_if
+  conditionConfig String?  // JSON for condition logic
+  name            String?
+  description     String?
+  createdAt       DateTime @default(now())
+
+  workflow        Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  executions      WorkflowStepExecution[]
+
+  @@index([workflowId])
+  @@index([stepOrder])
+  @@map("workflow_steps")
+}
+
+model WorkflowExecution {
+  id              String   @id @default(cuid())
+  workflowId      String
+  leadId          String
+  currentStep     Int      @default(0)
+  status          String   @default("running") // running, completed, failed, paused, waiting
+  startedAt       DateTime @default(now())
+  completedAt     DateTime?
+  pausedAt        DateTime?
+  resumedAt       DateTime?
+  error           String?
+  context         String?  // JSON - stores execution context/variables
+
+  workflow        Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  stepExecutions  WorkflowStepExecution[]
+
+  @@index([workflowId])
+  @@index([leadId])
+  @@index([status])
+  @@map("workflow_executions")
+}
+
+model WorkflowStepExecution {
+  id                String   @id @default(cuid())
+  executionId       String
+  stepId            String
+  status            String   @default("pending") // pending, running, completed, failed, skipped
+  startedAt         DateTime?
+  completedAt       DateTime?
+  error             String?
+  output            String?  // JSON - step output/result
+
+  execution         WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  step              WorkflowStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+
+  @@index([executionId])
+  @@index([stepId])
+  @@map("workflow_step_executions")
+}
+
+// ── Custom Customer Statuses ─────────────────────────────────────────────────
+
+model CustomerStatus {
+  id              String   @id @default(cuid())
+  name            String
+  color           String   @default("#6B7280")
+  description     String?
+  order           Int      @default(0)
+  isDefault       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([name, organizationId])
+  @@index([organizationId])
+  @@map("customer_statuses")
+}
+
+// ── Lead Tags ────────────────────────────────────────────────────────────────
+
+model LeadTag {
+  id              String   @id @default(cuid())
+  name            String
+  color           String   @default("#3B82F6")
+  description     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  leads           LeadTagRelation[]
+
+  @@unique([name, organizationId])
+  @@index([organizationId])
+  @@map("lead_tags")
+}
+
+model LeadTagRelation {
+  id              String   @id @default(cuid())
+  leadId          String
+  tagId           String
+  createdAt       DateTime @default(now())
+
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tag             LeadTag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, tagId])
+  @@index([leadId])
+  @@index([tagId])
+  @@map("lead_tag_relations")
+}
+
+// ── Lead Activities ──────────────────────────────────────────────────────────
+
+model LeadActivity {
+  id              String   @id @default(cuid())
+  leadId          String
+  type            String   // email_sent, email_opened, email_clicked, email_replied, status_changed, note_added, tag_added, workflow_triggered
+  title           String
+  description     String?
+  data            String?  // JSON - additional activity data
+  createdAt       DateTime @default(now())
+
+  lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("lead_activities")
 }
