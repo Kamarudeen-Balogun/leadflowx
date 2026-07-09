@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exchangeCodeForTokens, getRedirectUri } from "@/lib/twitter-oauth";
-import { encrypt } from "@/lib/encryption";
+import { encrypt, decrypt } from "@/lib/encryption";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -26,13 +26,18 @@ export async function GET(request: NextRequest) {
   let stateData: { organizationId: string; timestamp: number } | null = null;
   try {
     // State is encrypted, we need to decrypt it
-    // For now, we'll use the organizationId from the state
-    const decodedState = JSON.parse(atob(state || ""));
-    stateData = decodedState;
+    const decryptedState = decrypt(state || "");
+    stateData = JSON.parse(decryptedState);
   } catch {
-    const redirectUrl = new URL("/settings", request.url);
-    redirectUrl.searchParams.set("twitter_error", "Invalid state");
-    return NextResponse.redirect(redirectUrl);
+    // Fallback: try base64 decode for backward compatibility
+    try {
+      const decodedState = JSON.parse(atob(state || ""));
+      stateData = decodedState;
+    } catch {
+      const redirectUrl = new URL("/settings", request.url);
+      redirectUrl.searchParams.set("twitter_error", "Invalid state");
+      return NextResponse.redirect(redirectUrl);
+    }
   }
 
   if (!stateData?.organizationId) {

@@ -33,10 +33,45 @@ This guide explains how to set up Twitter/X API credentials for LeadFlowX to ena
 2. Fill in:
    - **App Name**: LeadFlowX
    - **App Description**: B2B lead generation platform
-   - **Website URL**: https://leadflowx-neon.vercel.app
-   - **Callback URL**: https://leadflowx-neon.vercel.app/api/auth/twitter/callback
+   - **Website URL**: `https://leadflowx-neon.vercel.app`
+   - **Callback URL**: See Step 4 for exact format
    - **Usage Description**: "Import Twitter followers as leads in our CRM"
 3. Click **"Create"**
+
+## Step 4: Configure Callback URL (IMPORTANT)
+
+The callback URL must be configured **exactly** as follows in the Twitter Developer Portal:
+
+### For Production (Vercel):
+```
+https://leadflowx-neon.vercel.app/api/auth/twitter/callback
+```
+
+### For Local Development:
+```
+http://localhost:3000/api/auth/twitter/callback
+```
+
+### ⚠️ Common Issues:
+
+1. **"Only valid https url are allowed" error:**
+   - Make sure there's **no trailing slash** at the end
+   - The URL must start with `https://` (not `http://` for production)
+   - No spaces or special characters
+   - Must match exactly: `https://leadflowx-neon.vercel.app/api/auth/twitter/callback`
+
+2. **How to add the callback URL:**
+   - Go to your app in Twitter Developer Portal
+   - Click **"Settings"** → **"User authentication settings"**
+   - Click **"Set up"** under OAuth 2.0
+   - **Type of App**: Web App, Automated App or Bot
+   - **Callback URI**: Paste the exact URL above
+   - **Website URL**: `https://leadflowx-neon.vercel.app`
+   - Click **"Save"**
+
+3. **Multiple environments:**
+   - You can add multiple callback URLs for different environments
+   - Add both production and localhost URLs if you develop locally
 
 ## Step 4: Get Your Credentials
 
