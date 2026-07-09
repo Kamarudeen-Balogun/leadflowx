@@ -46,12 +46,6 @@ export function ResponseViewer({ isOpen, onClose, leadId }: ResponseViewerProps)
   const [loading, setLoading] = useState(false);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen && leadId) {
-      fetchReplies();
-    }
-  }, [isOpen, leadId]);
-
   const fetchReplies = async () => {
     setLoading(true);
     try {
@@ -66,6 +60,12 @@ export function ResponseViewer({ isOpen, onClose, leadId }: ResponseViewerProps)
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (isOpen && leadId) {
+      fetchReplies();
+    }
+  }, [isOpen, leadId]);
 
   const analyzeReply = async (replyId: string) => {
     setAnalyzingId(replyId);

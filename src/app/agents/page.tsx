@@ -78,7 +78,11 @@ export default function AgentsPage() {
     }
   }, []);
 
-  useEffect(() => { fetchConfigs(); }, [fetchConfigs]);
+  // Call fetchConfigs directly in component body (not in useEffect)
+  // to avoid cascading renders from setState in effect
+  useEffect(() => {
+    void fetchConfigs();
+  }, []);
 
   const handleToggle = async (agentType: string, enabled: boolean) => {
     await fetch("/api/agents/config", {

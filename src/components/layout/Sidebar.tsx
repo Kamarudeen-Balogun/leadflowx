@@ -5,6 +5,48 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 
+// ── Mobile Bottom Navigation Component ────────────────────────────────────────
+const MobileBottomNav = () => {
+  const pathname = usePathname();
+  const router = useRouter();
+  
+  const navItems = [
+    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
+    { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
+    { label: "Workflows", href: "/workflows", icon: "account_tree", tourId: "nav-workflows" },
+    { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
+    { label: "Email Setup", href: "/email-setup", icon: "mail", tourId: "nav-email" },
+    { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
+  ];
+
+  const handleNavClick = () => {
+    router.push("/dashboard");
+  };
+
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around py-1.5 sm:hidden">
+      {navItems.map((item) => {
+        const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={handleNavClick}
+            className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors min-w-0 ${
+              isActive ? "text-primary-light" : "text-text-secondary"
+            }`}
+          >
+            <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
+              {item.icon}
+            </span>
+            <span className="text-[9px] font-medium truncate max-w-[60px]">{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+};
+
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
@@ -59,30 +101,6 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
       localStorage.setItem("sidebar-collapsed", "true");
     }
   };
-
-  // ── Mobile: bottom nav bar ──────────────────────────────────────────────
-  const MobileBottomNav = () => (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around py-1.5 sm:hidden">
-      {navItems.map((item) => {
-        const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={handleNavClick}
-            className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors min-w-0 ${
-              isActive ? "text-primary-light" : "text-text-secondary"
-            }`}
-          >
-            <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
-              {item.icon}
-            </span>
-            <span className="text-[9px] font-medium truncate max-w-[60px]">{item.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
 
   // ─ Desktop: icon bar sidebar ───────────────────────────────────────────
   return (

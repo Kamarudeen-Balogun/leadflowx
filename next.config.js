@@ -2,4 +2,5 @@
 const nextConfig = {
   allowedDevOrigins: ["chip-chaplain-tapeless.ngrok-free.dev"],
 };
-module.exports = nextConfig;
+
+export default nextConfig;
