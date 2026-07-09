@@ -10,6 +10,7 @@ interface ContextualTipProps {
   docsLabel?: string;
   position?: "top" | "bottom" | "left" | "right";
   delay?: number;
+  children?: React.ReactNode;
 }
 
 export function ContextualTip({
@@ -20,6 +21,7 @@ export function ContextualTip({
   docsLabel = "Learn more",
   position = "bottom",
   delay = 2000,
+  children,
 }: ContextualTipProps) {
   const [visible, setVisible] = useState(false);
   const [dismissed, setDismissed] = useState(true);
