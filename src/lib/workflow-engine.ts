@@ -935,83 +935,1525 @@ export async function stopWorkflowExecution(executionId: string): Promise<void> 
 
 // ── Workflow Templates ───────────────────────────────────────────────────────
 
-export const WORKFLOW_TEMPLATES = {
-  gym_fitness: {
-    name: 'Gym/Fitness Membership',
-    description: 'Automated workflow for gym membership management',
-    category: 'gym',
+export interface WorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  icon: string;
+  color: string;
+  useCases: string[];
+  steps: WorkflowTemplateStep[];
+  defaultTriggerType: TriggerType;
+  defaultLeadFilter?: any;
+}
+
+export interface WorkflowTemplateStep {
+  stepOrder: number;
+  actionType: ActionType;
+  name: string;
+  description?: string;
+  actionConfig: any;
+  conditionType?: 'if' | 'else_if' | 'else' | 'end_if';
+  conditionConfig?: any;
+}
+
+export const WORKFLOW_TEMPLATES: Record<string, WorkflowTemplate> = {
+  // ── GYM & FITNESS ────────────────────────────────────────────────────────────
+  gym_membership_onboarding: {
+    key: 'gym_membership_onboarding',
+    name: 'Gym Membership Onboarding',
+    description: 'Welcome new gym members with a structured onboarding sequence including class schedules, trainer introductions, and membership benefits.',
+    category: 'gym_fitness',
+    icon: 'fitness_center',
+    color: '#10B981',
+    useCases: ['New member welcome', 'Class schedule delivery', 'Trainer introduction', 'Facility tour booking'],
+    defaultTriggerType: 'new_lead',
+    defaultLeadFilter: { sources: ['WEB_FORM', 'WEBHOOK'] },
     steps: [
-      { stepOrder: 0, actionType: 'send_email', name: 'Welcome Email', actionConfig: JSON.stringify({ subject: 'Welcome to {{company}}!', body: 'Hi {{name}},\n\nWelcome to our gym! We\'re excited to have you.\n\nBest regards,\nThe Team' }) },
-      { stepOrder: 1, actionType: 'wait', name: 'Wait 1 day', actionConfig: JSON.stringify({ duration: 1, unit: 'days' }) },
-      { stepOrder: 2, actionType: 'send_email', name: 'Tips Email', actionConfig: JSON.stringify({ subject: '5 Tips for Your First Week', body: 'Hi {{name}},\n\nHere are 5 tips to get started...' }) },
-      { stepOrder: 3, actionType: 'wait', name: 'Wait 3 days', actionConfig: JSON.stringify({ duration: 3, unit: 'days' }) },
-      { stepOrder: 4, actionType: 'send_email', name: 'Membership Offer', actionConfig: JSON.stringify({ subject: 'Special Membership Offer', body: 'Hi {{name}},\n\nWe have a special offer for you...' }) },
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Welcome Email', 
+        description: 'Send welcome email with membership details',
+        actionConfig: { 
+          subject: 'Welcome to {{company}}! Your Fitness Journey Starts Here 💪', 
+          body: `Hi {{name}},
+
+Welcome to {{company}}! We're thrilled to have you as part of our fitness family.
+
+📋 YOUR MEMBERSHIP DETAILS:
+• Membership Type: Premium
+• Start Date: Today
+• Access: Full gym, classes & amenities
+
+🎯 GETTING STARTED:
+1. Download our mobile app for class bookings
+2. Schedule your complimentary fitness assessment
+3. Check out our group class schedule
+
+📍 LOCATION HOURS:
+• Mon-Fri: 5:00 AM - 11:00 PM
+• Sat-Sun: 6:00 AM - 9:00 PM
+
+Questions? Reply to this email or call us at any time.
+
+Let's achieve your fitness goals together!
+
+Best regards,
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: New Member', 
+        actionConfig: { tagName: 'New Member' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 2 days', 
+        actionConfig: { duration: 2, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Class Schedule & Trainer Intro', 
+        description: 'Send class schedule and introduce personal trainers',
+        actionConfig: { 
+          subject: 'Your Personalized Class Schedule & Meet Our Trainers', 
+          body: `Hi {{name}},
+
+Ready to crush your fitness goals? Here's everything you need to know about our classes and trainers!
+
+📅 THIS WEEK'S TOP CLASSES:
+• Monday 6:00 AM - High-Intensity Interval Training (HIIT)
+• Tuesday 5:30 PM - Yoga Flow
+• Wednesday 6:00 AM - Spin Class
+• Thursday 7:00 PM - Strength Training
+• Saturday 9:00 AM - Zumba
+
+💪 MEET OUR TRAINERS:
+• Sarah Johnson - HIIT & Strength Specialist (5+ years exp)
+• Mike Chen - Yoga & Mobility Expert (Certified RYT-500)
+• Lisa Park - Spin & Cardio Coach (Former Pro Cyclist)
+
+🎁 BONUS: Book your FREE 30-minute personal training session this week!
+
+[Book Your Session]
+
+See you in class!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 5 days', 
+        actionConfig: { duration: 5, unit: 'days' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'First Week Check-in', 
+        description: 'Check in on their first week experience',
+        actionConfig: { 
+          subject: 'How Was Your First Week? We Want to Hear From You!', 
+          body: `Hi {{name}},
+
+You've completed your first week at {{company}}! 🎉
+
+We'd love to hear about your experience:
+
+✅ Did you try any classes?
+✅ Meet any of our trainers?
+✅ Have any questions about equipment?
+
+📝 QUICK FEEDBACK SURVEY:
+Help us improve by taking our 2-minute survey:
+[Take Survey]
+
+💡 PRO TIP: Members who attend 3+ classes in their first week are 80% more likely to hit their fitness goals!
+
+Questions? Just reply to this email.
+
+Keep crushing it!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 6, 
+        actionType: 'wait', 
+        name: 'Wait 7 days', 
+        actionConfig: { duration: 7, unit: 'days' } 
+      },
+      { 
+        stepOrder: 7, 
+        actionType: 'send_email', 
+        name: 'Membership Upgrade Offer', 
+        description: 'Offer premium membership upgrade with special discount',
+        actionConfig: { 
+          subject: 'Exclusive Offer: Upgrade to Premium Plus & Save 20%', 
+          body: `Hi {{name}},
+
+As a valued new member, you're eligible for an exclusive upgrade offer!
+
+⭐ PREMIUM PLUS BENEFITS:
+• Unlimited personal training sessions (2/month included)
+• Priority class booking (24 hours early access)
+• Free guest passes (4 per month)
+• Towel service & locker included
+• 10% discount on merchandise & supplements
+
+💰 SPECIAL OFFER:
+Upgrade within the next 7 days and save 20% on your first 3 months!
+
+Regular: $149/month
+Your Price: $119/month
+
+[Upgrade Now]
+
+This offer expires in 7 days. Don't miss out!
+
+Best regards,
+The {{company}} Team` 
+        } 
+      },
     ],
   },
-  real_estate: {
-    name: 'Real Estate Inquiry',
-    description: 'Automated workflow for property inquiries',
+  
+  gym_membership_renewal: {
+    key: 'gym_membership_renewal',
+    name: 'Gym Membership Renewal Reminder',
+    description: 'Automated reminders for membership renewals with special offers and loyalty rewards.',
+    category: 'gym_fitness',
+    icon: 'autorenew',
+    color: '#10B981',
+    useCases: ['Membership renewal', 'Loyalty rewards', 'Retention campaigns'],
+    defaultTriggerType: 'time_based',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: '30-Day Renewal Reminder', 
+        description: 'Send renewal reminder 30 days before expiry',
+        actionConfig: { 
+          subject: 'Your Membership Renews Soon - Exclusive Loyalty Offer Inside!', 
+          body: `Hi {{name}},
+
+Your {{company}} membership will renew in 30 days!
+
+📊 YOUR MEMBERSHIP STATS:
+• Months Active: {{variables.monthsActive}}
+• Classes Attended: {{variables.classesAttended}}
+• Personal Training Sessions: {{variables.ptSessions}}
+
+🎁 LOYALTY REWARD:
+As a thank you for being a loyal member, enjoy:
+• 15% off your renewal if you renew today
+• Free personal training session
+• Exclusive member merchandise
+
+[Renew Now & Save]
+
+Questions about your membership? Reply to this email.
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'wait', 
+        name: 'Wait 14 days', 
+        actionConfig: { duration: 14, unit: 'days' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'send_email', 
+        name: '14-Day Final Reminder', 
+        description: 'Send final reminder 14 days before expiry',
+        actionConfig: { 
+          subject: '⏰ 2 Weeks Left: Don\'t Lose Your Membership Benefits', 
+          body: `Hi {{name}},
+
+Just a friendly reminder - your membership renews in 2 weeks!
+
+⚠️ DON'T LOSE:
+• Your class booking priority
+• Personal training credits
+• Guest passes
+• Member-exclusive rates
+
+💎 UPGRADE OPTION:
+Switch to Premium Plus and get:
+• 2 free personal training sessions/month
+• Priority booking
+• Free guest passes
+
+[Manage Membership]
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'wait', 
+        name: 'Wait 7 days', 
+        actionConfig: { duration: 7, unit: 'days' } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'send_email', 
+        name: '7-Day Urgent Reminder', 
+        description: 'Send urgent reminder 7 days before expiry',
+        actionConfig: { 
+          subject: '🚨 Last Chance: Your Membership Expires in 7 Days!', 
+          body: `Hi {{name}},
+
+Your membership expires in just 7 days!
+
+Act now to continue your fitness journey without interruption.
+
+[Renew Now]
+
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  // ── RESTAURANT ──────────────────────────────────────────────────────────────
+  restaurant_reservation_followup: {
+    key: 'restaurant_reservation_followup',
+    name: 'Restaurant Reservation Follow-up',
+    description: 'Automated follow-up for restaurant reservations including confirmation, reminders, and post-dining feedback requests.',
+    category: 'restaurant',
+    icon: 'restaurant',
+    color: '#F59E0B',
+    useCases: ['Reservation confirmation', 'Dining reminders', 'Feedback collection', 'Special occasions'],
+    defaultTriggerType: 'new_lead',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Reservation Confirmation', 
+        description: 'Send reservation confirmation email',
+        actionConfig: { 
+          subject: 'Reservation Confirmed at {{company}} 🍽️', 
+          body: `Hi {{name}},
+
+Your reservation is confirmed!
+
+📅 RESERVATION DETAILS:
+• Date: {{variables.reservationDate}}
+• Time: {{variables.reservationTime}}
+• Party Size: {{variables.partySize}} guests
+• Confirmation #: {{variables.confirmationNumber}}
+
+📍 LOCATION:
+{{variables.restaurantAddress}}
+
+🍽️ DIETARY REQUIREMENTS:
+Let us know if you have any dietary restrictions or special requests.
+
+[Modify Reservation]
+
+We look forward to serving you!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Reservation', 
+        actionConfig: { tagName: 'Reservation' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 1 day before', 
+        actionConfig: { duration: 24, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Day-Before Reminder', 
+        description: 'Send reminder the day before reservation',
+        actionConfig: { 
+          subject: 'Tomorrow: Your Reservation at {{company}}', 
+          body: `Hi {{name}},
+
+This is a friendly reminder about your reservation tomorrow!
+
+📅 TOMORROW:
+• Time: {{variables.reservationTime}}
+• Party: {{variables.partySize}} guests
+
+🚗 GETTING HERE:
+[View Directions]
+
+Running late? Call us at {{variables.restaurantPhone}}
+
+See you tomorrow!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 1 day after', 
+        actionConfig: { duration: 24, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Feedback Request', 
+        description: 'Request feedback after dining',
+        actionConfig: { 
+          subject: 'How Was Your Experience? We\'d Love Your Feedback!', 
+          body: `Hi {{name}},
+
+Thank you for dining with us at {{company}}! 🙏
+
+We hope you had a wonderful experience. Your feedback helps us serve you better.
+
+⭐ RATE YOUR EXPERIENCE:
+[Leave a Review] - Takes only 2 minutes!
+
+📸 SHARE YOUR MOMENTS:
+Tag us on Instagram @{{variables.instagramHandle}} for a chance to be featured!
+
+🎁 BONUS:
+Leave a review and get 10% off your next visit!
+
+We hope to see you again soon!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 6, 
+        actionType: 'wait', 
+        name: 'Wait 14 days', 
+        actionConfig: { duration: 14, unit: 'days' } 
+      },
+      { 
+        stepOrder: 7, 
+        actionType: 'send_email', 
+        name: 'Come Back Offer', 
+        description: 'Send special offer to encourage return visit',
+        actionConfig: { 
+          subject: 'We Miss You! Enjoy 15% Off Your Next Visit 🍷', 
+          body: `Hi {{name}},
+
+It's been a while since we last saw you at {{company}}!
+
+We miss you and have a special offer:
+
+🍷 15% OFF YOUR NEXT VISIT
+Use code: WELCOMEBACK15
+
+Valid for the next 30 days. Dine-in only.
+
+📅 MAKE A RESERVATION:
+[Book Now]
+
+Special occasions? We offer private dining rooms for groups of 10+.
+
+Can't wait to serve you again!
+
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  restaurant_special_events: {
+    key: 'restaurant_special_events',
+    name: 'Restaurant Special Events & Promotions',
+    description: 'Promote special events, holiday menus, and seasonal promotions to your restaurant customers.',
+    category: 'restaurant',
+    icon: 'celebration',
+    color: '#F59E0B',
+    useCases: ['Holiday promotions', 'Special events', 'Seasonal menus', 'Private dining'],
+    defaultTriggerType: 'manual',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Event Announcement', 
+        description: 'Announce special event or promotion',
+        actionConfig: { 
+          subject: '🎉 Special Event at {{company}}: {{variables.eventName}}', 
+          body: `Hi {{name}},
+
+You're invited to a special event at {{company}}!
+
+🎊 {{variables.eventName}}
+📅 Date: {{variables.eventDate}}
+⏰ Time: {{variables.eventTime}}
+💰 Price: {{variables.eventPrice}}
+
+🍽️ WHAT TO EXPECT:
+{{variables.eventDescription}}
+
+🎟️ LIMITED SEATS AVAILABLE:
+[Reserve Your Spot]
+
+Don't miss out - reservations are filling fast!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Event Interest', 
+        actionConfig: { tagName: 'Event Interest' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 7 days', 
+        actionConfig: { duration: 7, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Event Reminder', 
+        description: 'Remind about upcoming event',
+        actionConfig: { 
+          subject: '⏰ Don\'t Miss: {{variables.eventName}} is Coming Up!', 
+          body: `Hi {{name}},
+
+Just a reminder - {{variables.eventName}} is just around the corner!
+
+📅 {{variables.eventDate}} at {{variables.eventTime}}
+
+Still haven't reserved? Limited seats remain!
+
+[Reserve Now]
+
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  // ── REAL ESTATE ─────────────────────────────────────────────────────────────
+  real_estate_buyer: {
+    key: 'real_estate_buyer',
+    name: 'Real Estate Buyer Journey',
+    description: 'Comprehensive buyer journey from inquiry to closing with property recommendations and viewing schedules.',
     category: 'real_estate',
+    icon: 'home',
+    color: '#3B82F6',
+    useCases: ['Property inquiries', 'Buyer nurturing', 'Viewing schedules', 'Closing support'],
+    defaultTriggerType: 'new_lead',
     steps: [
-      { stepOrder: 0, actionType: 'send_email', name: 'Property Details', actionConfig: JSON.stringify({ subject: 'Property Details You Requested', body: 'Hi {{name}},\n\nThank you for your interest...' }) },
-      { stepOrder: 1, actionType: 'wait', name: 'Wait 2 hours', actionConfig: JSON.stringify({ duration: 2, unit: 'hours' }) },
-      { stepOrder: 2, actionType: 'send_email', name: 'Schedule Viewing', actionConfig: JSON.stringify({ subject: 'Schedule a Viewing', body: 'Hi {{name}},\n\nWould you like to schedule a viewing?' }) },
-      { stepOrder: 3, actionType: 'wait', name: 'Wait 1 day', actionConfig: JSON.stringify({ duration: 1, unit: 'days' }) },
-      { stepOrder: 4, actionType: 'notify', name: 'Follow-up Reminder', actionConfig: JSON.stringify({ notificationType: 'reminder', notificationTitle: 'Follow-up with {{name}}', notificationMessage: 'Time to follow up with this lead' }) },
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Welcome & Property Match', 
+        description: 'Send welcome email with matching properties',
+        actionConfig: { 
+          subject: 'Your Property Search Starts Here! 🏠', 
+          body: `Hi {{name}},
+
+Thank you for your interest in finding your dream home!
+
+🎯 YOUR SEARCH CRITERIA:
+• Location: {{variables.preferredLocation}}
+• Budget: {{variables.budget}}
+• Type: {{variables.propertyType}}
+• Bedrooms: {{variables.bedrooms}}
+
+🏡 TOP MATCHING PROPERTIES:
+We've found 5 properties that match your criteria!
+
+[View Properties]
+
+📅 NEXT STEPS:
+Let's schedule a call to discuss your requirements in detail.
+
+[Book a Call]
+
+Looking forward to helping you find your perfect home!
+
+Best regards,
+{{variables.agentName}}
+{{company}}` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Buyer Lead', 
+        actionConfig: { tagName: 'Buyer Lead' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 4 hours', 
+        actionConfig: { duration: 4, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Schedule Viewing', 
+        description: 'Prompt to schedule property viewing',
+        actionConfig: { 
+          subject: 'Ready to See Your Dream Home? Schedule a Viewing!', 
+          body: `Hi {{name}},
+
+Have you had a chance to review the properties I sent?
+
+🏠 POPULAR PROPERTIES THIS WEEK:
+• 123 Main St - Open House Saturday 2-4 PM
+• 456 Oak Ave - Virtual Tour Available
+• 789 Pine Rd - Price Reduced!
+
+📅 SCHEDULE A VIEWING:
+I have availability this week:
+• Tuesday: 10 AM - 2 PM
+• Thursday: 3 PM - 6 PM
+• Saturday: 9 AM - 12 PM
+
+[Book a Viewing]
+
+Questions? Just reply to this email or call me at {{variables.agentPhone}}.
+
+Best regards,
+{{variables.agentName}}` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 3 days', 
+        actionConfig: { duration: 3, unit: 'days' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Market Update', 
+        description: 'Send market update and new listings',
+        actionConfig: { 
+          subject: '📊 Market Update: New Listings in {{variables.preferredLocation}}', 
+          body: `Hi {{name}},
+
+Here's your weekly market update for {{variables.preferredLocation}}!
+
+📈 MARKET SNAPSHOT:
+• Average Price: {{variables.avgPrice}}
+• Days on Market: {{variables.avgDays}}
+• New Listings: {{variables.newListings}}
+
+🆕 NEW LISTINGS THIS WEEK:
+[View All New Listings]
+
+💡 BUYER TIP:
+Interest rates are expected to change next month. Now might be a great time to lock in your rate!
+
+Ready to make a move? Let's chat!
+
+Best regards,
+{{variables.agentName}}` 
+        } 
+      },
+      { 
+        stepOrder: 6, 
+        actionType: 'wait', 
+        name: 'Wait 7 days', 
+        actionConfig: { duration: 7, unit: 'days' } 
+      },
+      { 
+        stepOrder: 7, 
+        actionType: 'notify', 
+        name: 'Agent Follow-up Reminder', 
+        description: 'Notify agent to follow up personally',
+        actionConfig: { 
+          notificationType: 'reminder', 
+          notificationTitle: 'Follow up with {{name}}', 
+          notificationMessage: 'Buyer lead hasn\'t scheduled a viewing yet. Consider a personal call.' 
+        } 
+      },
     ],
   },
-  ecommerce: {
-    name: 'E-commerce Cart Recovery',
-    description: 'Automated workflow for cart abandonment recovery',
+
+  real_estate_seller: {
+    key: 'real_estate_seller',
+    name: 'Real Estate Seller Journey',
+    description: 'Guide home sellers through the listing process with market analysis and selling tips.',
+    category: 'real_estate',
+    icon: 'sell',
+    color: '#3B82F6',
+    useCases: ['Home valuation', 'Listing preparation', 'Marketing plan', 'Open house'],
+    defaultTriggerType: 'new_lead',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Home Valuation Request', 
+        description: 'Send home valuation information',
+        actionConfig: { 
+          subject: 'Your Home Valuation Request - Let\'s Get Started!', 
+          body: `Hi {{name}},
+
+Thank you for trusting {{company}} with your home sale!
+
+🏠 YOUR PROPERTY:
+{{variables.propertyAddress}}
+
+📊 COMPLIMENTARY MARKET ANALYSIS:
+I'll prepare a comprehensive market analysis showing:
+• Current market value estimate
+• Comparable recent sales
+• Recommended listing price
+• Expected time on market
+
+📅 SCHEDULE YOUR CONSULTATION:
+[Book a Call]
+
+Looking forward to helping you get the best price for your home!
+
+Best regards,
+{{variables.agentName}}` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Seller Lead', 
+        actionConfig: { tagName: 'Seller Lead' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 2 days', 
+        actionConfig: { duration: 2, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Selling Tips', 
+        description: 'Send home selling tips and preparation guide',
+        actionConfig: { 
+          subject: '5 Tips to Sell Your Home Faster & For More Money', 
+          body: `Hi {{name}},
+
+Preparing your home for sale? Here are my top 5 tips:
+
+🏠 1. BOOST CURB APPEAL
+First impressions matter! Simple landscaping and a fresh front door color can add $10K+ to offers.
+
+🧹 2. DEEP CLEAN & DECLUTTER
+Buyers love spacious, clean homes. Consider renting a storage unit for excess items.
+
+💡 3. LET THE LIGHT IN
+Open curtains, clean windows, and add brighter bulbs. Bright homes sell faster!
+
+🎨 4. NEUTRAL COLORS
+Consider repainting bold walls with neutral tones. It helps buyers envision themselves living there.
+
+📸 5. PROFESSIONAL PHOTOS
+We include professional photography in all our listings - homes with pro photos sell 32% faster!
+
+📅 READY TO LIST?
+[Schedule a Listing Consultation]
+
+Best regards,
+{{variables.agentName}}` 
+        } 
+      },
+    ],
+  },
+
+  // ── E-COMMERCE ───────────────────────────────────────────────────────────────
+  ecommerce_cart_abandonment: {
+    key: 'ecommerce_cart_abandonment',
+    name: 'E-commerce Cart Abandonment Recovery',
+    description: 'Recover abandoned carts with a series of personalized reminders and incentive offers.',
     category: 'ecommerce',
+    icon: 'shopping_cart',
+    color: '#8B5CF6',
+    useCases: ['Cart recovery', 'Abandoned checkout', 'Conversion optimization'],
+    defaultTriggerType: 'new_lead',
     steps: [
-      { stepOrder: 0, actionType: 'wait', name: 'Wait 1 hour', actionConfig: JSON.stringify({ duration: 1, unit: 'hours' }) },
-      { stepOrder: 1, actionType: 'send_email', name: 'Cart Reminder', actionConfig: JSON.stringify({ subject: 'You left something in your cart', body: 'Hi {{name}},\n\nYou have items waiting in your cart...' }) },
-      { stepOrder: 2, actionType: 'wait', name: 'Wait 24 hours', actionConfig: JSON.stringify({ duration: 24, unit: 'hours' }) },
-      { stepOrder: 3, actionType: 'send_email', name: 'Discount Offer', actionConfig: JSON.stringify({ subject: 'Special 10% Off for You', body: 'Hi {{name}},\n\nHere\'s a special discount for you...' }) },
-      { stepOrder: 4, actionType: 'wait', name: 'Wait 48 hours', actionConfig: JSON.stringify({ duration: 48, unit: 'hours' }) },
-      { stepOrder: 5, actionType: 'send_email', name: 'Final Reminder', actionConfig: JSON.stringify({ subject: 'Last Chance: Your Cart Items', body: 'Hi {{name}},\n\nThis is your last chance...' }) },
+      { 
+        stepOrder: 0, 
+        actionType: 'wait', 
+        name: 'Wait 1 hour', 
+        actionConfig: { duration: 1, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'send_email', 
+        name: 'Cart Reminder', 
+        description: 'Send first cart reminder',
+        actionConfig: { 
+          subject: 'You Left Something Behind! 🛒', 
+          body: `Hi {{name}},
+
+Your shopping cart is waiting for you!
+
+🛒 YOUR CART:
+{{variables.cartItems}}
+
+💰 CART TOTAL: {{variables.cartTotal}}
+
+[Complete Your Purchase]
+
+Items in your cart are selling fast. Don't miss out!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 24 hours', 
+        actionConfig: { duration: 24, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Discount Offer', 
+        description: 'Send discount code to encourage purchase',
+        actionConfig: { 
+          subject: '🎁 Special 10% Off Just For You!', 
+          body: `Hi {{name}},
+
+Still thinking about your cart?
+
+Here's a special discount to help you decide:
+
+🎟️ USE CODE: COMEBACK10
+10% OFF your entire order!
+
+🛒 YOUR CART IS SAVED:
+{{variables.cartItems}}
+
+[Apply Discount & Checkout]
+
+Offer expires in 48 hours.
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 48 hours', 
+        actionConfig: { duration: 48, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Final Reminder', 
+        description: 'Send final reminder before cart expires',
+        actionConfig: { 
+          subject: '⏰ Last Chance: Your Cart Items Are Almost Gone!', 
+          body: `Hi {{name}},
+
+This is your last chance!
+
+Your cart items are in high demand and may sell out:
+
+🛒 YOUR CART:
+{{variables.cartItems}}
+
+⚠️ STOCK IS LOW:
+Several items in your cart have limited availability.
+
+[Complete Your Order Now]
+
+Don't miss out on these products!
+
+The {{company}} Team` 
+        } 
+      },
     ],
   },
-  consulting: {
-    name: 'Consulting Inquiry',
-    description: 'Automated workflow for consulting service inquiries',
-    category: 'consulting',
+
+  ecommerce_post_purchase: {
+    key: 'ecommerce_post_purchase',
+    name: 'E-commerce Post-Purchase Journey',
+    description: 'Nurture customers after purchase with order updates, review requests, and loyalty offers.',
+    category: 'ecommerce',
+    icon: 'local_shipping',
+    color: '#8B5CF6',
+    useCases: ['Order confirmation', 'Shipping updates', 'Review requests', 'Loyalty programs'],
+    defaultTriggerType: 'new_lead',
     steps: [
-      { stepOrder: 0, actionType: 'send_email', name: 'Discovery Call Booking', actionConfig: JSON.stringify({ subject: 'Book Your Discovery Call', body: 'Hi {{name}},\n\nThank you for your interest. Let\'s schedule a call...' }) },
-      { stepOrder: 1, actionType: 'wait', name: 'Wait 2 days', actionConfig: JSON.stringify({ duration: 2, unit: 'days' }) },
-      { stepOrder: 2, actionType: 'send_email', name: 'Case Studies', actionConfig: JSON.stringify({ subject: 'Case Studies: How We\'ve Helped Others', body: 'Hi {{name}},\n\nHere are some case studies...' }) },
-      { stepOrder: 3, actionType: 'wait', name: 'Wait 5 days', actionConfig: JSON.stringify({ duration: 5, unit: 'days' }) },
-      { stepOrder: 4, actionType: 'send_email', name: 'Follow-up', actionConfig: JSON.stringify({ subject: 'Any Questions?', body: 'Hi {{name}},\n\nI wanted to follow up...' }) },
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Order Confirmation', 
+        description: 'Send order confirmation email',
+        actionConfig: { 
+          subject: 'Order Confirmed! 🎉 Order #{{variables.orderNumber}}', 
+          body: `Hi {{name}},
+
+Thank you for your order!
+
+📦 ORDER DETAILS:
+Order #: {{variables.orderNumber}}
+Total: {{variables.orderTotal}}
+
+🛍️ ITEMS:
+{{variables.orderItems}}
+
+📍 SHIPPING TO:
+{{variables.shippingAddress}}
+
+🚚 ESTIMATED DELIVERY:
+{{variables.estimatedDelivery}}
+
+[Track Your Order]
+
+Questions? Reply to this email or contact support.
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Customer', 
+        actionConfig: { tagName: 'Customer' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 7 days', 
+        actionConfig: { duration: 7, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Review Request', 
+        description: 'Request product review',
+        actionConfig: { 
+          subject: 'How Are You Enjoying Your Purchase? ⭐', 
+          body: `Hi {{name}},
+
+We'd love to hear your thoughts!
+
+📝 REVIEW YOUR PURCHASE:
+{{variables.orderItems}}
+
+[Write a Review]
+
+🎁 BONUS:
+Leave a review and get 15% off your next order!
+
+Your feedback helps other customers make better decisions.
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 14 days', 
+        actionConfig: { duration: 14, unit: 'days' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Loyalty Offer', 
+        description: 'Send loyalty discount for repeat purchase',
+        actionConfig: { 
+          subject: '🎁 Thank You! Here\'s 20% Off Your Next Order', 
+          body: `Hi {{name}},
+
+As a valued customer, we have a special offer for you!
+
+🎟️ 20% OFF YOUR NEXT ORDER
+Use code: LOYAL20
+
+🆕 NEW ARRIVALS:
+Check out our latest products!
+
+[Shop Now]
+
+Thank you for being a loyal customer!
+
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  // ── CONSULTING & PROFESSIONAL SERVICES ───────────────────────────────────────
+  consulting_inquiry: {
+    key: 'consulting_inquiry',
+    name: 'Consulting Inquiry Follow-up',
+    description: 'Nurture consulting leads from inquiry to discovery call to proposal.',
+    category: 'consulting',
+    icon: 'business_center',
+    color: '#EC4899',
+    useCases: ['Service inquiries', 'Discovery calls', 'Proposal follow-up', 'Client onboarding'],
+    defaultTriggerType: 'new_lead',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Welcome & Discovery Call', 
+        description: 'Send welcome email with discovery call booking',
+        actionConfig: { 
+          subject: 'Thanks for Your Interest! Let\'s Schedule Your Discovery Call', 
+          body: `Hi {{name}},
+
+Thank you for your interest in {{company}}!
+
+🎯 HOW WE CAN HELP:
+Based on your inquiry, here's how our consulting services can support your goals:
+
+• Strategic Planning & Execution
+• Process Optimization
+• Team Development
+• Growth Strategy
+
+📅 BOOK YOUR FREE DISCOVERY CALL:
+A 30-minute call to discuss your challenges and goals.
+
+[Schedule Your Call]
+
+Looking forward to connecting!
+
+Best regards,
+{{variables.consultantName}}
+{{company}}` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Consulting Lead', 
+        actionConfig: { tagName: 'Consulting Lead' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 2 days', 
+        actionConfig: { duration: 2, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Case Studies', 
+        description: 'Send case studies and success stories',
+        actionConfig: { 
+          subject: 'Case Studies: How We\'ve Helped Businesses Like Yours', 
+          body: `Hi {{name}},
+
+Want to see real results from our consulting work?
+
+📊 CASE STUDY HIGHLIGHTS:
+
+🏢 E-COMMERCE COMPANY
+• Challenge: Low conversion rates
+• Solution: Process optimization & UX redesign
+• Result: 45% increase in conversions
+
+🏥 HEALTHCARE STARTUP
+• Challenge: Scaling operations
+• Solution: Strategic planning & team development
+• Result: 3x revenue growth in 12 months
+
+📈 FINTECH COMPANY
+• Challenge: Market expansion
+• Solution: Growth strategy & partnerships
+• Result: Successfully entered 5 new markets
+
+[View Full Case Studies]
+
+Ready to discuss how we can help your business?
+
+Best regards,
+{{variables.consultantName}}
+{{company}}` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 5 days', 
+        actionConfig: { duration: 5, unit: 'days' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Follow-up', 
+        description: 'Personal follow-up to schedule call',
+        actionConfig: { 
+          subject: 'Any Questions? Let\'s Chat!', 
+          body: `Hi {{name}},
+
+I wanted to follow up and see if you have any questions about our consulting services.
+
+🤔 COMMON QUESTIONS:
+• How long does a typical engagement last?
+• What's the investment?
+• How do we measure success?
+
+I'd be happy to answer these or any other questions you might have.
+
+📅 LET'S CONNECT:
+[Schedule a Quick Chat]
+
+Looking forward to hearing from you!
+
+Best regards,
+{{variables.consultantName}}
+{{company}}` 
+        } 
+      },
+    ],
+  },
+
+  // ── SAAS & TECHNOLOGY ────────────────────────────────────────────────────────
+  saas_trial_onboarding: {
+    key: 'saas_trial_onboarding',
+    name: 'SaaS Trial Onboarding',
+    description: 'Convert trial users to paying customers with onboarding emails and feature highlights.',
+    category: 'saas',
+    icon: 'cloud',
+    color: '#06B6D4',
+    useCases: ['Trial conversion', 'Feature adoption', 'User onboarding', 'Upgrade prompts'],
+    defaultTriggerType: 'new_lead',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Welcome to Trial', 
+        description: 'Send trial welcome email',
+        actionConfig: { 
+          subject: 'Welcome to {{company}}! Your 14-Day Trial Starts Now 🚀', 
+          body: `Hi {{name}},
+
+Welcome to your free 14-day trial of {{company}}!
+
+🎯 GETTING STARTED:
+1. Complete your profile setup
+2. Connect your first integration
+3. Invite your team members
+
+📚 QUICK START GUIDE:
+[View Guide] - 5-minute setup tutorial
+
+💡 PRO TIP:
+Users who complete setup within 24 hours are 3x more likely to see results!
+
+Questions? Reply to this email or use our live chat.
+
+Happy exploring!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Trial User', 
+        actionConfig: { tagName: 'Trial User' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 2 days', 
+        actionConfig: { duration: 2, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Feature Highlight', 
+        description: 'Highlight key features',
+        actionConfig: { 
+          subject: 'Discover {{company}}\'s Most Powerful Features', 
+          body: `Hi {{name}},
+
+Did you know {{company}} can do all this?
+
+✨ FEATURE SPOTLIGHT:
+
+📊 Advanced Analytics
+Track every metric that matters to your business.
+
+🔄 Automation Workflows
+Save hours with automated processes.
+
+👥 Team Collaboration
+Work together seamlessly with your team.
+
+🔗 Integrations
+Connect with 50+ tools you already use.
+
+[Explore Features]
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 5 days', 
+        actionConfig: { duration: 5, unit: 'days' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Trial Halfway', 
+        description: 'Remind about trial progress',
+        actionConfig: { 
+          subject: '⏰ Your Trial is Halfway Over - Don\'t Miss Out!', 
+          body: `Hi {{name}},
+
+You're halfway through your trial!
+
+📈 YOUR PROGRESS:
+• Days remaining: 7
+• Features explored: {{variables.featuresExplored}}
+• Actions taken: {{variables.actionsTaken}}
+
+🚀 UNLOCK MORE:
+Upgrade now and get:
+• Unlimited access to all features
+• Priority support
+• Custom integrations
+
+[See Plans]
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 6, 
+        actionType: 'wait', 
+        name: 'Wait 5 days', 
+        actionConfig: { duration: 5, unit: 'days' } 
+      },
+      { 
+        stepOrder: 7, 
+        actionType: 'send_email', 
+        name: 'Trial Ending Soon', 
+        description: 'Urgent trial ending reminder',
+        actionConfig: { 
+          subject: '🚨 Only 2 Days Left: Your Trial Ends Soon!', 
+          body: `Hi {{name}},
+
+Your trial ends in just 2 days!
+
+Don't lose your progress:
+• Your data and settings
+• Custom configurations
+• Team invitations
+
+🎁 SPECIAL OFFER:
+Upgrade today and get 20% off your first 3 months!
+
+[Upgrade Now]
+
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  // ── HEALTHCARE & WELLNESS ────────────────────────────────────────────────────
+  healthcare_appointment_reminder: {
+    key: 'healthcare_appointment_reminder',
+    name: 'Healthcare Appointment Reminder',
+    description: 'Automated appointment reminders and follow-ups for healthcare providers.',
+    category: 'healthcare',
+    icon: 'medical_services',
+    color: '#EF4444',
+    useCases: ['Appointment reminders', 'Follow-up care', 'Health tips', 'Check-up scheduling'],
+    defaultTriggerType: 'new_lead',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Appointment Confirmation', 
+        description: 'Send appointment confirmation',
+        actionConfig: { 
+          subject: 'Appointment Confirmed at {{company}}', 
+          body: `Hi {{name}},
+
+Your appointment is confirmed!
+
+📅 APPOINTMENT DETAILS:
+• Date: {{variables.appointmentDate}}
+• Time: {{variables.appointmentTime}}
+• Provider: {{variables.providerName}}
+• Location: {{variables.location}}
+
+📋 WHAT TO BRING:
+• Insurance card
+• ID
+• List of current medications
+
+[Add to Calendar]
+
+Need to reschedule? Call us at {{variables.phone}}.
+
+See you soon!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Patient', 
+        actionConfig: { tagName: 'Patient' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 1 day before', 
+        actionConfig: { duration: 24, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Day Before Reminder', 
+        description: 'Send reminder the day before',
+        actionConfig: { 
+          subject: 'Reminder: Your Appointment Tomorrow', 
+          body: `Hi {{name}},
+
+This is a friendly reminder about your appointment tomorrow!
+
+📅 TOMORROW:
+• Time: {{variables.appointmentTime}}
+• Provider: {{variables.providerName}}
+• Location: {{variables.location}}
+
+🚗 DIRECTIONS:
+[Get Directions]
+
+Running late? Call us at {{variables.phone}}.
+
+See you tomorrow!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 1 day after', 
+        actionConfig: { duration: 24, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Post-Visit Follow-up', 
+        description: 'Send follow-up after appointment',
+        actionConfig: { 
+          subject: 'Thank You for Your Visit!', 
+          body: `Hi {{name}},
+
+Thank you for visiting {{company}} today!
+
+📋 YOUR VISIT SUMMARY:
+• Provider: {{variables.providerName}}
+• Services: {{variables.services}}
+
+💊 PRESCRIPTIONS:
+{{variables.prescriptions}}
+
+📅 FOLLOW-UP:
+Your next appointment: {{variables.nextAppointment}}
+
+[Schedule Follow-up]
+
+Questions? Reply to this email or call us.
+
+Take care!
+
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  // ── EDUCATION & TRAINING ─────────────────────────────────────────────────────
+  education_course_enrollment: {
+    key: 'education_course_enrollment',
+    name: 'Education Course Enrollment',
+    description: 'Onboard students for online courses with welcome messages and progress nudges.',
+    category: 'education',
+    icon: 'school',
+    color: '#F97316',
+    useCases: ['Course enrollment', 'Student onboarding', 'Progress reminders', 'Certificate delivery'],
+    defaultTriggerType: 'new_lead',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'send_email', 
+        name: 'Course Welcome', 
+        description: 'Send course welcome email',
+        actionConfig: { 
+          subject: 'Welcome to {{variables.courseName}}! 🎓', 
+          body: `Hi {{name}},
+
+Welcome to {{variables.courseName}}!
+
+📚 COURSE DETAILS:
+• Duration: {{variables.courseDuration}}
+• Lessons: {{variables.totalLessons}}
+• Certificate: Included
+
+🚀 GETTING STARTED:
+1. Access your course dashboard
+2. Complete lesson 1
+3. Join the community forum
+
+[Start Learning]
+
+Happy learning!
+
+The {{company}} Team` 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'add_tag', 
+        name: 'Tag: Student', 
+        actionConfig: { tagName: 'Student' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 3 days', 
+        actionConfig: { duration: 3, unit: 'days' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_email', 
+        name: 'Progress Check', 
+        description: 'Check on student progress',
+        actionConfig: { 
+          subject: 'How\'s Your Learning Going?', 
+          body: `Hi {{name}},
+
+Just checking in on your progress!
+
+📊 YOUR STATS:
+• Lessons completed: {{variables.lessonsCompleted}}
+• Time spent: {{variables.timeSpent}}
+• Progress: {{variables.progress}}%
+
+💡 TIP:
+Students who complete 1 lesson per day are 2x more likely to finish the course!
+
+[Continue Learning]
+
+Keep up the great work!
+
+The {{company}} Team` 
+        } 
+      },
     ],
   },
 };
 
+// ── Template Helper Functions ───────────────────────────────────────────────────
+
+/**
+ * Get all available workflow templates grouped by category
+ */
+export function getWorkflowTemplatesByCategory(): Record<string, WorkflowTemplate[]> {
+  const categories: Record<string, WorkflowTemplate[]> = {};
+  
+  for (const template of Object.values(WORKFLOW_TEMPLATES)) {
+    if (!categories[template.category]) {
+      categories[template.category] = [];
+    }
+    categories[template.category].push(template);
+  }
+  
+  return categories;
+}
+
+/**
+ * Get template categories with metadata
+ */
+export function getTemplateCategories(): { key: string; name: string; icon: string; color: string; description: string }[] {
+  return [
+    { key: 'gym_fitness', name: 'Gym & Fitness', icon: 'fitness_center', color: '#10B981', description: 'Membership management, renewals, and member engagement' },
+    { key: 'restaurant', name: 'Restaurant', icon: 'restaurant', color: '#F59E0B', description: 'Reservations, events, and customer feedback' },
+    { key: 'real_estate', name: 'Real Estate', icon: 'home', color: '#3B82F6', description: 'Buyer and seller journey automation' },
+    { key: 'ecommerce', name: 'E-commerce', icon: 'shopping_cart', color: '#8B5CF6', description: 'Cart recovery, post-purchase, and loyalty' },
+    { key: 'consulting', name: 'Consulting', icon: 'business_center', color: '#EC4899', description: 'Lead nurturing and client onboarding' },
+    { key: 'saas', name: 'SaaS & Technology', icon: 'cloud', color: '#06B6D4', description: 'Trial conversion and user onboarding' },
+    { key: 'healthcare', name: 'Healthcare', icon: 'medical_services', color: '#EF4444', description: 'Appointment reminders and patient care' },
+    { key: 'education', name: 'Education', icon: 'school', color: '#F97316', description: 'Course enrollment and student engagement' },
+  ];
+}
+
+/**
+ * Create a workflow from a template
+ */
 export async function createWorkflowFromTemplate(
-  templateKey: keyof typeof WORKFLOW_TEMPLATES,
+  templateKey: string,
   organizationId: string,
-  customizations?: Partial<typeof WORKFLOW_TEMPLATES.gym_fitness>
+  customizations?: {
+    name?: string;
+    description?: string;
+    triggerType?: TriggerType;
+    leadFilter?: any;
+    leadFilterType?: 'any' | 'all';
+    stepCustomizations?: Record<number, Partial<WorkflowTemplateStep>>;
+  }
 ): Promise<any> {
   const template = WORKFLOW_TEMPLATES[templateKey];
   if (!template) {
-    throw new Error('Template not found');
+    throw new Error(`Template not found: ${templateKey}`);
   }
+
+  // Apply customizations to steps
+  const steps = template.steps.map((step) => {
+    const customStep = customizations?.stepCustomizations?.[step.stepOrder];
+    return {
+      ...step,
+      ...customStep,
+      actionConfig: {
+        ...step.actionConfig,
+        ...(customStep?.actionConfig || {}),
+      },
+    };
+  });
 
   const workflow = await prisma.workflow.create({
     data: {
       name: customizations?.name || template.name,
       description: customizations?.description || template.description,
-      triggerType: 'new_lead',
+      triggerType: customizations?.triggerType || template.defaultTriggerType,
       isActive: false,
       isTemplate: false,
       templateCategory: template.category,
+      leadFilter: customizations?.leadFilter || template.defaultLeadFilter ? JSON.stringify(customizations?.leadFilter || template.defaultLeadFilter) : null,
+      leadFilterType: customizations?.leadFilterType || 'any',
       organizationId,
       steps: {
-        create: template.steps.map((step) => ({
+        create: steps.map((step) => ({
           stepOrder: step.stepOrder,
           actionType: step.actionType,
           name: step.name,
-          actionConfig: step.actionConfig,
+          description: step.description,
+          actionConfig: JSON.stringify(step.actionConfig),
+          conditionType: step.conditionType,
+          conditionConfig: step.conditionConfig ? JSON.stringify(step.conditionConfig) : null,
         })),
       },
     },
@@ -1021,4 +2463,86 @@ export async function createWorkflowFromTemplate(
   });
 
   return workflow;
+}
+
+/**
+ * Get workflow execution logs with pagination and limit
+ */
+export async function getWorkflowExecutionLogs(
+  organizationId: string,
+  options?: {
+    workflowId?: string;
+    executionId?: string;
+    level?: 'info' | 'success' | 'warning' | 'error' | 'debug';
+    limit?: number;
+    offset?: number;
+  }
+): Promise<{ logs: any[]; total: number }> {
+  const limit = Math.min(options?.limit || 100, 1000); // Max 1000 logs per request
+  const offset = options?.offset || 0;
+
+  const where: any = {};
+  
+  if (options?.workflowId) {
+    where.workflowId = options.workflowId;
+  }
+  
+  if (options?.executionId) {
+    where.executionId = options.executionId;
+  }
+  
+  if (options?.level) {
+    where.level = options.level;
+  }
+
+  // Only get logs for workflows in the organization
+  if (!options?.executionId) {
+    where.workflow = { organizationId };
+  }
+
+  const [logs, total] = await Promise.all([
+    prisma.workflowExecutionLog.findMany({
+      where,
+      include: {
+        execution: {
+          select: {
+            id: true,
+            workflowId: true,
+            leadId: true,
+            status: true,
+          },
+        },
+        step: {
+          select: {
+            id: true,
+            name: true,
+            actionType: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit,
+      skip: offset,
+    }),
+    prisma.workflowExecutionLog.count({ where }),
+  ]);
+
+  return { logs, total };
+}
+
+/**
+ * Clean up old execution logs (retention policy)
+ */
+export async function cleanupOldExecutionLogs(organizationId: string, retentionDays: number = 90): Promise<number> {
+  const cutoffDate = new Date();
+  cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
+
+  const result = await prisma.workflowExecutionLog.deleteMany({
+    where: {
+      workflow: { organizationId },
+      createdAt: { lt: cutoffDate },
+    },
+  });
+
+  return result.count;
 }

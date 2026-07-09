@@ -32,6 +32,35 @@ export interface Workflow {
   steps: WorkflowStep[];
 }
 
+export interface WorkflowTemplateCategory {
+  key: string;
+  name: string;
+  icon: string;
+  color: string;
+  description: string;
+}
+
+export interface WorkflowTemplate {
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  icon: string;
+  color: string;
+  useCases: string[];
+  steps: WorkflowTemplateStep[];
+  defaultTriggerType: TriggerType;
+  defaultLeadFilter?: any;
+}
+
+export interface WorkflowTemplateStep {
+  stepOrder: number;
+  actionType: ActionType;
+  name: string;
+  description?: string;
+  actionConfig: any;
+}
+
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const ACTION_TYPES: { type: ActionType; label: string; icon: string; description: string }[] = [
@@ -50,6 +79,17 @@ const TRIGGER_TYPES: { type: TriggerType; label: string; description: string }[]
   { type: 'time_based', label: 'Time Based', description: 'Trigger on a schedule' },
   { type: 'manual', label: 'Manual', description: 'Trigger manually via API' },
   { type: 'tag_added', label: 'Tag Added', description: 'Trigger when a tag is added' },
+];
+
+const TEMPLATE_CATEGORIES: WorkflowTemplateCategory[] = [
+  { key: 'gym_fitness', name: 'Gym & Fitness', icon: 'fitness_center', color: '#10B981', description: 'Membership management, renewals, and member engagement' },
+  { key: 'restaurant', name: 'Restaurant', icon: 'restaurant', color: '#F59E0B', description: 'Reservations, events, and customer feedback' },
+  { key: 'real_estate', name: 'Real Estate', icon: 'home', color: '#3B82F6', description: 'Buyer and seller journey automation' },
+  { key: 'ecommerce', name: 'E-commerce', icon: 'shopping_cart', color: '#8B5CF6', description: 'Cart recovery, post-purchase, and loyalty' },
+  { key: 'consulting', name: 'Consulting', icon: 'business_center', color: '#EC4899', description: 'Lead nurturing and client onboarding' },
+  { key: 'saas', name: 'SaaS & Technology', icon: 'cloud', color: '#06B6D4', description: 'Trial conversion and user onboarding' },
+  { key: 'healthcare', name: 'Healthcare', icon: 'medical_services', color: '#EF4444', description: 'Appointment reminders and patient care' },
+  { key: 'education', name: 'Education', icon: 'school', color: '#F97316', description: 'Course enrollment and student engagement' },
 ];
 
 // ── Workflow Builder Component ────────────────────────────────────────────────
@@ -81,6 +121,60 @@ export function WorkflowBuilder({
     minIntentScore: 0,
   });
   const [leadFilterType, setLeadFilterType] = useState(workflow?.leadFilterType || 'any');
+  
+  // Template browser state
+  const [showTemplateBrowser, setShowTemplateBrowser] = useState(!workflow && steps.length === 0);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<WorkflowTemplate[]>([]);
+  const [loadingTemplates, setLoadingTemplates] = useState(false);
+
+  // Fetch templates from API
+  const fetchTemplates = useCallback(async (category?: string) => {
+    setLoadingTemplates(true);
+    try {
+      const url = category 
+        ? `/api/workflows/templates?category=${category}`
+        : '/api/workflows/templates';
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        setTemplates(data.templates || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch templates:', err);
+    } finally {
+      setLoadingTemplates(false);
+    }
+  }, []);
+
+  // Load templates when category changes
+  useEffect(() => {
+    if (showTemplateBrowser) {
+      fetchTemplates(selectedCategory || undefined);
+    }
+  }, [showTemplateBrowser, selectedCategory, fetchTemplates]);
+
+  // Apply template to workflow
+  const handleApplyTemplate = (template: WorkflowTemplate) => {
+    setName(template.name);
+    setDescription(template.description);
+    setTriggerType(template.defaultTriggerType);
+    if (template.defaultLeadFilter) {
+      setLeadFilter(template.defaultLeadFilter);
+    }
+    // Convert template steps to workflow steps
+    const workflowSteps: WorkflowStep[] = template.steps.map((step, index) => ({
+      id: `step_${Date.now()}_${index}`,
+      stepOrder: step.stepOrder,
+      actionType: step.actionType,
+      name: step.name,
+      description: step.description,
+      actionConfig: step.actionConfig,
+    }));
+    setSteps(workflowSteps);
+    setShowTemplateBrowser(false);
+    showToast(`Applied "${template.name}" template`, 'check_circle', 'success');
+  };
 
   // Auto-generate step names
   useEffect(() => {
@@ -214,6 +308,101 @@ export function WorkflowBuilder({
           </Button>
         </div>
       </div>
+
+      {/* Template Browser */}
+      {showTemplateBrowser && (
+        <GlassCard className="p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <span className="material-symbols-outlined text-secondary">dashboard</span>
+              Choose a Template
+            </h2>
+            <Button variant="secondary" onClick={() => setShowTemplateBrowser(false)}>
+              <span className="material-symbols-outlined text-base">close</span>
+              Skip
+            </Button>
+          </div>
+          
+          <p className="text-sm text-text-secondary mb-4">
+            Start with a pre-built template or create from scratch. Templates can be customized after selection.
+          </p>
+
+          {/* Category Selection */}
+          <div className="flex flex-wrap gap-2 mb-6">
+            <button
+              onClick={() => setSelectedCategory(null)}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                selectedCategory === null
+                  ? 'bg-primary text-white'
+                  : 'bg-surface-container border border-border-subtle hover:border-primary'
+              }`}
+            >
+              All Categories
+            </button>
+            {TEMPLATE_CATEGORIES.map((cat) => (
+              <button
+                key={cat.key}
+                onClick={() => setSelectedCategory(cat.key)}
+                className={`px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center gap-2 ${
+                  selectedCategory === cat.key
+                    ? 'bg-primary text-white'
+                    : 'bg-surface-container border border-border-subtle hover:border-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-sm">{cat.icon}</span>
+                {cat.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Templates Grid */}
+          {loadingTemplates ? (
+            <div className="flex items-center justify-center py-12">
+              <span className="material-symbols-outlined animate-spin text-3xl text-primary">progress_activity</span>
+            </div>
+          ) : templates.length === 0 ? (
+            <div className="text-center py-8 border-2 border-dashed border-border-subtle rounded-lg">
+              <span className="material-symbols-outlined text-4xl text-text-secondary mb-2">folder_open</span>
+              <p className="text-text-secondary">No templates found for this category</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {templates.map((template) => (
+                <div
+                  key={template.key}
+                  className="p-4 rounded-lg border border-border-subtle hover:border-primary cursor-pointer transition-all hover:shadow-lg"
+                  onClick={() => handleApplyTemplate(template)}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: `${template.color}20` }}
+                    >
+                      <span className="material-symbols-outlined" style={{ color: template.color }}>
+                        {template.icon}
+                      </span>
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-sm">{template.name}</h3>
+                      <p className="text-xs text-text-secondary mt-1 line-clamp-2">{template.description}</p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="text-xs bg-surface-container px-2 py-0.5 rounded-full text-text-secondary">
+                          {template.steps.length} steps
+                        </span>
+                        {template.useCases.slice(0, 2).map((useCase, i) => (
+                          <span key={i} className="text-xs bg-surface-container px-2 py-0.5 rounded-full text-text-secondary">
+                            {useCase}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </GlassCard>
+      )}
 
       {/* Workflow Settings */}
       <GlassCard className="p-6 mb-6">
