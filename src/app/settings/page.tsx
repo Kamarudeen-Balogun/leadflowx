@@ -70,6 +70,11 @@ export default function SettingsPage() {
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [showWebhookDocs, setShowWebhookDocs] = useState(false);
 
+  // LinkedIn state
+  const [linkedinAccount, setLinkedinAccount] = useState<{ id: string; email: string } | null>(null);
+  const [connectingLinkedin, setConnectingLinkedin] = useState(false);
+  const [searchParams, setSearchParams] = useState<{ linkedin_connected?: string; linkedin_error?: string }>({});
+
   const fetchSettings = useCallback(async () => {
     try {
       const res = await fetch("/api/settings");
@@ -118,6 +123,78 @@ export default function SettingsPage() {
     router.push('/');
     router.refresh();
   };
+
+  const fetchLinkedinAccount = useCallback(async () => {
+    try {
+      const res = await fetch("/api/email-accounts");
+      if (res.ok) {
+        const data = await res.json();
+        const linkedinAcct = Array.isArray(data) 
+          ? data.find((a: any) => a.provider === 'linkedin_oauth' && a.isActive)
+          : (data.accounts ?? []).find((a: any) => a.provider === 'linkedin_oauth' && a.isActive);
+        setLinkedinAccount(linkedinAcct ? { id: linkedinAcct.id, email: linkedinAcct.email } : null);
+      }
+    } catch {
+      setLinkedinAccount(null);
+    }
+  }, []);
+
+  useEffect(() => { fetchLinkedinAccount(); }, [fetchLinkedinAccount]);
+
+  const handleConnectLinkedin = async () => {
+    setConnectingLinkedin(true);
+    try {
+      const res = await fetch('/api/auth/linkedin/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      // Redirect to LinkedIn OAuth
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setToastMessage(err.message || 'Failed to connect LinkedIn');
+      setShowToast(true);
+      setConnectingLinkedin(false);
+    }
+  };
+
+  const handleDisconnectLinkedin = async () => {
+    if (!linkedinAccount) return;
+    try {
+      const res = await fetch(`/api/email-accounts?id=${encodeURIComponent(linkedinAccount.id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setToastMessage("LinkedIn disconnected");
+        setShowToast(true);
+        setLinkedinAccount(null);
+      } else {
+        setToastMessage("Failed to disconnect LinkedIn");
+        setShowToast(true);
+      }
+    } catch {
+      setToastMessage("Failed to disconnect LinkedIn");
+      setShowToast(true);
+    }
+  };
+
+  // Handle LinkedIn OAuth callback results
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const linkedinConnected = params.get('linkedin_connected');
+    const linkedinError = params.get('linkedin_error');
+
+    if (linkedinConnected === 'true') {
+      setShowToast(true);
+      setToastMessage("LinkedIn connected successfully!");
+      // Refresh LinkedIn account info
+      fetchLinkedinAccount();
+      // Clean up URL
+      router.replace('/settings');
+    } else if (linkedinError) {
+      setShowToast(true);
+      setToastMessage(`LinkedIn connection failed: ${linkedinError}`);
+      router.replace('/settings');
+    }
+  }, [router, fetchLinkedinAccount]);
 
   const fetchTelegramChatIds = useCallback(async () => {
     try {
@@ -419,7 +496,83 @@ export default function SettingsPage() {
               )}
             </div>
           )}
-        </GlassCard>        <GlassCard>
+        </GlassCard>
+
+        {/* LinkedIn Connection */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+            LinkedIn Connection
+          </h2>
+          <p className="text-xs text-text-secondary mb-4">
+            Connect your LinkedIn account to automatically enrich leads with professional data and track their activity.
+          </p>
+
+          {linkedinAccount ? (
+            <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+                </div>
+                <div>
+                  <p className="text-sm font-medium">{linkedinAccount.email}</p>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#0077B5]/15 text-[#0077B5] border border-[#0077B5]/30">
+                      <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                      </svg>
+                      LinkedIn
+                    </span>
+                    <span className="text-xs text-text-secondary">
+                      Connected
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleDisconnectLinkedin}
+                className="text-red-400 hover:text-red-300 hover:border-red-400/40"
+              >
+                <span className="material-symbols-outlined text-sm">disconnect</span>
+                <span className="hidden sm:inline ml-1">Disconnect</span>
+              </Button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-text-primary">Connect LinkedIn</p>
+                  <p className="text-xs text-text-secondary">Enable LinkedIn data enrichment</p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={handleConnectLinkedin}
+                disabled={connectingLinkedin}
+                className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+              >
+                {connectingLinkedin ? (
+                  <>
+                    <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                    <span className="hidden sm:inline ml-1">Connecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-sm">link</span>
+                    <span className="hidden sm:inline ml-1">Connect</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+        </GlassCard>
+
+        <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-lg">person</span>
             Profile
