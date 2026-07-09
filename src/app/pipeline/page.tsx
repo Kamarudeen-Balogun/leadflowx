@@ -267,33 +267,39 @@ function PipelineContent() {
 
   return (
     <div className="max-w-full mx-auto animate-fade-in">
-      <div className="mb-6">
-        <div className="flex items-center justify-between">
+      <div className="mb-4 sm:mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-headline-xl font-bold tracking-tight">Pipeline</h1>
-            <p className="text-text-secondary text-sm mt-1">Tap a stage to view leads</p>
+            <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">Pipeline</h1>
+            <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Tap a stage to view leads</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 sm:pb-0 -mx-3 px-3 sm:mx-0 sm:px-0">
             <button
               onClick={() => setShowDuplicates(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30 hover:bg-amber-500/25 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span className="material-symbols-outlined text-sm">content_copy</span>
-              Duplicates ({duplicates.length > 0 ? duplicates.length : "0"})
+              <span className="material-symbols-outlined text-xs sm:text-sm">content_copy</span>
+              <span className="hidden sm:inline">Duplicates</span>
+              <span className="sm:hidden">Dup</span>
+              <span className="ml-0.5">({duplicates.length > 0 ? duplicates.length : "0"})</span>
             </button>
             <button
               onClick={() => setClosedView("won")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span className="material-symbols-outlined text-sm">trophy</span>
-              Won ({leads.filter((l) => (l.pipelineStage as string) === "CLOSED_WON").length})
+              <span className="material-symbols-outlined text-xs sm:text-sm">trophy</span>
+              <span className="hidden sm:inline">Won</span>
+              <span className="sm:hidden">Won</span>
+              <span className="ml-0.5">({leads.filter((l) => (l.pipelineStage as string) === "CLOSED_WON").length})</span>
             </button>
             <button
               onClick={() => setClosedView("lost")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span className="material-symbols-outlined text-sm">archive</span>
-              Lost ({leads.filter((l) => (l.pipelineStage as string) === "CLOSED_LOST").length})
+              <span className="material-symbols-outlined text-xs sm:text-sm">archive</span>
+              <span className="hidden sm:inline">Lost</span>
+              <span className="sm:hidden">Lost</span>
+              <span className="ml-0.5">({leads.filter((l) => (l.pipelineStage as string) === "CLOSED_LOST").length})</span>
             </button>
           </div>
         </div>
