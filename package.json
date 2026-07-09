@@ -2,11 +2,12 @@
   "name": "leadflowx-app",
   "version": "1.0.0",
   "private": true,
-  "scripts": {
+"scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src",
+    "lint:fix": "eslint src --fix",
     "db:seed": "npx tsx prisma/seed.ts",
     "db:reset": "npx tsx scripts/reset-database.ts",
     "db:studio": "npx prisma studio"
@@ -44,6 +45,8 @@
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.2.17",
     "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "^16.2.10",
     "playwright": "^1.61.1",
     "postcss": "^8.5.15",
     "prisma": "^7.8.0",
