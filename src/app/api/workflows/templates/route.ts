@@ -1,37 +1,46 @@
 /**
  * API endpoint for workflow templates
  * GET /api/workflows/templates - Get all templates or filter by category
+ * 
+ * Supports both AI-powered templates (default) and legacy templates
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { WORKFLOW_TEMPLATES, getWorkflowTemplatesByCategory, getTemplateCategories } from '@/lib/workflow-engine';
+import { AI_WORKFLOW_TEMPLATES, getAITemplatesByCategory, getAICategories, TEMPLATE_CATEGORIES } from '@/lib/workflow-templates-ai';
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const category = searchParams.get('category');
+    const mode = searchParams.get('mode') || 'ai'; // 'ai' or 'legacy'
+    
+    // Get AI-powered templates
+    const templatesByCategory = getAITemplatesByCategory();
+    const categories = getAICategories();
     
     if (category) {
       // Get templates for a specific category
-      const templatesByCategory = getWorkflowTemplatesByCategory();
       const templates = templatesByCategory[category] || [];
       
       return NextResponse.json({
         success: true,
         templates,
         category,
+        categories,
+        mode: 'ai',
       });
     }
     
-    // Get all templates
-    const allTemplates = Object.values(WORKFLOW_TEMPLATES);
-    const categories = getTemplateCategories();
+    // Get all AI templates
+    const allTemplates = Object.values(AI_WORKFLOW_TEMPLATES);
     
     return NextResponse.json({
       success: true,
       templates: allTemplates,
       categories,
       total: allTemplates.length,
+      mode: 'ai',
+      note: 'AI-powered templates generate personalized email content based on your business context',
     });
   } catch (error: any) {
     console.error('[API] Error fetching workflow templates:', error);

@@ -439,3 +439,185 @@ Write an email that shows we've done our homework. Reference SPECIFIC details ab
 
   return { subject: "Quick question", body: result, confidence: 50 };
 }
+
+// =============================================
+// WORKFLOW EMAIL GENERATION — Dynamic content
+// =============================================
+
+export interface WorkflowEmailContext {
+  // Business context
+  businessName: string;
+  businessType: string;
+  industry?: string;
+  
+  // Email context
+  emailPurpose: string; // e.g., "welcome", "follow-up", "reminder", "offer"
+  emailSequence: number; // 1st, 2nd, 3rd email in sequence
+  totalEmails: number;
+  
+  // Lead context
+  leadName?: string;
+  leadEmail?: string;
+  leadCompany?: string;
+  leadTitle?: string;
+  
+  // Additional context
+  previousEmails?: string[]; // Summary of previous emails sent
+  customInstructions?: string;
+}
+
+/**
+ * Generate personalized email content for workflow templates
+ * This replaces hardcoded email templates with AI-generated content
+ */
+export async function generateWorkflowEmail(context: WorkflowEmailContext): Promise<{
+  subject: string;
+  body: string;
+  preview: string;
+}> {
+  const result = await callAI([
+    {
+      role: "system",
+      content: `You are an expert email copywriter for ${context.businessType || 'a business'} named "${context.businessName}".
+      
+Your task is to write a ${context.emailPurpose} email that feels personal, professional, and engaging.
+
+EMAIL WRITING RULES:
+1. **Subject line** (under 60 chars): Make it compelling and specific. Avoid spam words like "Free", "Act Now", "Limited Time".
+2. **Opening**: Personal and warm. Use the recipient's name if available.
+3. **Body**: Clear value proposition, specific to the email purpose. Keep it concise (under 200 words).
+4. **Closing**: Professional sign-off with the business name.
+5. **Call-to-action**: One clear next step (reply, book call, visit link, etc.)
+
+TONE GUIDELINES:
+- Professional but conversational
+- No buzzwords or jargon
+- Focus on value to the recipient
+- Build trust, don't sell hard
+
+EMAIL PURPOSE CONTEXT:
+- welcome: First impression, set expectations, provide value
+- follow-up: Check in, provide additional value, gentle reminder
+- reminder: Time-sensitive, urgent but not pushy
+- offer: Special promotion or upgrade, create urgency
+- feedback: Request input, show you care about their experience
+- renewal: Remind of expiring benefit, offer incentive to continue
+
+Respond in JSON: {"subject": "...", "body": "...", "preview": "..."}
+
+The "preview" should be a 1-2 sentence summary of what the email is about (shown in inbox preview).`,
+    },
+    {
+      role: "user",
+      content: `Write a ${context.emailPurpose} email for ${context.businessName} (${context.businessType}).
+
+EMAIL SEQUENCE: This is email ${context.emailSequence} of ${context.totalEmails} in the sequence.
+
+RECIPIENT:
+${context.leadName ? `Name: ${context.leadName}` : 'Name: [First Name]'}
+${context.leadCompany ? `Company: ${context.leadCompany}` : ''}
+${context.leadTitle ? `Title: ${context.leadTitle}` : ''}
+
+${context.previousEmails?.length ? `PREVIOUS EMAILS SENT:\n${context.previousEmails.map((e, i) => `${i + 1}. ${e}`).join('\n')}` : ''}
+
+${context.customInstructions ? `ADDITIONAL INSTRUCTIONS:\n${context.customInstructions}` : ''}
+
+Write an engaging, personalized email that achieves the goal of "${context.emailPurpose}".`,
+    },
+  ]);
+
+  const parsed = parseJSON(result);
+  if (parsed) {
+    return {
+      subject: parsed.subject || `Update from ${context.businessName}`,
+      body: parsed.body || result,
+      preview: parsed.preview || parsed.body?.slice(0, 100) || '',
+    };
+  }
+
+  return {
+    subject: `Update from ${context.businessName}`,
+    body: result,
+    preview: result.slice(0, 100),
+  };
+}
+
+/**
+ * Generate a complete workflow email sequence
+ * Returns all emails for a workflow at once
+ */
+export async function generateWorkflowSequence(params: {
+  businessName: string;
+  businessType: string;
+  industry?: string;
+  workflowType: string; // e.g., "onboarding", "renewal", "follow-up"
+  numberOfEmails: number;
+  customInstructions?: string;
+}): Promise<Array<{ subject: string; body: string; delay: number; delayUnit: 'days' | 'hours' }>> {
+  const result = await callAI([
+    {
+      role: "system",
+      content: `You are an expert email sequence designer for ${params.businessType} businesses.
+
+Create a ${params.numberOfEmails}-email sequence for "${params.workflowType}" workflow.
+
+SEQUENCE DESIGN RULES:
+1. Each email should have a clear purpose and build on the previous
+2. Space emails appropriately (typically 1-7 days apart)
+3. Vary the content - don't repeat the same message
+4. Each email should provide value, not just sell
+5. Include clear CTAs that progress the relationship
+
+EMAIL TYPES BY WORKFLOW:
+- onboarding: Welcome → Getting started → Tips/resources → Check-in → Upgrade offer
+- renewal: Reminder (30 days) → Reminder (14 days) → Final reminder (7 days) → Last chance
+- follow-up: Introduction → Value add → Case study → Check-in → Final outreach
+- feedback: Thank you → Request feedback → Incentive → Reminder
+
+Respond in JSON array format:
+[
+  {
+    "subject": "Email subject",
+    "body": "Full email body with {{name}} and {{company}} placeholders",
+    "delay": 0,
+    "delayUnit": "days"
+  },
+  ...
+]
+
+The first email should have delay: 0 (sent immediately).`,
+    },
+    {
+      role: "user",
+      content: `Create a ${params.numberOfEmails}-email sequence for:
+
+BUSINESS: ${params.businessName}
+TYPE: ${params.businessType}
+${params.industry ? `INDUSTRY: ${params.industry}` : ''}
+
+WORKFLOW TYPE: ${params.workflowType}
+
+${params.customInstructions ? `ADDITIONAL INSTRUCTIONS:\n${params.customInstructions}` : ''}
+
+Generate the complete email sequence with appropriate spacing between emails.`,
+    },
+  ]);
+
+  const parsed = parseJSON(result);
+  if (Array.isArray(parsed)) {
+    return parsed.map((email: any) => ({
+      subject: email.subject || 'Update',
+      body: email.body || '',
+      delay: email.delay || 0,
+      delayUnit: email.delayUnit || 'days',
+    }));
+  }
+
+  // Fallback: return a single email
+  return [{
+    subject: `Update from ${params.businessName}`,
+    body: result,
+    delay: 0,
+    delayUnit: 'days' as const,
+  }];
+}
