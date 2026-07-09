@@ -151,32 +151,32 @@ export default function AgentsPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto animate-fade-in">
+    <div className="max-w-7xl mx-auto animate-fade-in px-3 sm:px-0 pb-20 sm:pb-0">
       {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
 
-      <div className="mb-6">
-        <h1 className="text-headline-xl font-bold tracking-tight">AI Agent Workflows</h1>
-        <p className="text-text-secondary text-sm mt-1">Manage and monitor autonomous lead processing agents</p>
+      <div className="mb-4 sm:mb-6">
+        <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">AI Agent Workflows</h1>
+        <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Manage and monitor autonomous lead processing agents</p>
       </div>
 
       {/* System Health */}
-      <div className="grid grid-cols-2 gap-4 mb-8">
-        <GlassCard className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-lg bg-tertiary/15 flex items-center justify-center">
-            <span className="material-symbols-outlined text-tertiary">health_and_safety</span>
+      <div className="grid grid-cols-2 gap-2 sm:gap-4 mb-4 sm:mb-8">
+        <GlassCard className="flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-4 p-3 sm:p-5">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-tertiary/15 flex items-center justify-center">
+            <span className="material-symbols-outlined text-tertiary text-lg sm:text-xl">health_and_safety</span>
           </div>
-          <div>
-            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">System Health</p>
-            <p className="text-2xl font-bold">Active</p>
+          <div className="text-center sm:text-left">
+            <p className="text-[10px] sm:text-xs text-text-secondary uppercase tracking-wider font-semibold">Health</p>
+            <p className="text-lg sm:text-2xl font-bold">Active</p>
           </div>
         </GlassCard>
-        <GlassCard className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-lg bg-secondary/15 flex items-center justify-center">
-            <span className="material-symbols-outlined text-secondary-light">task_alt</span>
+        <GlassCard className="flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-4 p-3 sm:p-5">
+          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-secondary/15 flex items-center justify-center">
+            <span className="material-symbols-outlined text-secondary-light text-lg sm:text-xl">task_alt</span>
           </div>
-          <div>
-            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Total Runs</p>
-            <p className="text-2xl font-bold">{(configs || []).reduce((sum, c) => sum + c.runCount, 0)}</p>
+          <div className="text-center sm:text-left">
+            <p className="text-[10px] sm:text-xs text-text-secondary uppercase tracking-wider font-semibold">Runs</p>
+            <p className="text-lg sm:text-2xl font-bold">{(configs || []).reduce((sum, c) => sum + c.runCount, 0)}</p>
           </div>
         </GlassCard>
       </div>
