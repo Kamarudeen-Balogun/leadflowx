@@ -2,8 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-@theme {
-  /* Dark mode (default) */
+/* Dark mode (default) - defined on :root for global scope */
+:root {
   --color-bg-deep: #0F172A;
   --color-surface-dim: #0b1326;
   --color-surface-container: #171f33;
