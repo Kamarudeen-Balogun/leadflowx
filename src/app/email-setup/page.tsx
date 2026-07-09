@@ -97,7 +97,7 @@ function EmailSetupContent() {
       if (!res.ok) throw new Error('Failed to get auth URL');
       const data = await res.json();
       // Redirect to Google OAuth
-      window.location.href = data.authUrl;
+      window.location.assign(data.authUrl);
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to connect Gmail', variant: "info", icon: "error" });
       setConnectingGmail(false);
@@ -662,7 +662,7 @@ function EmailSetupContent() {
                       <li><strong>Gmail:</strong> Use an App Password (not your regular password). Enable 2FA → Google Account → Security → App Passwords.</li>
                       <li><strong>Outlook/Hotmail:</strong> Use your account password or App Password if 2FA is enabled.</li>
                       <li><strong>Yahoo:</strong> Generate an App Password at Account Security → Generate app password.</li>
-                      <li><strong>Custom domain:</strong> Check your email provider's docs for IMAP host/port. Usually <code className="bg-bg-deep px-1 rounded">imap.yourdomain.com:993</code>.</li>
+                      <li><strong>Custom domain:</strong> Check your email provider docs for IMAP host/port. Usually <code className="bg-bg-deep px-1 rounded">imap.yourdomain.com:993</code>.</li>
                     </ul>
                     <p>Most providers use port <strong>993</strong> with SSL/TLS. The &quot;Auto-detect&quot; button will try to find the correct settings for you.</p>
                   </div>

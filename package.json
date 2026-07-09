@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
- "scripts": {
+  "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -11,7 +11,8 @@
     "lint:fix": "eslint src --fix",
     "db:seed": "npx tsx prisma/seed.ts",
     "db:reset": "npx tsx scripts/reset-database.ts",
-    "db:studio": "npx prisma studio"
+    "db:studio": "npx prisma studio",
+    "postinstall": "npx prisma generate"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
