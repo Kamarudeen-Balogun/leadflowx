@@ -1,0 +1,28 @@
+name: Supabase Cron Jobs
+
+on:
+  schedule:
+    # Run every 2 minutes for process-queue
+    - cron: "*/2 * * * *"
+    # Run every 5 minutes for check-email-replies
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  process-queue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Process Queue Function
+        run: |
+          curl -X POST "${{ secrets.SUPABASE_PROCESS_QUEUE_URL }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Content-Type: application/json"
+
+  check-email-replies:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call Check Email Replies Function
+        run: |
+          curl -X POST "${{ secrets.SUPABASE_CHECK_EMAIL_REPLIES_URL }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
+            -H "Content-Type: application/json"
