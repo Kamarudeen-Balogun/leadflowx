@@ -5,6 +5,7 @@ frontend:
       commands:
         - nvm use 20
         - npm install
+        - npx prisma generate
     build:
       commands:
         - npm run build
