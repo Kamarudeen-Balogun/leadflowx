@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, preview]
     paths:
-      - 'leadflowx-app/supabase/migrations/**'
+      - 'supabase/migrations/**'
 
 jobs:
   push-migrations:
