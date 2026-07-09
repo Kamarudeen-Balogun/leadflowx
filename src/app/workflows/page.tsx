@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
+import { WorkflowBuilder } from "@/components/ui/WorkflowBuilder";
+import { WorkflowMonitor } from "@/components/ui/WorkflowMonitor";
 
 interface WorkflowStep {
   id: string;
@@ -72,6 +74,7 @@ export default function WorkflowsPage() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
 
@@ -182,10 +185,16 @@ export default function WorkflowsPage() {
           <h1 className="text-headline-xl font-bold tracking-tight">Workflows</h1>
           <p className="text-text-secondary text-sm mt-1">Automate your lead nurturing with custom workflows</p>
         </div>
-        <Button onClick={() => setShowTemplates(true)}>
-          <span className="material-symbols-outlined text-base">add</span>
-          New Workflow
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={() => setShowBuilder(true)}>
+            <span className="material-symbols-outlined text-base">build</span>
+            Builder
+          </Button>
+          <Button onClick={() => setShowTemplates(true)}>
+            <span className="material-symbols-outlined text-base">add</span>
+            New Workflow
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -380,6 +389,39 @@ export default function WorkflowsPage() {
                 </GlassCard>
               ))}
             </div>
+          </GlassCard>
+        </div>
+      )}
+
+      {/* Workflow Builder Modal */}
+      {showBuilder && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowBuilder(false)}>
+          <GlassCard className="w-full max-w-4xl max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <WorkflowBuilder
+              workflow={{
+                name: '',
+                description: '',
+                triggerType: 'new_lead',
+                isActive: false,
+                leadFilter: {
+                  sources: [],
+                  statuses: [],
+                  industries: [],
+                  companySizes: [],
+                  tags: [],
+                  minIntentScore: 0,
+                },
+                leadFilterType: 'any',
+                steps: [],
+              }}
+              onSave={(workflow) => {
+                // Save workflow
+                console.log('Saving workflow:', workflow);
+                setShowBuilder(false);
+                fetchData();
+              }}
+              onCancel={() => setShowBuilder(false)}
+            />
           </GlassCard>
         </div>
       )}

@@ -190,6 +190,8 @@ enum LeadSource {
   CHAT_WIDGET
   EMAIL_INBOUND
   LINKEDIN_ORGANIC
+  TWITTER
+  TWITTER_ORGANIC
   OTHER
 }
 
@@ -461,6 +463,11 @@ model Workflow {
   isActive        Boolean  @default(false)
   isTemplate      Boolean  @default(false)
   templateCategory String? // gym, real_estate, ecommerce, consulting
+  
+  // Lead Filter - defines which leads this workflow applies to
+  leadFilter      String?  // JSON - filter criteria for leads (source, tags, status, etc.)
+  leadFilterType  String   @default("any") // any = matches any filter, all = matches all filters
+  
   executionCount  Int      @default(0)
   lastExecutedAt  DateTime?
   createdAt       DateTime @default(now())
@@ -471,6 +478,7 @@ model Workflow {
 
   steps           WorkflowStep[]
   executions      WorkflowExecution[]
+  logs            WorkflowExecutionLog[]
 
   @@index([organizationId])
   @@index([triggerType])
@@ -492,6 +500,7 @@ model WorkflowStep {
 
   workflow        Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   executions      WorkflowStepExecution[]
+  logs            WorkflowExecutionLog[]
 
   @@index([workflowId])
   @@index([stepOrder])
@@ -514,6 +523,7 @@ model WorkflowExecution {
   workflow        Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   lead            Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   stepExecutions  WorkflowStepExecution[]
+  logs            WorkflowExecutionLog[]
 
   @@index([workflowId])
   @@index([leadId])
@@ -611,4 +621,28 @@ model LeadActivity {
   @@index([type])
   @@index([createdAt])
   @@map("lead_activities")
+}
+
+// ── Workflow Execution Logs ────────────────────────────────────────────────────
+
+model WorkflowExecutionLog {
+  id          String   @id @default(cuid())
+  executionId String
+  stepId      String?
+  level       String   @default("info") // info, success, warning, error, debug
+  message     String
+  data        String?  // JSON - additional log data
+  createdAt   DateTime @default(now())
+
+  execution WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  step        WorkflowStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  workflow    Workflow?         @relation(fields: [workflowId], references: [id], onDelete: SetNull)
+  workflowId  String?
+
+  @@index([executionId])
+  @@index([stepId])
+  @@index([workflowId])
+  @@index([level])
+  @@index([createdAt])
+  @@map("workflow_execution_logs")
 }

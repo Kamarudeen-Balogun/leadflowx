@@ -26,6 +26,14 @@ export async function GET(request: NextRequest) {
     },
     orderBy: { createdAt: 'desc' },
   });
+  
+  // Get workflows with all fields
+  const workflowsWithFilters = await prisma.workflow.findMany({
+    where: {
+      organizationId: auth.organizationId,
+      ...(includeTemplates ? {} : { isTemplate: false }),
+    },
+  });
 
   // Get templates if requested
   let templates: any[] = [];
@@ -40,11 +48,19 @@ export async function GET(request: NextRequest) {
     }));
   }
 
+  // Combine workflows with filters
+  const workflowsWithFiltersMap = new Map(workflowsWithFilters.map((w) => [w.id, w]));
+  
   return NextResponse.json({
-    workflows: workflows.map((w) => ({
-      ...w,
-      executionCount: w._count.executions,
-    })),
+    workflows: workflows.map((w) => {
+      const workflowWithFilters = workflowsWithFiltersMap.get(w.id);
+      return {
+        ...w,
+        executionCount: w._count.executions,
+        leadFilter: workflowWithFilters?.leadFilter ? JSON.parse(workflowWithFilters.leadFilter) : null,
+        leadFilterType: workflowWithFilters?.leadFilterType,
+      };
+    }),
     templates,
   });
 }
@@ -55,7 +71,7 @@ export async function POST(request: NextRequest) {
   if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const body = await request.json();
-  const { name, description, triggerType, triggerConfig, steps, fromTemplate } = body;
+  const { name, description, triggerType, triggerConfig, steps, fromTemplate, leadFilter, leadFilterType } = body;
 
   // Create from template
   if (fromTemplate) {
@@ -84,6 +100,8 @@ export async function POST(request: NextRequest) {
       triggerType,
       triggerConfig: triggerConfig ? JSON.stringify(triggerConfig) : null,
       isActive: false,
+      leadFilter: leadFilter ? JSON.stringify(leadFilter) : null,
+      leadFilterType: leadFilterType || 'any',
       organizationId: auth.organizationId,
       steps: steps
         ? {

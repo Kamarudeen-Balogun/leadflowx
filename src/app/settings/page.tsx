@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from 'next/link';
@@ -77,6 +78,13 @@ export default function SettingsPage() {
   const [loadingConnections, setLoadingConnections] = useState(false);
   const [searchParams, setSearchParams] = useState<{ linkedin_connected?: string; linkedin_error?: string }>({});
   const [showConnections, setShowConnections] = useState(false);
+
+  // Twitter state
+  const [twitterAccount, setTwitterAccount] = useState<{ id: string; username: string } | null>(null);
+  const [connectingTwitter, setConnectingTwitter] = useState(false);
+  const [twitterFollowers, setTwitterFollowers] = useState<any[]>([]);
+  const [loadingFollowers, setLoadingFollowers] = useState(false);
+  const [showTwitterFollowers, setShowTwitterFollowers] = useState(false);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -198,6 +206,104 @@ export default function SettingsPage() {
       router.replace('/settings');
     }
   }, [router, fetchLinkedinAccount]);
+
+  const fetchTwitterAccount = useCallback(async () => {
+    try {
+      const res = await fetch("/api/email-accounts");
+      if (res.ok) {
+        const data = await res.json();
+        const twitterAcct = Array.isArray(data) 
+          ? data.find((a: any) => a.provider === 'twitter_oauth' && a.isActive)
+          : (data.accounts ?? []).find((a: any) => a.provider === 'twitter_oauth' && a.isActive);
+        setTwitterAccount(twitterAcct ? { id: twitterAcct.id, username: twitterAcct.email } : null);
+      }
+    } catch {
+      setTwitterAccount(null);
+    }
+  }, []);
+
+  useEffect(() => { fetchTwitterAccount(); }, [fetchTwitterAccount]);
+
+  const handleConnectTwitter = async () => {
+    setConnectingTwitter(true);
+    try {
+      const res = await fetch('/api/auth/twitter/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      // Redirect to Twitter OAuth
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setToastMessage(err.message || 'Failed to connect Twitter');
+      setShowToast(true);
+      setConnectingTwitter(false);
+    }
+  };
+
+  const handleDisconnectTwitter = async () => {
+    if (!twitterAccount) return;
+    try {
+      const res = await fetch(`/api/email-accounts?id=${encodeURIComponent(twitterAccount.id)}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setToastMessage("Twitter disconnected");
+        setShowToast(true);
+        setTwitterAccount(null);
+      } else {
+        setToastMessage("Failed to disconnect Twitter");
+        setShowToast(true);
+      }
+    } catch {
+      setToastMessage("Failed to disconnect Twitter");
+      setShowToast(true);
+    }
+  };
+
+  // Fetch Twitter followers
+  const fetchTwitterFollowers = useCallback(async () => {
+    if (!twitterAccount) return;
+    setLoadingFollowers(true);
+    try {
+      const res = await fetch('/api/twitter/connections');
+      if (res.ok) {
+        const data = await res.json();
+        setTwitterFollowers(data.followers || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch Twitter followers:', err);
+      setToastMessage('Failed to fetch Twitter followers');
+      setShowToast(true);
+    } finally {
+      setLoadingFollowers(false);
+    }
+  }, [twitterAccount]);
+
+  // Import all Twitter followers as leads
+  const handleImportAllFollowers = async () => {
+    if (!twitterAccount) return;
+    try {
+      const res = await fetch('/api/twitter/connections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ importFollowers: true }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setToastMessage(`Successfully imported ${data.imported} of ${data.total} followers`);
+        setShowToast(true);
+        setTwitterFollowers([]);
+        setShowTwitterFollowers(false);
+      } else {
+        const errorData = await res.json();
+        setToastMessage(errorData.error || 'Failed to import followers');
+        setShowToast(true);
+      }
+    } catch (err) {
+      console.error('Failed to import followers:', err);
+      setToastMessage('Failed to import Twitter followers');
+      setShowToast(true);
+    }
+  };
 
   // Fetch LinkedIn connections
   const fetchLinkedInConnections = useCallback(async () => {
@@ -767,6 +873,50 @@ export default function SettingsPage() {
             )}
           </GlassCard>
         )}
+
+        {/* Twitter/X Connection - Coming Soon */}
+        <GlassCard className="opacity-75">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-semibold flex items-center gap-2">
+              <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+              Twitter/X Connection
+            </h2>
+            <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-tertiary/15 text-tertiary border border-tertiary/30">
+              <span className="material-symbols-outlined text-xs">schedule</span>
+              Coming Soon
+            </span>
+          </div>
+          <p className="text-xs text-text-secondary mb-4">
+            Connect your Twitter/X account to import followers and monitor hashtags for potential leads.
+          </p>
+
+          <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-text-primary">Twitter/X Integration</p>
+                <p className="text-xs text-text-secondary">Import followers and monitor hashtags</p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              disabled
+              className="bg-[#1DA1F2]/50 text-white cursor-not-allowed"
+            >
+              <span className="material-symbols-outlined text-sm">schedule</span>
+              <span className="hidden sm:inline ml-1">Coming Soon</span>
+            </Button>
+          </div>
+
+          <div className="mt-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
+            <p className="text-xs text-text-secondary">
+              <span className="material-symbols-outlined text-xs text-info align-middle mr-1">info</span>
+              Twitter/X API integration is currently in development. We're working on making this feature available soon. Stay tuned for updates!
+            </p>
+          </div>
+        </GlassCard>
 
         <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">

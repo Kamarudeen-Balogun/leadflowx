@@ -24,48 +24,51 @@ export async function GET(request: NextRequest) {
     // Exchange code for tokens
     const tokens = await exchangeCodeForTokens(code, redirectUri);
 
-    // Check if account already exists for this org
-    const existing = await prisma.emailAccount.findFirst({
+    // Check if social account already exists for this org
+    const existing = await prisma.socialAccount.findFirst({
       where: {
-        email: tokens.email,
+        platform: 'linkedin',
         organizationId,
       },
     });
 
     if (existing) {
-      // Update existing account with OAuth tokens (keep existing provider and SMTP credentials)
-      await prisma.emailAccount.update({
+      // Update existing social account with OAuth tokens
+      await prisma.socialAccount.update({
         where: { id: existing.id },
         data: {
-          oauthToken: encrypt(tokens.access_token),
-          oauthRefreshToken: encrypt(tokens.refresh_token || ''),
-          oauthTokenExpiry: new Date(tokens.expiry_date),
+          accessToken: encrypt(tokens.access_token),
+          refreshToken: encrypt(tokens.refresh_token || ''),
+          tokenExpiry: new Date(tokens.expiry_date),
+          platformAccountId: tokens.linkedinId,
+          username: tokens.email.split('@')[0],
+          displayName: tokens.name,
           isActive: true,
         },
       });
     } else {
-      // Create new account
-      await prisma.emailAccount.create({
+      // Create new social account
+      await prisma.socialAccount.create({
         data: {
-          email: tokens.email,
-          provider: 'linkedin_oauth',
-          oauthToken: encrypt(tokens.access_token),
-          oauthRefreshToken: encrypt(tokens.refresh_token || ''),
-          oauthTokenExpiry: new Date(tokens.expiry_date),
-          isActive: true,
-          isDefault: false,
-          organizationId,
+          platform: 'linkedin',
+          platformAccountId: tokens.linkedinId,
+          username: tokens.email.split('@')[0],
           displayName: tokens.name,
+          accessToken: encrypt(tokens.access_token),
+          refreshToken: encrypt(tokens.refresh_token || ''),
+          tokenExpiry: new Date(tokens.expiry_date),
+          isActive: true,
+          organizationId,
         },
       });
     }
 
     // Redirect back to settings with success
     return NextResponse.redirect(new URL('/settings?linkedin_connected=true', request.url));
-  } catch (err: any) {
-    console.error('LinkedIn OAuth callback error:', err);
+  } catch (error: any) {
+    console.error('LinkedIn OAuth callback error:', error);
     return NextResponse.redirect(
-      new URL(`/settings?linkedin_error=${encodeURIComponent(err.message)}`, request.url)
+      new URL(`/settings?linkedin_error=${encodeURIComponent(error.message)}`, request.url)
     );
   }
 }

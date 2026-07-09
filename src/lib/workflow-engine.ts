@@ -53,14 +53,146 @@ export interface ActionConfig {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   headers?: Record<string, string>;
   body_data?: any;
+  
+  // For retry logic
+  maxRetries?: number;
+  retryDelay?: number;
+  retryDelayUnit?: 'seconds' | 'minutes' | 'hours';
+}
+
+// ── Rate Limiting ─────────────────────────────────────────────────────────────
+
+interface RateLimitState {
+  emailsSent: number;
+  windowStart: Date;
+}
+
+const rateLimitStore: Record<string, RateLimitState> = {};
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute window
+const DEFAULT_RATE_LIMIT = 10; // 10 emails per minute per account
+
+function checkRateLimit(accountId: string, limit: number = DEFAULT_RATE_LIMIT): boolean {
+  const now = new Date();
+  const state = rateLimitStore[accountId];
+  
+  if (!state || (now.getTime() - state.windowStart.getTime()) > RATE_LIMIT_WINDOW_MS) {
+    rateLimitStore[accountId] = {
+      emailsSent: 0,
+      windowStart: now,
+    };
+    return true;
+  }
+  
+  if (state.emailsSent >= limit) {
+    return false;
+  }
+  
+  state.emailsSent++;
+  return true;
+}
+
+function incrementRateLimitCounter(accountId: string): void {
+  const state = rateLimitStore[accountId];
+  if (state) {
+    state.emailsSent++;
+  }
 }
 
 // ── Workflow Trigger Handler ─────────────────────────────────────────────────
 
 /**
+ * Check if a lead matches the workflow's filter criteria
+ */
+function doesLeadMatchFilter(lead: any, filterString: string | null, filterType: string): boolean {
+  if (!filterString) {
+    return true; // No filter means apply to all leads
+  }
+
+  try {
+    const filter = JSON.parse(filterString);
+    
+    // Build lead data object
+    const leadData = {
+      source: lead.source,
+      pipelineStage: lead.pipelineStage,
+      industry: lead.industry,
+      companySize: lead.companySize,
+      company: lead.company,
+      location: lead.location,
+      tags: lead.tags?.map((t: any) => t.tag.name) || [],
+      intentScore: lead.intentScore,
+      aiSignals: lead.aiSignals ? JSON.parse(lead.aiSignals) : [],
+    };
+
+    // Check each filter condition
+    const conditions = [];
+    
+    // Source filter
+    if (filter.sources && filter.sources.length > 0) {
+      conditions.push(filter.sources.includes(leadData.source));
+    }
+    
+    // Status filter
+    if (filter.statuses && filter.statuses.length > 0) {
+      conditions.push(filter.statuses.includes(leadData.pipelineStage));
+    }
+    
+    // Industry filter
+    if (filter.industries && filter.industries.length > 0) {
+      conditions.push(filter.industries.includes(leadData.industry));
+    }
+    
+    // Company size filter
+    if (filter.companySizes && filter.companySizes.length > 0) {
+      conditions.push(filter.companySizes.includes(leadData.companySize));
+    }
+    
+    // Tag filter
+    if (filter.tags && filter.tags.length > 0) {
+      const leadHasTag = leadData.tags.some((tag: string) => filter.tags.includes(tag));
+      conditions.push(leadHasTag);
+    }
+    
+    // Intent score filter
+    if (filter.minIntentScore !== undefined) {
+      conditions.push(leadData.intentScore >= filter.minIntentScore);
+    }
+    
+    // AI signals filter
+    if (filter.aiSignals && filter.aiSignals.length > 0) {
+      const hasSignal = filter.aiSignals.some((signal: string) => leadData.aiSignals.includes(signal));
+      conditions.push(hasSignal);
+    }
+
+    // Determine if lead matches based on filter type
+    if (filterType === 'all') {
+      // All conditions must be true
+      return conditions.length > 0 && conditions.every(c => c);
+    } else {
+      // Any condition can be true (default)
+      return conditions.length === 0 || conditions.some(c => c);
+    }
+  } catch (err) {
+    console.error('[WorkflowEngine] Error parsing filter:', err);
+    return true; // Default to true if filter parsing fails
+  }
+}
+
+/**
  * Trigger workflows when a new lead is created
  */
 export async function triggerWorkflowsForNewLead(leadId: string, organizationId: string): Promise<void> {
+  const lead = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: {
+      tags: { include: { tag: true } },
+    },
+  });
+
+  if (!lead) {
+    return;
+  }
+
   const workflows = await prisma.workflow.findMany({
     where: {
       organizationId,
@@ -74,15 +206,19 @@ export async function triggerWorkflowsForNewLead(leadId: string, organizationId:
     },
   });
 
-  for (const workflow of workflows) {
+  for (const workflow of workflows as any[]) {
     // Check if trigger conditions match
     const triggerConfig = workflow.triggerConfig ? JSON.parse(workflow.triggerConfig) : {};
     
     if (triggerConfig.sourceFilter) {
-      const lead = await prisma.lead.findUnique({ where: { id: leadId } });
-      if (lead && triggerConfig.sourceFilter.length > 0 && !triggerConfig.sourceFilter.includes(lead.source)) {
+      if (triggerConfig.sourceFilter.length > 0 && !triggerConfig.sourceFilter.includes(lead.source)) {
         continue; // Skip this workflow, source doesn't match
       }
+    }
+
+    // Check if lead matches workflow's filter criteria
+    if (!doesLeadMatchFilter(lead, workflow.leadFilter, workflow.leadFilterType)) {
+      continue; // Skip this workflow, lead doesn't match filter
     }
 
     await executeWorkflow(workflow.id, leadId);
@@ -98,6 +234,17 @@ export async function triggerWorkflowsForStatusChange(
   oldStatus: string,
   newStatus: string
 ): Promise<void> {
+  const lead = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: {
+      tags: { include: { tag: true } },
+    },
+  });
+
+  if (!lead) {
+    return;
+  }
+
   const workflows = await prisma.workflow.findMany({
     where: {
       organizationId,
@@ -111,7 +258,7 @@ export async function triggerWorkflowsForStatusChange(
     },
   });
 
-  for (const workflow of workflows) {
+  for (const workflow of workflows as any[]) {
     const triggerConfig = workflow.triggerConfig ? JSON.parse(workflow.triggerConfig) : {};
     
     // Check if the status transition matches
@@ -119,6 +266,11 @@ export async function triggerWorkflowsForStatusChange(
       continue;
     }
     if (triggerConfig.toStatus && triggerConfig.toStatus !== newStatus) {
+      continue;
+    }
+
+    // Check if lead matches workflow's filter criteria
+    if (!doesLeadMatchFilter(lead, workflow.leadFilter, workflow.leadFilterType)) {
       continue;
     }
 
@@ -134,6 +286,17 @@ export async function triggerWorkflowsForTagAdded(
   organizationId: string,
   tagName: string
 ): Promise<void> {
+  const lead = await prisma.lead.findUnique({
+    where: { id: leadId },
+    include: {
+      tags: { include: { tag: true } },
+    },
+  });
+
+  if (!lead) {
+    return;
+  }
+
   const workflows = await prisma.workflow.findMany({
     where: {
       organizationId,
@@ -147,10 +310,15 @@ export async function triggerWorkflowsForTagAdded(
     },
   });
 
-  for (const workflow of workflows) {
+  for (const workflow of workflows as any[]) {
     const triggerConfig = workflow.triggerConfig ? JSON.parse(workflow.triggerConfig) : {};
     
     if (triggerConfig.tagName && triggerConfig.tagName !== tagName) {
+      continue;
+    }
+
+    // Check if lead matches workflow's filter criteria
+    if (!doesLeadMatchFilter(lead, workflow.leadFilter, workflow.leadFilterType)) {
       continue;
     }
 
@@ -172,6 +340,10 @@ export async function executeWorkflow(workflowId: string, leadId: string): Promi
       },
     },
   });
+  
+  if (!workflow) {
+    throw new Error('Workflow not found');
+  }
 
   if (!workflow || !workflow.isActive) {
     throw new Error('Workflow not found or inactive');
@@ -274,8 +446,8 @@ export async function processWorkflowExecution(executionId: string): Promise<voi
     });
 
     try {
-      // Execute the action
-      const result = await executeAction(step.actionType as ActionType, step.actionConfig ? JSON.parse(step.actionConfig) : {}, context);
+      // Execute the action with retry logic
+      const result = await executeActionWithRetry(step.actionType as ActionType, step.actionConfig ? JSON.parse(step.actionConfig) : {}, context, step.id);
 
       // Handle condition result
       if (step.actionType === 'condition') {
@@ -374,6 +546,60 @@ export async function processWorkflowExecution(executionId: string): Promise<voi
   });
 }
 
+/**
+ * Execute an action with retry logic
+ */
+async function executeActionWithRetry(
+  actionType: ActionType,
+  config: ActionConfig,
+  context: WorkflowContext,
+  stepId: string
+): Promise<any> {
+  const maxRetries = config.maxRetries ?? 3;
+  const retryDelay = config.retryDelay ?? 1;
+  const retryDelayUnit = config.retryDelayUnit ?? 'seconds';
+  
+  let lastError: Error | undefined;
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      // Add attempt info to context
+      context.variables.__attempt__ = attempt;
+      context.variables.__maxRetries__ = maxRetries;
+      
+      return await executeAction(actionType, config, context);
+    } catch (err: any) {
+      lastError = err;
+      
+      // Log retry attempt
+      console.log(`[WorkflowEngine] Step ${stepId} attempt ${attempt}/${maxRetries} failed:`, err.message);
+      
+      if (attempt < maxRetries) {
+        // Wait before retry
+        let delayMs: number;
+        switch (retryDelayUnit) {
+          case 'seconds':
+            delayMs = retryDelay * 1000;
+            break;
+          case 'minutes':
+            delayMs = retryDelay * 60 * 1000;
+            break;
+          case 'hours':
+            delayMs = retryDelay * 60 * 60 * 1000;
+            break;
+          default:
+            delayMs = retryDelay * 1000;
+        }
+        
+        // Cap delay at 1 minute for safety
+        await new Promise((resolve) => setTimeout(resolve, Math.min(delayMs, 60000)));
+      }
+    }
+  }
+  
+  throw lastError || new Error(`Action ${actionType} failed after ${maxRetries} attempts`);
+}
+
 // ── Action Handlers ──────────────────────────────────────────────────────────
 
 async function executeAction(
@@ -411,6 +637,13 @@ async function actionSendEmail(config: ActionConfig, context: WorkflowContext): 
   subject = replaceVariables(subject, context);
   body = replaceVariables(body, context);
 
+  // Check rate limit before sending
+  if (config.emailAccountId) {
+    if (!checkRateLimit(config.emailAccountId)) {
+      throw new Error('Rate limit exceeded for this email account. Please try again later.');
+    }
+  }
+
   // Send email using existing email service
   const { sendEmail } = await import('./email-sender');
   const result = await sendEmail({
@@ -423,6 +656,11 @@ async function actionSendEmail(config: ActionConfig, context: WorkflowContext): 
 
   if (!result.success) {
     throw new Error(result.error || 'Failed to send email');
+  }
+
+  // Increment rate limit counter
+  if (config.emailAccountId) {
+    incrementRateLimitCounter(config.emailAccountId);
   }
 
   // Create activity
@@ -625,6 +863,33 @@ async function actionWebRequest(config: ActionConfig, context: WorkflowContext):
 
   const result = await response.json().catch(() => ({}));
   return { success: true, response: result };
+}
+
+// ── Logging Functions ─────────────────────────────────────────────────────────
+
+/**
+ * Log a message to a workflow execution
+ */
+export async function logWorkflowExecution(
+  executionId: string,
+  message: string,
+  level: 'info' | 'success' | 'warning' | 'error' | 'debug' = 'info',
+  stepId?: string,
+  data?: Record<string, any>
+): Promise<void> {
+  try {
+    await prisma.workflowExecutionLog.create({
+      data: {
+        executionId,
+        stepId,
+        level,
+        message,
+        data: data ? JSON.stringify(data) : null,
+      },
+    });
+  } catch (err) {
+    console.error(`[WorkflowEngine] Failed to log:`, err);
+  }
 }
 
 // ── Helper Functions ──────────────────────────────────────────────────────────
