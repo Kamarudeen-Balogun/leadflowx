@@ -1,4 +1,4 @@
- "use client";
+"use client";
 
 import Link from 'next/link';
 import { useRouter } from "next/navigation";
@@ -73,7 +73,10 @@ export default function SettingsPage() {
   // LinkedIn state
   const [linkedinAccount, setLinkedinAccount] = useState<{ id: string; email: string } | null>(null);
   const [connectingLinkedin, setConnectingLinkedin] = useState(false);
+  const [linkedinConnections, setLinkedinConnections] = useState<any[]>([]);
+  const [loadingConnections, setLoadingConnections] = useState(false);
   const [searchParams, setSearchParams] = useState<{ linkedin_connected?: string; linkedin_error?: string }>({});
+  const [showConnections, setShowConnections] = useState(false);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -195,6 +198,79 @@ export default function SettingsPage() {
       router.replace('/settings');
     }
   }, [router, fetchLinkedinAccount]);
+
+  // Fetch LinkedIn connections
+  const fetchLinkedInConnections = useCallback(async () => {
+    if (!linkedinAccount) return;
+    setLoadingConnections(true);
+    try {
+      const res = await fetch('/api/linkedin/connections');
+      if (res.ok) {
+        const data = await res.json();
+        setLinkedinConnections(data.connections || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch LinkedIn connections:', err);
+      setToastMessage('Failed to fetch LinkedIn connections');
+      setShowToast(true);
+    } finally {
+      setLoadingConnections(false);
+    }
+  }, [linkedinAccount]);
+
+  // Import selected LinkedIn connections as leads
+  const handleImportConnections = async (connectionIds: string[]) => {
+    if (!linkedinAccount) return;
+    try {
+      const res = await fetch('/api/linkedin/connections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionIds }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setToastMessage(`Successfully imported ${data.imported} of ${data.total} connections`);
+        setShowToast(true);
+        setLinkedinConnections([]);
+        setShowConnections(false);
+      } else {
+        const errorData = await res.json();
+        setToastMessage(errorData.error || 'Failed to import connections');
+        setShowToast(true);
+      }
+    } catch (err) {
+      console.error('Failed to import connections:', err);
+      setToastMessage('Failed to import LinkedIn connections');
+      setShowToast(true);
+    }
+  };
+
+  // Import all connections
+  const handleImportAllConnections = async () => {
+    if (!linkedinAccount) return;
+    try {
+      const res = await fetch('/api/linkedin/connections', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionIds: 'all' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setToastMessage(`Successfully imported ${data.imported} of ${data.total} connections`);
+        setShowToast(true);
+        setLinkedinConnections([]);
+        setShowConnections(false);
+      } else {
+        const errorData = await res.json();
+        setToastMessage(errorData.error || 'Failed to import connections');
+        setShowToast(true);
+      }
+    } catch (err) {
+      console.error('Failed to import connections:', err);
+      setToastMessage('Failed to import LinkedIn connections');
+      setShowToast(true);
+    }
+  };
 
   const fetchTelegramChatIds = useCallback(async () => {
     try {
@@ -571,6 +647,126 @@ export default function SettingsPage() {
             </div>
           )}
         </GlassCard>
+
+        {/* LinkedIn Connections */}
+        {linkedinAccount && (
+          <GlassCard>
+            <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-[#0077B5] text-lg">people</span>
+              LinkedIn Connections
+            </h2>
+            <p className="text-xs text-text-secondary mb-4">
+              Import your LinkedIn connections as leads in your pipeline.
+            </p>
+
+            {!showConnections ? (
+              <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                    <span className="material-symbols-outlined text-[#0077B5] text-lg">people</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-text-primary">View & Import Connections</p>
+                    <p className="text-xs text-text-secondary">
+                      {linkedinConnections.length > 0 
+                        ? `${linkedinConnections.length} connections available for import`
+                        : 'No connections loaded yet'}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    fetchLinkedInConnections();
+                    setShowConnections(true);
+                  }}
+                  disabled={loadingConnections}
+                  className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                >
+                  {loadingConnections ? (
+                    <>
+                      <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                      <span className="hidden sm:inline ml-1">Loading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-sm">visibility</span>
+                      <span className="hidden sm:inline ml-1">View</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-text-primary">
+                    {linkedinConnections.length} connection{linkedinConnections.length !== 1 && 's'} found
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => setShowConnections(false)}
+                      variant="secondary"
+                    >
+                      <span className="material-symbols-outlined text-sm">close</span>
+                      <span className="hidden sm:inline ml-1">Close</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleImportAllConnections}
+                      disabled={loadingConnections || linkedinConnections.length === 0}
+                      className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                    >
+                      {loadingConnections ? (
+                        <>
+                          <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                          <span className="hidden sm:inline ml-1">Importing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-sm">download</span>
+                          <span className="hidden sm:inline ml-1">Import All</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {linkedinConnections.length === 0 ? (
+                  <div className="p-4 text-center rounded-lg border border-border-subtle bg-surface-container/30">
+                    <p className="text-xs text-text-secondary">No connections found</p>
+                  </div>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto space-y-2">
+                    {linkedinConnections.map((conn: any) => (
+                      <div key={conn.id} className="flex items-center gap-3 p-3 rounded-lg border border-border-subtle bg-surface-container/30">
+                        <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                          <span className="material-symbols-outlined text-[#0077B5] text-sm">person</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-text-primary truncate">
+                            {conn.firstName} {conn.lastName}
+                          </p>
+                          <p className="text-xs text-text-secondary truncate">
+                            {conn.headline || 'No headline available'}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => handleImportConnections([conn.id])}
+                          disabled={loadingConnections}
+                          className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                        >
+                          <span className="material-symbols-outlined text-sm">add</span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </GlassCard>
+        )}
 
         <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">

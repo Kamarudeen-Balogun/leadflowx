@@ -165,9 +165,21 @@ export async function POST(request: NextRequest) {
 
     const connectionsData = await connectionsResponse.json();
 
+    // Get request body to check for specific connection IDs
+    const body = await request.json();
+    const selectedConnectionIds = body.connectionIds;
+
+    // Filter connections if specific IDs are provided
+    let connectionsToImport = connectionsData.elements || [];
+    if (selectedConnectionIds && selectedConnectionIds !== 'all') {
+      connectionsToImport = connectionsData.elements?.filter((conn: any) => 
+        selectedConnectionIds.includes(conn.id)
+      ) || [];
+    }
+
     // Process and import connections as leads
     const importedCount = await Promise.all(
-      (connectionsData.elements || []).map(async (conn: any) => {
+      connectionsToImport.map(async (conn: any) => {
         const connectionContext = conn.connectionContext;
         const firstName = connectionContext?.firstName;
         const lastName = connectionContext?.lastName;
@@ -225,7 +237,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       imported: totalImported,
-      total: connectionsData.elements?.length || 0,
+      total: connectionsToImport.length,
     });
   } catch (err) {
     console.error("LinkedIn import error:", err);
