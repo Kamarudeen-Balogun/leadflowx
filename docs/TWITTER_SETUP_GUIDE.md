@@ -52,6 +52,8 @@ https://leadflowx-neon.vercel.app/api/auth/twitter/callback
 http://localhost:3000/api/auth/twitter/callback
 ```
 
+**Tip:** You can add BOTH URLs in Twitter Developer Portal - just add them as separate callback URIs. This lets you test locally and use production.
+
 ### ⚠️ Common Issues:
 
 1. **"Only valid https url are allowed" error:**
@@ -87,9 +89,12 @@ http://localhost:3000/api/auth/twitter/callback
 
 Twitter API has two types of credentials:
 - **Consumer Keys** (API Key + API Secret) - These are for OAuth 1.0a, NOT what we need
+- **Bearer Token** - This is for app-only authentication (reading public data without a user). NOT needed for LeadFlowX
 - **OAuth 2.0 Client ID + Client Secret** - This is what LeadFlowX uses
 
 Make sure you copy from the **"OAuth 2.0 Client ID and Client Secret"** section, NOT the "Consumer Keys" section.
+
+**You do NOT need the Bearer Token** - it's only for app-only requests like searching public tweets. LeadFlowX needs user context (to import followers, post tweets on behalf of users), so we use OAuth 2.0 with Client ID/Secret.
 
 ## Step 5: Add to `.env`
 
