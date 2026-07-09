@@ -996,36 +996,36 @@ function SettingsContent() {
         <div className="space-y-6">
           {/* Email Accounts */}
           <GlassCard>
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex flex-col gap-4 mb-5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                  <span className="material-symbols-outlined text-primary text-xl">mail</span>
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-primary text-lg sm:text-xl">mail</span>
                 </div>
                 <div>
-                  <h2 className="text-base font-semibold">Email Accounts</h2>
-                  <p className="text-xs text-text-secondary">Manage your sending accounts</p>
+                  <h2 className="text-sm sm:text-base font-semibold">Email Accounts</h2>
+                  <p className="text-[10px] sm:text-xs text-text-secondary">Manage your sending accounts</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {accounts.length > 0 && (
                   <>
                     <Button variant="secondary" size="sm" onClick={handleCheckReplies} disabled={checkingReplies}>
                       <span className={`material-symbols-outlined text-sm ${checkingReplies ? "animate-spin" : ""}`}>{checkingReplies ? "progress_activity" : "inbox"}</span>
-                      {checkingReplies ? "Checking..." : "Check Replies"}
+                      <span className="hidden sm:inline">{checkingReplies ? "Checking..." : "Check Replies"}</span>
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => setShowTestModal(true)}>
                       <span className="material-symbols-outlined text-sm">science</span>
-                      Test
+                      <span className="hidden sm:inline">Test</span>
                     </Button>
                   </>
                 )}
                 <Button size="sm" onClick={() => setShowEmailModal(true)}>
                   <span className="material-symbols-outlined text-sm">add</span>
-                  Add
+                  <span className="hidden sm:inline">Add</span>
                 </Button>
                 <Button variant="secondary" size="sm" onClick={handleConnectGmail} disabled={connectingGmail}>
                   <span className="material-symbols-outlined text-sm">mail</span>
-                  {connectingGmail ? "Connecting..." : "Gmail"}
+                  <span className="hidden sm:inline">{connectingGmail ? "Connecting..." : "Gmail"}</span>
                 </Button>
               </div>
             </div>
@@ -1045,27 +1045,27 @@ function SettingsContent() {
             ) : (
               <div className="space-y-2">
                 {accounts.map((acct) => (
-                  <div key={acct.id} className="flex items-center justify-between p-3 rounded-lg border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                        <span className="material-symbols-outlined text-primary text-lg">mail</span>
+                  <div key={acct.id} className="flex items-center justify-between p-2 sm:p-3 rounded-lg border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-primary text-base sm:text-lg">mail</span>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium">{acct.email}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs sm:text-sm font-medium truncate">{acct.email}</p>
                         <div className="flex items-center gap-1.5">
-                          <p className="text-xs text-text-secondary capitalize">{acct.provider}</p>
+                          <p className="text-[10px] sm:text-xs text-text-secondary capitalize">{acct.provider}</p>
                           {acct.oauthRefreshToken && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">OAuth</span>
+                            <span className="inline-flex items-center gap-0.5 text-[9px] sm:text-[10px] font-medium px-1 py-0.5 rounded bg-blue-500/15 text-blue-400 border border-blue-500/30">OAuth</span>
                           )}
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => handleEditAccount(acct)} className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-primary transition-colors">
-                        <span className="material-symbols-outlined text-lg">edit</span>
+                    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                      <button onClick={() => handleEditAccount(acct)} className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-primary transition-colors">
+                        <span className="material-symbols-outlined text-base sm:text-lg">edit</span>
                       </button>
-                      <button onClick={() => setDeleteTarget(acct)} className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-red-400 transition-colors">
-                        <span className="material-symbols-outlined text-lg">delete</span>
+                      <button onClick={() => setDeleteTarget(acct)} className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-red-400 transition-colors">
+                        <span className="material-symbols-outlined text-base sm:text-lg">delete</span>
                       </button>
                     </div>
                   </div>

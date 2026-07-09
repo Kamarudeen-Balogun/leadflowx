@@ -38,7 +38,6 @@ const navItems = [
   { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
   { label: "Workflows", href: "/workflows", icon: "account_tree", tourId: "nav-workflows" },
   { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
-  { label: "Email Setup", href: "/email-setup", icon: "mail", tourId: "nav-email" },
   { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
 ];
 
