@@ -6,22 +6,8 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 // ── Mobile Bottom Navigation Component ────────────────────────────────────────
-const MobileBottomNav = () => {
+const MobileBottomNav = ({ onNavClick }: { onNavClick?: () => void }) => {
   const pathname = usePathname();
-  const router = useRouter();
-  
-  const navItems = [
-    { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-    { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
-    { label: "Workflows", href: "/workflows", icon: "account_tree", tourId: "nav-workflows" },
-    { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
-    { label: "Email Setup", href: "/email-setup", icon: "mail", tourId: "nav-email" },
-    { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
-  ];
-
-  const handleNavClick = () => {
-    router.push("/dashboard");
-  };
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around py-1.5 sm:hidden">
@@ -31,7 +17,7 @@ const MobileBottomNav = () => {
           <Link
             key={item.href}
             href={item.href}
-            onClick={handleNavClick}
+            onClick={onNavClick}
             className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg transition-colors min-w-0 ${
               isActive ? "text-primary-light" : "text-text-secondary"
             }`}
@@ -106,7 +92,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
   return (
     <>
       {/* Mobile bottom nav */}
-      <MobileBottomNav />
+      <MobileBottomNav onNavClick={handleNavClick} />
 
       {/* Desktop: collapsed icon bar */}
       <aside className="hidden sm:flex fixed left-0 top-0 bottom-0 bg-surface-container border-r border-border-subtle flex-col z-40" style={{ width: 'var(--spacing-sidebar-icon)' }}>
