@@ -73,20 +73,31 @@ http://localhost:3000/api/auth/twitter/callback
    - You can add multiple callback URLs for different environments
    - Add both production and localhost URLs if you develop locally
 
-## Step 4: Get Your Credentials
+## Step 4: Get Your Credentials (IMPORTANT: Use OAuth 2.0 Credentials)
 
-1. Go to your app's **"Keys and tokens"** page
-2. Copy:
-   - **API Key** (Consumer Key) → `TWITTER_CLIENT_ID`
-   - **API Secret** (Consumer Secret) → `TWITTER_CLIENT_SECRET`
+1. Go to your app in the Twitter Developer Portal
+2. Click **"Settings"** → Scroll down to **"User authentication settings"**
+3. Click **"Set up"** under OAuth 2.0
+4. After setting up, go to **"Keys and tokens"** tab
+5. Under **"OAuth 2.0 Client ID and Client Secret"** section, copy:
+   - **Client ID** → `TWITTER_CLIENT_ID`
+   - **Client Secret** → `TWITTER_CLIENT_SECRET`
+
+### ⚠️ Important: Use OAuth 2.0 Credentials, NOT Consumer Keys!
+
+Twitter API has two types of credentials:
+- **Consumer Keys** (API Key + API Secret) - These are for OAuth 1.0a, NOT what we need
+- **OAuth 2.0 Client ID + Client Secret** - This is what LeadFlowX uses
+
+Make sure you copy from the **"OAuth 2.0 Client ID and Client Secret"** section, NOT the "Consumer Keys" section.
 
 ## Step 5: Add to `.env`
 
 Add these to your `.env` file:
 
 ```env
-TWITTER_CLIENT_ID=your_api_key_here
-TWITTER_CLIENT_SECRET=your_api_secret_here
+TWITTER_CLIENT_ID=your_client_id_here
+TWITTER_CLIENT_SECRET=your_client_secret_here
 TWITTER_REDIRECT_URI=https://leadflowx-neon.vercel.app/api/auth/twitter/callback
 ```
 

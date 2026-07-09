@@ -1,9 +1,10 @@
 import { prisma } from './prisma';
 import { encrypt, decrypt } from './encryption';
 
-const TWITTER_CONSUMER_KEY = process.env.TWITTER_CONSUMER_KEY || '';
-const TWITTER_CONSUMER_SECRET = process.env.TWITTER_CONSUMER_SECRET || '';
-const TWITTER_BEARER_TOKEN = process.env.TWITTER_BEARER_TOKEN || '';
+// Twitter OAuth 2.0 uses Client ID and Client Secret (not Consumer Key/Secret)
+// These are obtained from the Twitter Developer Portal under your app's "Keys and tokens"
+const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID || process.env.TWITTER_CONSUMER_KEY || '';
+const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET || '';
 const TWITTER_REDIRECT_URI = process.env.TWITTER_REDIRECT_URI || 'http://localhost:3000/api/auth/twitter/callback';
 
 const SCOPES = [
@@ -29,7 +30,7 @@ export function getTwitterAuthUrl(organizationId: string, requestOrigin?: string
     timestamp: Date.now(),
   }));
   const params = new URLSearchParams({
-    client_id: TWITTER_CONSUMER_KEY,
+    client_id: TWITTER_CLIENT_ID,
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: SCOPES,
@@ -53,11 +54,11 @@ export async function exchangeCodeForTokens(code: string, redirectUri?: string):
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${Buffer.from(`${TWITTER_CONSUMER_KEY}:${TWITTER_CONSUMER_SECRET}`).toString('base64')}`,
+      Authorization: `Basic ${Buffer.from(`${TWITTER_CLIENT_ID}:${TWITTER_CLIENT_SECRET}`).toString('base64')}`,
     },
     body: new URLSearchParams({
       code,
-      client_id: TWITTER_CONSUMER_KEY,
+      client_id: TWITTER_CLIENT_ID,
       redirect_uri: redirectUri || TWITTER_REDIRECT_URI,
       grant_type: 'authorization_code',
       code_verifier: 'plain',
@@ -77,11 +78,11 @@ export async function refreshAccessToken(refreshToken: string): Promise<string> 
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Basic ${Buffer.from(`${TWITTER_CONSUMER_KEY}:${TWITTER_CONSUMER_SECRET}`).toString('base64')}`,
+      Authorization: `Basic ${Buffer.from(`${TWITTER_CLIENT_ID}:${TWITTER_CLIENT_SECRET}`).toString('base64')}`,
     },
     body: new URLSearchParams({
       refresh_token: refreshToken,
-      client_id: TWITTER_CONSUMER_KEY,
+      client_id: TWITTER_CLIENT_ID,
       grant_type: 'refresh_token',
     }),
   });
