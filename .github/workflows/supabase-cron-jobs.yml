@@ -2,27 +2,41 @@ name: Supabase Cron Jobs
 
 on:
   schedule:
-    # Run every 2 minutes for process-queue
-    - cron: "*/2 * * * *"
-    # Run every 5 minutes for check-email-replies
-    - cron: "*/5 * * * *"
+    # Run every 15 minutes for process-queue (free tier friendly)
+    - cron: "*/15 * * * *"
   workflow_dispatch:
+  repository_dispatch:
+    types: [run-cron]
 
 jobs:
   process-queue:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Call Process Queue Function
         run: |
+          echo "Calling process-queue function..."
           curl -X POST "${{ secrets.SUPABASE_PROCESS_QUEUE_URL }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Content-Type: application/json"
+            -H "Content-Type: application/json" \
+            --max-time 30
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
 
   check-email-replies:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Call Check Email Replies Function
         run: |
+          echo "Calling check-email-replies function..."
           curl -X POST "${{ secrets.SUPABASE_CHECK_EMAIL_REPLIES_URL }}" \
             -H "Authorization: Bearer ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" \
-            -H "Content-Type: application/json"
+            -H "Content-Type: application/json" \
+            --max-time 30
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
