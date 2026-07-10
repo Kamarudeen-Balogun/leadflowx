@@ -23,6 +23,8 @@ interface Settings {
   autoScore: boolean;
   autoDraft: boolean;
   autoSequence: boolean;
+  autoOutreach: boolean;
+  intentThreshold: number;
   highIntentThreshold: number;
   mediumIntentThreshold: number;
   lowIntentThreshold: number;
@@ -89,6 +91,8 @@ const defaultSettings: Settings = {
   autoScore: true,
   autoDraft: true,
   autoSequence: false,
+  autoOutreach: false,
+  intentThreshold: 80,
   highIntentThreshold: 70,
   mediumIntentThreshold: 40,
   lowIntentThreshold: 20,
@@ -485,6 +489,13 @@ function SettingsContent() {
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [showWebhookDocs, setShowWebhookDocs] = useState(false);
 
+  // LinkedIn state
+  const [linkedinAccount, setLinkedinAccount] = useState<{ id: string; email: string } | null>(null);
+  const [connectingLinkedin, setConnectingLinkedin] = useState(false);
+  const [linkedinConnections, setLinkedinConnections] = useState<any[]>([]);
+  const [loadingLinkedInConnections, setLoadingLinkedInConnections] = useState(false);
+  const [showLinkedInConnections, setShowLinkedInConnections] = useState(false);
+
   const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container";
 
   // Fetch email accounts
@@ -532,6 +543,8 @@ function SettingsContent() {
           autoScore: data.autoScore ?? defaultSettings.autoScore,
           autoDraft: data.autoDraft ?? defaultSettings.autoDraft,
           autoSequence: data.autoSequence ?? defaultSettings.autoSequence,
+          autoOutreach: data.autoOutreach ?? defaultSettings.autoOutreach,
+          intentThreshold: data.intentThreshold ?? defaultSettings.intentThreshold,
           highIntentThreshold: data.highIntentThreshold ?? defaultSettings.highIntentThreshold,
           mediumIntentThreshold: data.mediumIntentThreshold ?? defaultSettings.mediumIntentThreshold,
           lowIntentThreshold: data.lowIntentThreshold ?? defaultSettings.lowIntentThreshold,
@@ -744,6 +757,79 @@ function SettingsContent() {
     }).catch(() => {});
   };
 
+  // LinkedIn handlers
+  const handleConnectLinkedin = async () => {
+    setConnectingLinkedin(true);
+    try {
+      const res = await fetch('/api/auth/linkedin/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to connect LinkedIn', variant: "info", icon: "error" });
+      setConnectingLinkedin(false);
+    }
+  };
+
+  const handleDisconnectLinkedin = async () => {
+    try {
+      const res = await fetch('/api/auth/linkedin/disconnect', { method: 'POST' });
+      if (res.ok) {
+        setLinkedinAccount(null);
+        setLinkedinConnections([]);
+        setToast({ message: "LinkedIn account disconnected", variant: "success", icon: "check_circle" });
+      }
+    } catch {
+      setToast({ message: "Failed to disconnect LinkedIn", variant: "info", icon: "error" });
+    }
+  };
+
+  const fetchLinkedInConnections = async () => {
+    setLoadingLinkedInConnections(true);
+    try {
+      const res = await fetch('/api/auth/linkedin/connections');
+      if (res.ok) {
+        const data = await res.json();
+        setLinkedinConnections(data.connections || []);
+      }
+    } catch {
+      setToast({ message: "Failed to load LinkedIn connections", variant: "info", icon: "error" });
+    } finally {
+      setLoadingLinkedInConnections(false);
+    }
+  };
+
+  const handleImportLinkedInConnection = async (connectionIds: string[]) => {
+    try {
+      const res = await fetch('/api/linkedin/import', {
+        method: 'POST',
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionIds }),
+      });
+      if (res.ok) {
+        setToast({ message: "Connections imported successfully", variant: "success", icon: "check_circle" });
+        fetchLinkedInConnections();
+      }
+    } catch {
+      setToast({ message: "Failed to import connections", variant: "info", icon: "error" });
+    }
+  };
+
+  const handleImportAllLinkedInConnections = async () => {
+    try {
+      const res = await fetch('/api/linkedin/import-all', {
+        method: 'POST',
+        headers: { "Content-Type": "application/json" },
+      });
+      if (res.ok) {
+        setToast({ message: "All connections imported successfully", variant: "success", icon: "check_circle" });
+        fetchLinkedInConnections();
+      }
+    } catch {
+      setToast({ message: "Failed to import connections", variant: "info", icon: "error" });
+    }
+  };
+
   const showToast = (message: string, variant: "success" | "info", icon: string) => {
     setToast({ message, variant, icon });
   };
@@ -810,27 +896,344 @@ function SettingsContent() {
               </div>
             </GlassCard>
 
-            {/* KPI Targets */}
-            <GlassCard>
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-lg">target</span>
-                KPI Targets
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs text-text-secondary font-medium mb-1.5">High Intent Threshold (%)</label>
-                  <input type="number" value={settings.highIntentThreshold} onChange={(e) => update('highIntentThreshold', Number(e.target.value))} className={inputClass} />
-                </div>
-                <div>
-                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Medium Intent Threshold (%)</label>
-                  <input type="number" value={settings.mediumIntentThreshold} onChange={(e) => update('mediumIntentThreshold', Number(e.target.value))} className={inputClass} />
-                </div>
-                <div>
-                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Low Intent Threshold (%)</label>
-                  <input type="number" value={settings.lowIntentThreshold} onChange={(e) => update('lowIntentThreshold', Number(e.target.value))} className={inputClass} />
-                </div>
-              </div>
-            </GlassCard>
+             {/* Subscription & Billing */}
+             <Link href="/settings/subscription">
+               <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all">
+                 <div className="flex items-center gap-3 min-w-0 flex-1">
+                   <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                     <span className="material-symbols-outlined text-primary">payments</span>
+                   </div>
+                   <div className="min-w-0 flex-1">
+                     <p className="text-sm font-semibold truncate">Subscription & Billing</p>
+                     <p className="text-xs text-text-secondary truncate">Manage your plan and payment method</p>
+                   </div>
+                 </div>
+                 <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+               </GlassCard>
+             </Link>
+
+             {/* LinkedIn Connection */}
+             <GlassCard>
+               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                 <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+                 LinkedIn Connection
+               </h2>
+               <p className="text-xs text-text-secondary mb-4">
+                 Connect your LinkedIn account to automatically enrich leads with professional data and track their activity.
+               </p>
+
+               {linkedinAccount ? (
+                 <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+                   <div className="flex items-center gap-3">
+                     <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                       <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+                     </div>
+                     <div>
+                       <p className="text-sm font-medium">{linkedinAccount.email}</p>
+                       <div className="flex items-center gap-1.5 mt-1">
+                         <span className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#0077B5]/15 text-[#0077B5] border border-[#0077B5]/30">
+                           <svg className="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor">
+                             <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
+                           </svg>
+                           LinkedIn
+                         </span>
+                         <span className="text-xs text-text-secondary">
+                           Connected
+                         </span>
+                       </div>
+                     </div>
+                   </div>
+                   <Button
+                     variant="secondary"
+                     size="sm"
+                     onClick={handleDisconnectLinkedin}
+                     className="text-red-400 hover:text-red-300 hover:border-red-400/40"
+                   >
+                     <span className="material-symbols-outlined text-sm">disconnect</span>
+                     <span className="hidden sm:inline ml-1">Disconnect</span>
+                   </Button>
+                 </div>
+               ) : (
+                 <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+                   <div className="flex items-center gap-3">
+                     <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                       <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+                     </div>
+                     <div>
+                       <p className="text-sm font-medium text-text-primary">Connect LinkedIn</p>
+                       <p className="text-xs text-text-secondary">Enable LinkedIn data enrichment</p>
+                     </div>
+                   </div>
+                   <Button
+                     size="sm"
+                     onClick={handleConnectLinkedin}
+                     disabled={connectingLinkedin}
+                     className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                   >
+                     {connectingLinkedin ? (
+                       <>
+                         <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                         <span className="hidden sm:inline ml-1">Connecting...</span>
+                       </>
+                     ) : (
+                       <>
+                         <span className="material-symbols-outlined text-sm">link</span>
+                         <span className="hidden sm:inline ml-1">Connect</span>
+                       </>
+                     )}
+                   </Button>
+                 </div>
+               )}
+             </GlassCard>
+
+             {/* LinkedIn Connections */}
+             {linkedinAccount && (
+               <GlassCard>
+                 <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                   <span className="material-symbols-outlined text-[#0077B5] text-lg">people</span>
+                   LinkedIn Connections
+                 </h2>
+                 <p className="text-xs text-text-secondary mb-4">
+                   Import your LinkedIn connections as leads in your pipeline.
+                 </p>
+
+                 {!showLinkedInConnections ? (
+                   <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+                     <div className="flex items-center gap-3">
+                       <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                         <span className="material-symbols-outlined text-[#0077B5] text-lg">people</span>
+                       </div>
+                       <div>
+                         <p className="text-sm font-medium text-text-primary">View & Import Connections</p>
+                         <p className="text-xs text-text-secondary">
+                           {linkedinConnections.length > 0 
+                             ? `${linkedinConnections.length} connections available for import`
+                             : 'No connections loaded yet'}
+                         </p>
+                       </div>
+                     </div>
+                     <Button
+                       size="sm"
+                       onClick={() => {
+                         fetchLinkedInConnections();
+                         setShowLinkedInConnections(true);
+                       }}
+                       disabled={loadingLinkedInConnections}
+                       className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                     >
+                       {loadingLinkedInConnections ? (
+                         <>
+                           <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                           <span className="hidden sm:inline ml-1">Loading...</span>
+                         </>
+                       ) : (
+                         <>
+                           <span className="material-symbols-outlined text-sm">visibility</span>
+                           <span className="hidden sm:inline ml-1">View</span>
+                         </>
+                       )}
+                     </Button>
+                   </div>
+                 ) : (
+                   <div className="space-y-3">
+                     <div className="flex items-center justify-between">
+                       <p className="text-sm font-medium text-text-primary">
+                         {linkedinConnections.length} connection{linkedinConnections.length !== 1 && 's'} found
+                       </p>
+                       <div className="flex gap-2">
+                         <Button
+                           size="sm"
+                           onClick={() => setShowLinkedInConnections(false)}
+                           variant="secondary"
+                         >
+                           <span className="material-symbols-outlined text-sm">close</span>
+                           <span className="hidden sm:inline ml-1">Close</span>
+                         </Button>
+                         <Button
+                           size="sm"
+                           onClick={handleImportAllLinkedInConnections}
+                           disabled={loadingLinkedInConnections || linkedinConnections.length === 0}
+                           className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                         >
+                           {loadingLinkedInConnections ? (
+                             <>
+                               <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                               <span className="hidden sm:inline ml-1">Importing...</span>
+                             </>
+                           ) : (
+                             <>
+                               <span className="material-symbols-outlined text-sm">download</span>
+                               <span className="hidden sm:inline ml-1">Import All</span>
+                             </>
+                           )}
+                         </Button>
+                       </div>
+                     </div>
+
+                     {linkedinConnections.length === 0 ? (
+                       <div className="p-4 text-center rounded-lg border border-border-subtle bg-surface-container/30">
+                         <p className="text-xs text-text-secondary">No connections found</p>
+                       </div>
+                     ) : (
+                       <div className="max-h-64 overflow-y-auto space-y-2">
+                         {linkedinConnections.map((conn: any) => (
+                           <div key={conn.id} className="flex items-center gap-3 p-3 rounded-lg border border-border-subtle bg-surface-container/30">
+                             <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
+                               <span className="material-symbols-outlined text-[#0077B5] text-sm">person</span>
+                             </div>
+                             <div className="flex-1 min-w-0">
+                               <p className="text-sm font-medium text-text-primary truncate">
+                                 {conn.firstName} {conn.lastName}
+                               </p>
+                               <p className="text-xs text-text-secondary truncate">
+                                 {conn.headline || 'No headline available'}
+                               </p>
+                             </div>
+                             <Button
+                               size="sm"
+                               onClick={() => handleImportLinkedInConnection([conn.id])}
+                               disabled={loadingLinkedInConnections}
+                               className="bg-[#0077B5] hover:bg-[#00619b] text-white"
+                             >
+                               <span className="material-symbols-outlined text-sm">add</span>
+                             </Button>
+                           </div>
+                         ))}
+                       </div>
+                     )}
+                   </div>
+                 )}
+               </GlassCard>
+             )}
+
+             {/* Twitter/X Connection - Coming Soon */}
+             <GlassCard className="opacity-75">
+               <div className="flex items-center justify-between mb-4">
+                 <h2 className="text-base font-semibold flex items-center gap-2">
+                   <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+                   Twitter/X Connection
+                 </h2>
+                 <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-tertiary/15 text-tertiary border border-tertiary/30">
+                   <span className="material-symbols-outlined text-xs">schedule</span>
+                   Coming Soon
+                 </span>
+               </div>
+               <p className="text-xs text-text-secondary mb-4">
+                 Connect your Twitter/X account to import followers and monitor hashtags for potential leads.
+               </p>
+
+               <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+                 <div className="flex items-center gap-3">
+                   <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                     <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+                   </div>
+                   <div>
+                     <p className="text-sm font-medium text-text-primary">Twitter/X Integration</p>
+                     <p className="text-xs text-text-secondary">Import followers and monitor hashtags</p>
+                   </div>
+                 </div>
+                 <Button
+                   size="sm"
+                   disabled
+                   className="bg-[#1DA1F2]/50 text-white cursor-not-allowed"
+                 >
+                   <span className="material-symbols-outlined text-sm">schedule</span>
+                   <span className="hidden sm:inline ml-1">Coming Soon</span>
+                 </Button>
+               </div>
+
+               <div className="mt-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
+                 <p className="text-xs text-text-secondary">
+                   <span className="material-symbols-outlined text-xs text-info align-middle mr-1">info</span>
+                   Twitter/X API integration is currently in development. We're working on making this feature available soon. Stay tuned for updates!
+                 </p>
+               </div>
+             </GlassCard>
+
+             {/* AI Agent Configuration */}
+             <GlassCard>
+               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                 <span className="material-symbols-outlined text-secondary-light text-lg">psychology</span>
+                 AI Agent Configuration
+               </h2>
+               <div className="space-y-4">
+                 <div className="flex items-center justify-between">
+                   <div>
+                     <p className="text-sm font-medium">Auto-Enrichment</p>
+                     <p className="text-xs text-text-secondary">Automatically enrich new leads when they enter the pipeline</p>
+                   </div>
+                   <Toggle enabled={settings.autoEnrich} onChange={(v) => update("autoEnrich", v)} />
+                 </div>
+                 <div className="flex items-center justify-between">
+                   <div>
+                     <p className="text-sm font-medium">Auto-Outreach Drafts</p>
+                     <p className="text-xs text-text-secondary">Generate outreach drafts for high-intent leads automatically</p>
+                   </div>
+                   <Toggle enabled={settings.autoOutreach} onChange={(v) => update("autoOutreach", v)} />
+                 </div>
+                 <div>
+                   <div className="flex items-center justify-between mb-2">
+                     <div>
+                       <p className="text-sm font-medium">Intent Score Threshold</p>
+                       <p className="text-xs text-text-secondary">Minimum score to flag as high-intent</p>
+                     </div>
+                     <span className="text-sm font-bold text-secondary-light">{settings.intentThreshold}</span>
+                   </div>
+                   <input
+                     type="range"
+                     min={50}
+                     max={95}
+                     value={settings.intentThreshold}
+                     onChange={(e) => update("intentThreshold", Number(e.target.value))}
+                     className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
+                   />
+                 </div>
+               </div>
+             </GlassCard>
+
+             {/* KPI Targets */}
+             <GlassCard>
+               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                 <span className="material-symbols-outlined text-tertiary text-lg">flag</span>
+                 KPI Targets
+               </h2>
+               <div className="space-y-4">
+                 <div>
+                   <div className="flex items-center justify-between mb-2">
+                     <div>
+                       <p className="text-sm font-medium">High-Intent Leads Target</p>
+                       <p className="text-xs text-text-secondary">Goal for high-intent prospects in your pipeline</p>
+                     </div>
+                     <span className="text-sm font-bold text-tertiary">{settings.highIntentTarget}</span>
+                   </div>
+                   <input
+                     type="range"
+                     min={1}
+                     max={100}
+                     value={settings.highIntentTarget}
+                     onChange={(e) => update("highIntentTarget", Number(e.target.value))}
+                     className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-tertiary"
+                   />
+                 </div>
+                 <div>
+                   <div className="flex items-center justify-between mb-2">
+                     <div>
+                       <p className="text-sm font-medium">Enrichment Rate Target</p>
+                       <p className="text-xs text-text-secondary">Goal percentage for AI-enriched leads</p>
+                     </div>
+                     <span className="text-sm font-bold text-secondary-light">{settings.enrichmentRateTarget}%</span>
+                   </div>
+                   <input
+                     type="range"
+                     min={50}
+                     max={100}
+                     value={settings.enrichmentRateTarget}
+                     onChange={(e) => update("enrichmentRateTarget", Number(e.target.value))}
+                     className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
+                   />
+                 </div>
+               </div>
+             </GlassCard>
 
             {/* Notifications */}
             <GlassCard>
