@@ -502,6 +502,7 @@ function SettingsContent() {
   const [adding, setAdding] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<EmailAccount | null>(null);
   const [showTestModal, setShowTestModal] = useState(false);
+  const [selectedEmailAccount, setSelectedEmailAccount] = useState<EmailAccount | null>(null);
   const [connectingGmail, setConnectingGmail] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState("professional");
   const [checkingReplies, setCheckingReplies] = useState(false);
@@ -1594,30 +1595,115 @@ function SettingsContent() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {accounts.map((acct) => (
-                    <div key={acct.id} className="flex items-center justify-between p-3 rounded-lg border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
-                          <span className="material-symbols-outlined text-primary text-sm">mail</span>
+                  {accounts.map((acct) => {
+                    // Truncate email for mobile display
+                    const emailParts = acct.email.split('@');
+                    const localPart = emailParts[0];
+                    const domain = emailParts[1] || '';
+                    const truncatedEmail = localPart.length > 12 
+                      ? `${localPart.slice(0, 10)}...@${domain}` 
+                      : acct.email;
+                    
+                    return (
+                      <div 
+                        key={acct.id} 
+                        className="flex items-center justify-between p-3 rounded-lg border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors cursor-pointer"
+                        onClick={() => setSelectedEmailAccount(acct)}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                            <span className="material-symbols-outlined text-primary text-sm">mail</span>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium truncate sm:hidden" title={acct.email}>{truncatedEmail}</p>
+                            <p className="text-sm font-medium truncate hidden sm:block">{acct.email}</p>
+                            <p className="text-xs text-text-secondary capitalize">{acct.provider}</p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-medium">{acct.email}</p>
-                          <p className="text-xs text-text-secondary capitalize">{acct.provider}</p>
+                        <div className="flex items-center gap-2 flex-shrink-0" onClick={e => e.stopPropagation()}>
+                          <Button variant="secondary" size="sm" onClick={() => handleEditAccount(acct)} className="text-primary hover:text-primary-light hover:border-primary/40">
+                            <span className="material-symbols-outlined text-sm">edit</span>
+                          </Button>
+                          <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(acct)} className="text-red-400 hover:text-red-300 hover:border-red-400/40">
+                            <span className="material-symbols-outlined text-sm">delete</span>
+                          </Button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => handleEditAccount(acct)} className="text-primary hover:text-primary-light hover:border-primary/40">
-                          <span className="material-symbols-outlined text-sm">edit</span>
-                        </Button>
-                        <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(acct)} className="text-red-400 hover:text-red-300 hover:border-red-400/40">
-                          <span className="material-symbols-outlined text-sm">delete</span>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </GlassCard>
+
+            {/* Email Account Detail Modal */}
+            {selectedEmailAccount && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={() => setSelectedEmailAccount(null)}>
+                <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+                  <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                        <span className="material-symbols-outlined text-primary text-xl">mail</span>
+                      </div>
+                      <div>
+                        <h3 className="text-base font-semibold">Email Account</h3>
+                        <p className="text-xs text-text-secondary capitalize">{selectedEmailAccount.provider}</p>
+                      </div>
+                    </div>
+                    <button onClick={() => setSelectedEmailAccount(null)} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
+                      <span className="material-symbols-outlined text-xl">close</span>
+                    </button>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                    <div className="p-4 rounded-lg bg-primary/5 border border-primary/20">
+                      <p className="text-xs text-text-secondary mb-1">Email Address</p>
+                      <p className="text-sm font-medium text-text-primary break-all">{selectedEmailAccount.email}</p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="p-3 rounded-lg bg-surface-container/50 border border-border-subtle">
+                        <p className="text-xs text-text-secondary mb-1">Provider</p>
+                        <p className="text-sm font-medium capitalize">{selectedEmailAccount.provider}</p>
+                      </div>
+                      <div className="p-3 rounded-lg bg-surface-container/50 border border-border-subtle">
+                        <p className="text-xs text-text-secondary mb-1">SMTP Port</p>
+                        <p className="text-sm font-medium">{selectedEmailAccount.smtpPort || '—'}</p>
+                      </div>
+                    </div>
+
+                    {selectedEmailAccount.smtpHost && (
+                      <div className="p-3 rounded-lg bg-surface-container/50 border border-border-subtle">
+                        <p className="text-xs text-text-secondary mb-1">SMTP Host</p>
+                        <p className="text-sm font-medium font-mono">{selectedEmailAccount.smtpHost}</p>
+                      </div>
+                    )}
+
+                    {selectedEmailAccount.imapHost && (
+                      <div className="p-3 rounded-lg bg-surface-container/50 border border-border-subtle">
+                        <p className="text-xs text-text-secondary mb-1">IMAP Host</p>
+                        <p className="text-sm font-medium font-mono">{selectedEmailAccount.imapHost}</p>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 p-3 rounded-lg bg-success/5 border border-success/20">
+                      <span className="material-symbols-outlined text-success text-lg">check_circle</span>
+                      <p className="text-sm text-success">Account connected and ready</p>
+                    </div>
+                  </div>
+
+                  <div className="px-6 py-4 border-t border-border-subtle flex justify-end gap-3">
+                    <Button variant="secondary" size="sm" onClick={() => setSelectedEmailAccount(null)}>Close</Button>
+                    <Button size="sm" onClick={() => {
+                      setSelectedEmailAccount(null);
+                      handleEditAccount(selectedEmailAccount);
+                    }}>
+                      <span className="material-symbols-outlined text-sm mr-1">edit</span>
+                      Edit
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Reply Check Result */}
             {replyCheckResult && (
