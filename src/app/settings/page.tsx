@@ -12,6 +12,17 @@ import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
 
+// ── Auto Save Indicator Component ────────────────────────────────────────────
+
+function AutoSaveIndicator({ autoSaving }: { autoSaving: boolean }) {
+  return (
+    <div className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container border border-border-subtle shadow-lg transition-all duration-300 ${autoSaving ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
+      <span className="material-symbols-outlined text-sm animate-spin text-primary">progress_activity</span>
+      <span className="text-sm font-medium text-text-primary">Saving...</span>
+    </div>
+  );
+}
+
 // ── Types ────────────────────────────────────────────────────────────────────
 
 interface Settings {
@@ -487,7 +498,7 @@ function SettingsContent() {
   // Webhook state
   const [webhookSecret, setWebhookSecret] = useState('');
   const [copiedWebhook, setCopiedWebhook] = useState(false);
-  const [showWebhookDocs, setShowWebhookDocs] = useState(false);
+  const [autoSaving, setAutoSaving] = useState(false);
 
   // LinkedIn state
   const [linkedinAccount, setLinkedinAccount] = useState<{ id: string; email: string } | null>(null);
@@ -586,6 +597,29 @@ function SettingsContent() {
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
+
+  // Auto-save settings with debounce
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (Object.keys(settings).length > 0) {
+        setAutoSaving(true);
+        fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(settings),
+        })
+          .then((res) => {
+            if (res.ok) {
+              setToast({ message: "Settings saved", variant: "success", icon: "check_circle" });
+            }
+          })
+          .catch(() => {})
+          .finally(() => setAutoSaving(false));
+      }
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [settings]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -834,6 +868,14 @@ function SettingsContent() {
     setToast({ message, variant, icon });
   };
 
+  // Shorten webhook URL for display (show beginning, ..., ending)
+  const formatWebhookUrl = (url: string) => {
+    if (url.length <= 25) return url;
+    const start = url.substring(0, 18);
+    const end = url.substring(url.length - 7);
+    return `${start}...${end}`;
+  };
+
   const copyWebhookUrl = () => {
     if (!webhookSecret) return;
     const url = `${window.location.origin}/api/webhook/${webhookSecret}`;
@@ -845,6 +887,7 @@ function SettingsContent() {
   return (
     <div className="max-w-4xl mx-auto animate-fade-in px-3 sm:px-4 py-4 sm:py-6 pb-20 sm:pb-6">
       {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
+      <AutoSaveIndicator autoSaving={autoSaving} />
 
       <ConfirmModal isOpen={!!deleteTarget} title="Delete Email Account" message={`Are you sure you want to remove ${deleteTarget?.email ?? "this account"}?`} confirmLabel="Delete" cancelLabel="Cancel" variant="danger" onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} />
 
@@ -1256,8 +1299,8 @@ function SettingsContent() {
               </h2>
               {webhookSecret ? (
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 bg-bg-deep px-3 py-2 rounded-lg text-sm text-text-secondary truncate">
-                    {typeof window !== 'undefined' ? `${window.location.origin}/api/webhook/${webhookSecret}` : '...'}
+                  <code className="flex-1 bg-bg-deep px-3 py-2 rounded-lg text-sm text-text-secondary truncate" title={`${window.location.origin}/api/webhook/${webhookSecret}`}>
+                    {typeof window !== 'undefined' ? formatWebhookUrl(`${window.location.origin}/api/webhook/${webhookSecret}`) : '...'}
                   </code>
                   <Button variant="secondary" size="sm" onClick={copyWebhookUrl}>
                     <span className="material-symbols-outlined text-sm">{copiedWebhook ? 'check' : 'content_copy'}</span>
