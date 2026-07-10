@@ -536,6 +536,7 @@ function SettingsContent() {
       });
       if (res.ok) {
         setSaveStatus('saved');
+        // Reset to neutral after showing "Saved" for 2 seconds
         setTimeout(() => setSaveStatus('saved'), 2000);
       } else {
         setSaveStatus('unsaved');
@@ -547,8 +548,11 @@ function SettingsContent() {
     }
   }, [selectedStyle]);
 
-  // Debounced auto-save
+  // Debounced auto-save - only trigger when there are unsaved changes
   useEffect(() => {
+    // Don't auto-save if we're already saving or just saved
+    if (saveStatus === 'saving' || saveStatus === 'saved') return;
+    
     const timer = setTimeout(() => {
       if (saveStatus === 'unsaved') {
         saveSettings(settings);
@@ -752,8 +756,10 @@ function SettingsContent() {
           <p className="text-text-secondary text-sm mt-1">Manage your account preferences and integrations</p>
         </div>
         <div className="flex items-center gap-3">
-          {saveStatus === 'saving' && <span className="text-xs text-text-secondary flex items-center gap-1"><span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>Saving...</span>}
-          {saveStatus === 'saved' && <span className="text-xs text-green-400 flex items-center gap-1"><span className="material-symbols-outlined text-sm">check_circle</span>Saved</span>}
+          <div className="min-w-[80px] flex justify-end">
+            {saveStatus === 'saving' && <span className="text-xs text-text-secondary flex items-center gap-1"><span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>Saving...</span>}
+            {saveStatus === 'saved' && <span className="text-xs text-green-400 flex items-center gap-1"><span className="material-symbols-outlined text-sm">check_circle</span>Saved</span>}
+          </div>
           <button onClick={() => setShowHelpPanel(true)} className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
             <span className="material-symbols-outlined text-xl">help</span>
           </button>
