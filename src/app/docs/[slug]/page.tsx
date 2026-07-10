@@ -877,7 +877,7 @@ Data: Map your fields to LeadFlowX format`}</CodeBlock>
 
       <Callout type="tip">
         <p className="font-semibold">Pro Tip</p>
-        <p className="mt-1">Use Zapier's built-in formatters to clean data before sending. For example, capitalize names, validate emails, or format phone numbers.</p>
+        <p className="mt-1">Use Zapier built-in formatters to clean data before sending. For example, capitalize names, validate emails, or format phone numbers.</p>
       </Callout>
     </>
   );

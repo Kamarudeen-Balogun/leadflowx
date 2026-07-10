@@ -1,7 +1,6 @@
 import { defineConfig } from "prisma/config";
 import dotenv from "dotenv";
 import path from "path";
-import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +12,6 @@ dotenv.config({ path: envPath });
 export default defineConfig({
   schema: path.resolve(__dirname, "schema.prisma"),
   datasource: {
-    url: process.env.DATABASE_URL || "",
+    url: process.env.DATABASE_URL,
   },
 });

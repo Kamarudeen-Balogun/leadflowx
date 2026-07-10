@@ -7,7 +7,11 @@
 
 import { execSync } from "child_process";
 import { readFileSync } from "fs";
-import { join } from "path";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 console.log("\n🚀 LeadFlowX Database Schema Push\n");
 

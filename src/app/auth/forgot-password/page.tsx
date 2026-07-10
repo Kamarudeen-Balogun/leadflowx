@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
             </Link>
             <h1 className="text-2xl font-bold text-text-primary">Forgot password?</h1>
               <p className="text-sm text-text-secondary mt-1">
-                No worries, we'll send you a reset code
+                No worries, we will send you a reset code
               </p>
           </div>
 

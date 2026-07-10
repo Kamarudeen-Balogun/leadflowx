@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
+import { Toast } from './Toast';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -22,8 +23,20 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
+  const [showToast, setShowToast] = useState<{ message: string; variant: "success" | "info"; icon: string } | null>(null);
 
   if (!isOpen) return null;
+
+  const handleGoogleSignup = async () => {
+    try {
+      const res = await fetch('/api/auth/gmail/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setShowToast({ message: err.message || 'Failed to connect with Google', variant: "info", icon: "error" });
+    }
+  };
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();

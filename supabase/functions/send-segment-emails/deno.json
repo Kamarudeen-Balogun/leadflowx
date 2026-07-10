@@ -1,0 +1,8 @@
+{
+  "tasks": {
+    "dev": "deno run --watch --allow-env --allow-net --allow-read --allow-run --allow-sys --allow-write --unstable-unsafe-eval index.ts"
+  },
+  "imports": {
+    "@supabase/functions-js": "https://esm.sh/@supabase/functions-js@2.110.2"
+  }
+}

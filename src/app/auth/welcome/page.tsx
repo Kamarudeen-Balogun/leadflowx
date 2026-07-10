@@ -75,7 +75,7 @@ export default function WelcomePage() {
             Welcome to LeadFlowX! 🎉
           </h1>
           <p className="text-sm text-text-secondary mb-8">
-            Your email has been verified. Let's start converting leads!
+            Your email has been verified. Let start converting leads!
           </p>
 
           {/* Quick Start Card */}

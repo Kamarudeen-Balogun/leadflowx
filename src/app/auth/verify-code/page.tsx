@@ -270,7 +270,7 @@ function VerifyCodeContent() {
             </button>
 
             <div className="text-center text-sm text-text-secondary pt-2 border-t border-border-subtle">
-              Didn't receive the code?{' '}
+              Did not receive the code?{' '}
               <button
                 onClick={handleResend}
                 disabled={resendCooldown > 0}

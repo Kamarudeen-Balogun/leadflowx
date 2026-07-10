@@ -31,15 +31,16 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-   users           User[]
-   leads           Lead[]
-   campaigns       Campaign[]
-   socialAccounts  SocialAccount[]
-   workflows       Workflow[]
-   customerStatuses CustomerStatus[]
-   leadTags        LeadTag[]
+    users           User[]
+    leads           Lead[]
+    campaigns       Campaign[]
+    socialAccounts  SocialAccount[]
+    workflows       Workflow[]
+    customerStatuses CustomerStatus[]
+    leadTags        LeadTag[]
+    emailTemplates  EmailTemplate[]
 
-   @@map("organizations")
+    @@map("organizations")
 }
 
 model User {
@@ -665,4 +666,27 @@ model WorkflowExecutionLog {
   @@index([level])
   @@index([createdAt])
   @@map("workflow_execution_logs")
+}
+
+// ── Email Templates ─────────────────────────────────────────────────────────────
+
+model EmailTemplate {
+  id             String   @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  
+  templateName   String
+  subject        String
+  body           String
+  segment        String
+  isActive       Boolean  @default(true)
+  
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organizationId, templateName])
+  @@index([organizationId])
+  @@index([segment])
+  @@index([isActive])
+  @@map("email_templates")
 }

@@ -29,6 +29,12 @@ CREATE EXTENSION IF NOT EXISTS pg_net;
 -- Your app URL (Vercel deployment or ngrok for development)
 -- Your CRON_SECRET from .env file (for authentication)
 
+-- Set your app URL (replace with your actual Vercel URL)
+SET "app.settings.app_url" = '<YOUR_APP_URL_HERE>';
+
+-- Set your CRON_SECRET (replace with your actual CRON_SECRET from .env)
+SET "app.settings.cron_secret" = '<YOUR_CRON_SECRET_HERE>';
+
 -- ── Step 3: Create Cron Jobs ──────────────────────────────────────────────────
 
 -- ── Daily Segment Email Job (Runs at 9 AM UTC daily) ───────────────────────────
@@ -39,10 +45,10 @@ SELECT cron.schedule(
   $$
   SELECT
     net.http_post(
-      url := 'https://chip-chaplain-tapeless.ngrok-free.dev/api/cron/send-segment-emails',
+      url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'Authorization', 'Bearer 77ff690ac566a387b53374eefd3b3910ea753734c2042514fc811b1461a56afa'
+        'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
       ),
       body := jsonb_build_object('all', true)
     );
@@ -57,10 +63,10 @@ SELECT cron.schedule(
   $$
   SELECT
     net.http_post(
-      url := 'https://chip-chaplain-tapeless.ngrok-free.dev/api/cron/send-segment-emails',
+      url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'Authorization', 'Bearer 77ff690ac566a387b53374eefd3b3910ea753734c2042514fc811b1461a56afa'
+        'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
       ),
       body := jsonb_build_object('all', true)
     );
@@ -75,10 +81,10 @@ SELECT cron.schedule(
   $$
   SELECT
     net.http_post(
-      url := 'https://chip-chaplain-tapeless.ngrok-free.dev/api/cron/send-segment-emails',
+      url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'Authorization', 'Bearer 77ff690ac566a387b53374eefd3b3910ea753734c2042514fc811b1461a56afa'
+        'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
       ),
       body := jsonb_build_object('segment', 'dormant')
     );
@@ -93,10 +99,10 @@ SELECT cron.schedule(
   $$
   SELECT
     net.http_post(
-      url := 'https://chip-chaplain-tapeless.ngrok-free.dev/api/cron/send-segment-emails',
+      url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'Authorization', 'Bearer 77ff690ac566a387b53374eefd3b3910ea753734c2042514fc811b1461a56afa'
+        'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
       ),
       body := jsonb_build_object('segment', 'trial_expired')
     );
@@ -111,10 +117,10 @@ SELECT cron.schedule(
   $$
   SELECT
     net.http_post(
-      url := 'https://chip-chaplain-tapeless.ngrok-free.dev/api/cron/send-segment-emails',
+      url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'Authorization', 'Bearer 77ff690ac566a387b53374eefd3b3910ea753734c2042514fc811b1461a56afa'
+        'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
       ),
       body := jsonb_build_object('segment', 'at_risk_churn')
     );

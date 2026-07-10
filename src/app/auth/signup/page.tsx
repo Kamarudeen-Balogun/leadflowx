@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -11,9 +12,12 @@ export default function SignupPage() {
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [dark, setDark] = useState(true);
 
   useEffect(() => {
@@ -33,6 +37,26 @@ export default function SignupPage() {
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    // Validate password
+    const pwCheck = validatePassword(password);
+    if (!pwCheck.valid) {
+      setError(pwCheck.error || 'Password does not meet requirements');
+      return;
+    }
+
+    // Check if passwords match
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    // Check if terms are agreed
+    if (!agreeTerms) {
+      setError('You must agree to the Terms of Service and Privacy Policy');
+      return;
+    }
+
     setLoading(true);
 
     const supabase = createClient();
@@ -218,16 +242,59 @@ export default function SignupPage() {
 
             <div>
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 8 characters"
-                required
-                minLength={8}
-                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min 8 characters"
+                  required
+                  minLength={8}
+                  className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 pr-10 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
+                  tabIndex={-1}
+                >
+                  <span className="material-symbols-outlined text-lg">{showPassword ? 'visibility_off' : 'visibility'}</span>
+                </button>
+              </div>
+              <div className="mt-2">
+                <PasswordStrengthBar password={password} />
+              </div>
             </div>
+
+            <div>
+              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Confirm Password</label>
+              <input
+                type={showPassword ? "text" : "password"}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter your password"
+                required
+                className={`w-full bg-bg-deep border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container ${
+                  confirmPassword && password !== confirmPassword ? 'border-red-500/50' : 'border-border-subtle'
+                }`}
+              />
+              {confirmPassword && password !== confirmPassword && (
+                <p className="text-xs text-red-400 mt-1">Passwords do not match</p>
+              )}
+            </div>
+
+            <label className="flex items-start gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={agreeTerms}
+                onChange={(e) => setAgreeTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded border-border-subtle bg-bg-deep text-primary focus:ring-primary-container"
+              />
+              <span className="text-xs text-text-secondary">
+                I agree to the <Link href="/terms" target="_blank" className="text-primary hover:underline">Terms of Service</Link> and{' '}
+                <Link href="/privacy" target="_blank" className="text-primary hover:underline">Privacy Policy</Link>
+              </span>
+            </label>
 
             <button
               type="submit"
