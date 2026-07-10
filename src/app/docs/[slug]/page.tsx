@@ -705,11 +705,257 @@ function FAQ() {
   );
 }
 
+// ─── New Documentation Pages ───────────────────────────────────────────────────────────────
+
+function Workflows() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Workflows & Automation</h1>
+      <p className="text-text-secondary mb-6">Automate your lead processing with custom workflows and integrations.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">What are Workflows?</h2>
+      <p className="text-sm text-text-secondary mb-2">Workflows let you automate how leads enter and move through your pipeline. Connect external tools like Make.com, Zapier, or Twitter to capture leads automatically and let AI process them.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Workflow Types</h2>
+      <ParamTable params={[
+        { name: "Webhook Workflow", type: "integration", desc: "Receive leads from any source via your unique webhook URL" },
+        { name: "Make.com", type: "integration", desc: "Connect Make.com scenarios to automate lead capture and enrichment" },
+        { name: "Zapier", type: "integration", desc: "Use Zapier zaps to send leads from thousands of apps" },
+        { name: "Twitter", type: "integration", desc: "Capture leads from Twitter mentions, DMs, or hashtags" },
+      ]} />
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Setting Up a Workflow</h2>
+      <ol className="text-sm text-text-secondary space-y-2 ml-4 list-decimal">
+        <li>Go to <strong>Workflows</strong> in the sidebar</li>
+        <li>Click <strong>Create Workflow</strong> or choose a template</li>
+        <li>Select your integration type (Make.com, Zapier, Twitter, etc.)</li>
+        <li>Follow the setup guide for your chosen integration</li>
+        <li>Enable the workflow to start receiving leads</li>
+      </ol>
+
+      <Callout type="tip">
+        <p className="font-semibold">Pro Tip</p>
+        <p className="mt-1">Combine workflows with AI Agents for fully automated lead processing. Leads captured via workflows are automatically queued for AI enrichment and scoring.</p>
+      </Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Workflow Status</h2>
+      <p className="text-sm text-text-secondary mb-2">Each workflow shows its connection status and recent activity. Monitor the workflow card to see:</p>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>Connection health (green = connected, red = error)</li>
+        <li>Leads captured in the last 24 hours</li>
+        <li>Last activity timestamp</li>
+        <li>Error messages if something needs attention</li>
+      </ul>
+    </>
+  );
+}
+
+function MakeCom() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Make.com Integration</h1>
+      <p className="text-text-secondary mb-6">Connect Make.com (formerly Integromat) to automate lead capture from any source.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Why Make.com?</h2>
+      <p className="text-sm text-text-secondary mb-2">Make.com is a powerful automation platform that connects 1000+ apps. Use it to:</p>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>Capture leads from Typeform, Google Forms, or custom forms</li>
+        <li>Sync leads from your CRM or database</li>
+        <li>Process leads from email campaigns or landing pages</li>
+        <li>Trigger workflows based on schedules or events</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Setup Guide</h2>
+      <ol className="text-sm text-text-secondary space-y-3 ml-4 list-decimal">
+        <li>
+          <strong>Get your Webhook URL</strong>
+          <p className="mt-1">Go to <strong>Settings → Webhook URL</strong> in LeadFlowX and copy your unique URL.</p>
+        </li>
+        <li>
+          <strong>Create a Make.com Scenario</strong>
+          <p className="mt-1">Log in to Make.com, create a new scenario, and add an HTTP module as the action.</p>
+        </li>
+        <li>
+          <strong>Configure the HTTP Request</strong>
+          <CodeBlock title="Make.com HTTP Module">{`Method: POST
+URL: https://your-app.vercel.app/api/webhook/YOUR_TOKEN
+Headers: Content-Type: application/json
+Body: Map your data to LeadFlowX fields`}</CodeBlock>
+        </li>
+        <li>
+          <strong>Map Your Fields</strong>
+          <p className="mt-1">Map your source data to LeadFlowX fields. Only <code className="bg-bg-deep px-1 rounded">email</code> is required.</p>
+        </li>
+        <li>
+          <strong>Test and Activate</strong>
+          <p className="mt-1">Run a test, verify the lead appears in LeadFlowX, then activate your scenario.</p>
+        </li>
+      </ol>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Example Scenario</h2>
+      <p className="text-sm text-text-secondary mb-2">A typical Make.com scenario for lead capture:</p>
+      <div className="flex flex-wrap items-center gap-2 my-4">
+        {[
+          { label: "Trigger", sub: "Form/CRM", icon: "input" },
+          { label: "Filter", sub: "Validate", icon: "filter_alt" },
+          { label: "HTTP", sub: "Send to LFX", icon: "api" },
+        ].map((step, i) => (
+          <div key={step.label} className="flex items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-surface-container/50 border border-border-subtle">
+              <span className="material-symbols-outlined text-base text-primary">{step.icon}</span>
+              <div>
+                <p className="text-xs font-semibold">{step.label}</p>
+                <p className="text-[10px] text-text-secondary">{step.sub}</p>
+              </div>
+            </div>
+            {i < 2 && <span className="material-symbols-outlined text-text-secondary text-sm">arrow_forward</span>}
+          </div>
+        ))}
+      </div>
+
+      <Callout type="info">
+        <p className="font-semibold">Need Help?</p>
+        <p className="mt-1">See the <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link> for all accepted fields and response formats.</p>
+      </Callout>
+    </>
+  );
+}
+
+function Zapier() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Zapier Integration</h1>
+      <p className="text-text-secondary mb-6">Connect Zapier to send leads from thousands of apps to LeadFlowX.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Why Zapier?</h2>
+      <p className="text-sm text-text-secondary mb-2">Zapier connects 5000+ apps with no code required. Popular use cases:</p>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>Capture leads from Facebook Lead Ads</li>
+        <li>Sync contacts from Google Sheets or Airtable</li>
+        <li>Import signups from your website or landing page</li>
+        <li>Connect CRMs like HubSpot, Salesforce, or Pipedrive</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Setup Guide</h2>
+      <ol className="text-sm text-text-secondary space-y-3 ml-4 list-decimal">
+        <li>
+          <strong>Get your Webhook URL</strong>
+          <p className="mt-1">Go to <strong>Settings → Webhook URL</strong> in LeadFlowX and copy your unique URL.</p>
+        </li>
+        <li>
+          <strong>Create a Zap</strong>
+          <p className="mt-1">Log in to Zapier and create a new Zap. Choose your trigger app (e.g., Facebook Lead Ads, Google Forms).</p>
+        </li>
+        <li>
+          <strong>Add Webhooks by Zapier</strong>
+          <p className="mt-1">Add <strong>Webhooks by Zapier</strong> as the action. Choose <strong>POST</strong> as the event type.</p>
+        </li>
+        <li>
+          <strong>Configure the Webhook</strong>
+          <CodeBlock title="Zapier Webhook Settings">{`URL: https://your-app.vercel.app/api/webhook/YOUR_TOKEN
+Payload Type: JSON
+Data: Map your fields to LeadFlowX format`}</CodeBlock>
+        </li>
+        <li>
+          <strong>Map Your Fields</strong>
+          <p className="mt-1">Map trigger data to LeadFlowX fields. Required: <code className="bg-bg-deep px-1 rounded">email</code>.</p>
+        </li>
+        <li>
+          <strong>Test and Publish</strong>
+          <p className="mt-1">Test the Zap, verify the lead appears in LeadFlowX, then turn it on.</p>
+        </li>
+      </ol>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Field Mapping</h2>
+      <ParamTable params={[
+        { name: "email", type: "string", required: true, desc: "Lead email address" },
+        { name: "name", type: "string", desc: "Full name (map from first + last if needed)" },
+        { name: "company", type: "string", desc: "Company name" },
+        { name: "phone", type: "string", desc: "Phone number" },
+        { name: "source", type: "string", desc: "Set to FACEBOOK_ADS, WEB_FORM, etc." },
+      ]} />
+
+      <Callout type="tip">
+        <p className="font-semibold">Pro Tip</p>
+        <p className="mt-1">Use Zapier's built-in formatters to clean data before sending. For example, capitalize names, validate emails, or format phone numbers.</p>
+      </Callout>
+    </>
+  );
+}
+
+function Twitter() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Twitter Lead Capture</h1>
+      <p className="text-text-secondary mb-6">Capture leads from Twitter mentions, DMs, and hashtags.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">How It Works</h2>
+      <p className="text-sm text-text-secondary mb-2">LeadFlowX can monitor Twitter for potential leads based on:</p>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li><strong>Mentions</strong> — When someone mentions your brand or product</li>
+        <li><strong>Keywords</strong> — Tweets containing specific phrases like "looking for [your product]"</li>
+        <li><strong>Hashtags</strong> — Tweets using hashtags you track</li>
+        <li><strong>DMs</strong> — Direct messages sent to your account</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Setup Guide</h2>
+      <ol className="text-sm text-text-secondary space-y-3 ml-4 list-decimal">
+        <li>
+          <strong>Go to Workflows</strong>
+          <p className="mt-1">Navigate to <strong>Workflows</strong> in the sidebar and click <strong>Create Workflow</strong>.</p>
+        </li>
+        <li>
+          <strong>Choose Twitter Template</strong>
+          <p className="mt-1">Select the <strong>Twitter Lead Capture</strong> template from the options.</p>
+        </li>
+        <li>
+          <strong>Configure Keywords</strong>
+          <p className="mt-1">Enter the keywords, hashtags, or phrases you want to monitor. Use specific terms for better quality leads.</p>
+        </li>
+        <li>
+          <strong>Set Up Auto-Reply (Optional)</strong>
+          <p className="mt-1">Optionally configure an automatic reply to engage with potential leads immediately.</p>
+        </li>
+        <li>
+          <strong>Activate</strong>
+          <p className="mt-1">Enable the workflow to start capturing leads from Twitter.</p>
+        </li>
+      </ol>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Best Practices</h2>
+      <ul className="text-sm text-text-secondary space-y-2 ml-4 list-disc">
+        <li><strong>Be Specific</strong> — Use targeted keywords like "looking for CRM software" instead of just "CRM"</li>
+        <li><strong>Monitor Competitors</strong> — Track mentions of competitor products to find dissatisfied users</li>
+        <li><strong>Track Industry Terms</strong> — Monitor industry-specific hashtags where your customers hang out</li>
+        <li><strong>Respond Quickly</strong> — Enable auto-reply or check the pipeline frequently to engage while interest is high</li>
+      </ul>
+
+      <Callout type="warning">
+        <p className="font-semibold">Rate Limits</p>
+        <p className="mt-1">Twitter has API rate limits. LeadFlowX processes tweets in batches to stay within limits. High-volume monitoring may require a higher tier Twitter API access.</p>
+      </Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Lead Quality</h2>
+      <p className="text-sm text-text-secondary mb-2">Twitter leads are automatically enriched with:</p>
+      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
+        <li>Twitter profile data (name, bio, location)</li>
+        <li>Follower count and account age</li>
+        <li>AI-generated context from their tweet history</li>
+        <li>Intent score based on their message content</li>
+      </ul>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
   "getting-started": GettingStarted,
   "webhooks": Webhooks,
+  "workflows": Workflows,
+  "make-com": MakeCom,
+  "zapier": Zapier,
+  "twitter": Twitter,
   "email-setup": EmailSetup,
   "ai-agents": AIAgents,
   "pipeline": Pipeline,

@@ -16,9 +16,18 @@ export const docsNav: { category: string; items: DocsNavItem[] }[] = [
     category: "Guides",
     items: [
       { slug: "webhooks", title: "Webhooks & Integrations", icon: "webhook" },
+      { slug: "workflows", title: "Workflows & Automation", icon: "account_tree" },
       { slug: "email-setup", title: "Email Setup", icon: "mail" },
       { slug: "ai-agents", title: "AI Agents", icon: "psychology" },
       { slug: "pipeline", title: "Pipeline & Leads", icon: "view_kanban" },
+    ],
+  },
+  {
+    category: "Integrations",
+    items: [
+      { slug: "make-com", title: "Make.com Integration", icon: "hub" },
+      { slug: "zapier", title: "Zapier Integration", icon: "sync_alt" },
+      { slug: "twitter", title: "Twitter Lead Capture", icon: "tag" },
     ],
   },
   {
