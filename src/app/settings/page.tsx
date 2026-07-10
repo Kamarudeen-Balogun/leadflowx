@@ -494,6 +494,8 @@ function SettingsContent() {
   const [newChatId, setNewChatId] = useState("");
   const [addingChatId, setAddingChatId] = useState(false);
   const [showManualSetup, setShowManualSetup] = useState(false);
+  const [connectingTelegram, setConnectingTelegram] = useState(false);
+  const [showTelegramWelcome, setShowTelegramWelcome] = useState(false);
 
   // Webhook state
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -598,10 +600,12 @@ function SettingsContent() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
-  // Auto-save settings with debounce
+  // Auto-save settings with debounce - only trigger on actual changes
+  const [prevSettings, setPrevSettings] = useState<Settings | null>(null);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (Object.keys(settings).length > 0) {
+    if (prevSettings && JSON.stringify(settings) !== JSON.stringify(prevSettings)) {
+      const timer = setTimeout(() => {
         setAutoSaving(true);
         fetch("/api/settings", {
           method: "PUT",
@@ -615,31 +619,14 @@ function SettingsContent() {
           })
           .catch(() => {})
           .finally(() => setAutoSaving(false));
-      }
-    }, 1000);
+      }, 1000);
 
-    return () => clearTimeout(timer);
-  }, [settings]);
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
-      });
-      if (res.ok) {
-        setToast({ message: "Settings saved successfully", variant: "success", icon: "check_circle" });
-      } else {
-        setToast({ message: "Failed to save settings", variant: "info", icon: "error" });
-      }
-    } catch {
-      setToast({ message: "Failed to save settings", variant: "info", icon: "error" });
-    } finally {
-      setSaving(false);
+      return () => clearTimeout(timer);
     }
-  };
+    setPrevSettings(settings);
+  }, [settings, prevSettings]);
+
+  // handleSave removed - auto-save handles all settings changes
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -864,6 +851,19 @@ function SettingsContent() {
     }
   };
 
+  const handleConnectTelegram = async () => {
+    setConnectingTelegram(true);
+    try {
+      const res = await fetch('/api/telegram/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to connect Telegram', variant: "info", icon: "error" });
+      setConnectingTelegram(false);
+    }
+  };
+
   const showToast = (message: string, variant: "success" | "info", icon: string) => {
     setToast({ message, variant, icon });
   };
@@ -954,6 +954,26 @@ function SettingsContent() {
                  <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
                </GlassCard>
              </Link>
+
+             {/* Webhook */}
+             <GlassCard>
+               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                 <span className="material-symbols-outlined text-primary text-lg">webhook</span>
+                 Webhook
+               </h2>
+               {webhookSecret ? (
+                 <div className="flex items-center gap-2">
+                   <code className="flex-1 bg-bg-deep px-3 py-2 rounded-lg text-sm text-text-secondary truncate" title={`${window.location.origin}/api/webhook/${webhookSecret}`}>
+                     {typeof window !== 'undefined' ? formatWebhookUrl(`${window.location.origin}/api/webhook/${webhookSecret}`) : '...'}
+                   </code>
+                   <Button variant="secondary" size="sm" onClick={copyWebhookUrl}>
+                     <span className="material-symbols-outlined text-sm">{copiedWebhook ? 'check' : 'content_copy'}</span>
+                   </Button>
+                 </div>
+               ) : (
+                 <p className="text-sm text-text-secondary">No webhook configured. Save settings to generate one.</p>
+               )}
+             </GlassCard>
 
              {/* LinkedIn Connection */}
              <GlassCard>
@@ -1186,10 +1206,10 @@ function SettingsContent() {
                </div>
 
                <div className="mt-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
-                 <p className="text-xs text-text-secondary">
-                   <span className="material-symbols-outlined text-xs text-info align-middle mr-1">info</span>
-                   Twitter/X API integration is currently in development. We're working on making this feature available soon. Stay tuned for updates!
-                 </p>
+                     <p className="text-xs text-text-secondary">
+                       <span className="material-symbols-outlined text-xs text-info align-middle mr-1">info</span>
+                       Twitter/X API integration is currently in development. We are working on making this feature available soon. Stay tuned for updates!
+                     </p>
                </div>
              </GlassCard>
 
@@ -1291,72 +1311,138 @@ function SettingsContent() {
               </div>
             </GlassCard>
 
-            {/* Webhook */}
-            <GlassCard>
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-lg">webhook</span>
-                Webhook
-              </h2>
-              {webhookSecret ? (
-                <div className="flex items-center gap-2">
-                  <code className="flex-1 bg-bg-deep px-3 py-2 rounded-lg text-sm text-text-secondary truncate" title={`${window.location.origin}/api/webhook/${webhookSecret}`}>
-                    {typeof window !== 'undefined' ? formatWebhookUrl(`${window.location.origin}/api/webhook/${webhookSecret}`) : '...'}
-                  </code>
-                  <Button variant="secondary" size="sm" onClick={copyWebhookUrl}>
-                    <span className="material-symbols-outlined text-sm">{copiedWebhook ? 'check' : 'content_copy'}</span>
-                  </Button>
-                </div>
-              ) : (
-                <p className="text-sm text-text-secondary">No webhook configured. Save settings to generate one.</p>
-              )}
-            </GlassCard>
-
             {/* Telegram */}
             <GlassCard>
               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-lg">send</span>
+                <span className="material-symbols-outlined text-[#2AABEE] text-lg">send</span>
                 Telegram Notifications
               </h2>
               {botHandle ? (
                 <div className="space-y-4">
-                  <p className="text-sm text-text-secondary">Bot: <a href={`https://t.me/${botHandle}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">@{botHandle}</a></p>
-                  <div className="flex items-center gap-2">
-                    <input type="text" value={newChatId} onChange={(e) => setNewChatId(e.target.value)} placeholder="Enter Chat ID" className={inputClass} />
-                    <Button size="sm" onClick={handleAddChatId} disabled={addingChatId || !newChatId.trim()}>
-                      {addingChatId ? "Adding..." : "Add"}
-                    </Button>
-                  </div>
-                  {telegramChatIds.length > 0 && (
-                    <div className="space-y-2">
-                      {telegramChatIds.map((chatId) => (
-                        <div key={chatId} className="flex items-center justify-between p-2 rounded-lg bg-surface-container/30">
-                          <span className="text-sm">{chatId}</span>
-                          <Button variant="secondary" size="sm" onClick={() => handleRemoveChatId(chatId)}>
-                            <span className="material-symbols-outlined text-sm">delete</span>
-                          </Button>
-                        </div>
-                      ))}
+                  <div className="flex items-center gap-3 p-4 rounded-lg bg-[#2AABEE]/10 border border-[#2AABEE]/20">
+                    <div className="w-12 h-12 rounded-full bg-[#2AABEE]/20 flex items-center justify-center flex-shrink-0">
+                      <span className="material-symbols-outlined text-[#2AABEE] text-2xl">smart_toy</span>
                     </div>
-                  )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-text-primary">Bot Connected</p>
+                      <p className="text-xs text-text-secondary">Your bot @{botHandle} is ready to send notifications</p>
+                    </div>
+                    <a
+                      href={`https://t.me/${botHandle.replace(/^@/, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#2AABEE] text-white text-sm font-medium hover:bg-[#229ED9] transition-colors flex-shrink-0"
+                    >
+                      <span className="material-symbols-outlined text-sm">chat</span>
+                      <span>Open Bot</span>
+                    </a>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-text-primary">Connected Users</p>
+                      <span className="text-xs font-medium px-2 py-1 rounded-full bg-surface-container/50 text-text-secondary">
+                        {telegramChatIds.length} active
+                      </span>
+                    </div>
+                    {telegramChatIds.length > 0 ? (
+                      <div className="space-y-2">
+                        {telegramChatIds.map((chatId) => (
+                          <div key={chatId} className="flex items-center justify-between p-3 rounded-lg border border-border-subtle bg-surface-container/30">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-[#2AABEE]/10 flex items-center justify-center flex-shrink-0">
+                                <span className="material-symbols-outlined text-[#2AABEE] text-sm">person</span>
+                              </div>
+                              <div>
+                                <p className="text-sm font-medium text-text-primary">{chatId}</p>
+                                <p className="text-xs text-text-secondary">Telegram User</p>
+                              </div>
+                            </div>
+                            <Button variant="secondary" size="sm" onClick={() => handleRemoveChatId(chatId)} className="text-red-400 hover:text-red-300">
+                              <span className="material-symbols-outlined text-sm">remove_circle</span>
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="p-4 text-center rounded-lg border border-border-subtle bg-surface-container/30">
+                        <span className="material-symbols-outlined text-3xl text-text-secondary/40 mb-2">person_off</span>
+                        <p className="text-xs text-text-secondary">No users connected yet</p>
+                        <p className="text-[10px] text-text-secondary/60 mt-1">Users will be added when they start the bot</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
+                    <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
+                      <span className="material-symbols-outlined text-xs">info</span>
+                      Bot Commands
+                    </h4>
+                    <div className="space-y-2 text-xs text-text-secondary">
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/start</span>
+                        <span>Start the bot and connect your account</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/help</span>
+                        <span>Show this help message</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/status</span>
+                        <span>Check your notification status</span>
+                      </div>
+                      <div className="flex items-start gap-2">
+                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/disconnect</span>
+                        <span>Disconnect from the bot</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <p className="text-sm text-text-secondary">Telegram bot not configured.</p>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3 p-4 rounded-lg bg-[#2AABEE]/10 border border-[#2AABEE]/20">
+                    <div className="w-12 h-12 rounded-full bg-[#2AABEE]/20 flex items-center justify-center flex-shrink-0">
+                      <span className="material-symbols-outlined text-[#2AABEE] text-2xl">smart_toy</span>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-text-primary">Telegram Notifications</p>
+                      <p className="text-xs text-text-secondary mt-1">Connect your bot to receive real-time notifications about leads and replies</p>
+                    </div>
+                  </div>
+
+                  <Button
+                    onClick={handleConnectTelegram}
+                    disabled={connectingTelegram}
+                    className="w-full bg-[#2AABEE] hover:bg-[#229ED9] text-white shadow-lg shadow-[#2AABEE]/25"
+                  >
+                    {connectingTelegram ? (
+                      <>
+                        <span className="material-symbols-outlined text-sm animate-spin mr-2">progress_activity</span>
+                        Connecting to Telegram...
+                      </>
+                    ) : (
+                      <>
+                        <span className="material-symbols-outlined text-sm mr-2">smart_toy</span>
+                        Connect Telegram Bot
+                      </>
+                    )}
+                  </Button>
+
+                  <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
+                    <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
+                      <span className="material-symbols-outlined text-xs">info</span>
+                      How it works
+                    </h4>
+                    <ol className="space-y-2 text-xs text-text-secondary list-decimal list-inside">
+                      <li>Click Connect Telegram Bot below</li>
+                      <li>Open the bot in Telegram</li>
+                      <li>Send <code className="bg-surface-container-high px-1 rounded text-[#2AABEE]">/start</code> to connect</li>
+                      <li>Start receiving notifications about leads and replies</li>
+                    </ol>
+                  </div>
+                </div>
               )}
             </GlassCard>
-
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4">
-              <Button variant="secondary" onClick={handleLogout} className="text-red-400 hover:text-red-300 hover:border-red-400/40 w-full sm:w-auto">
-                <span className="material-symbols-outlined text-sm">logout</span>
-                <span className="ml-1">Sign Out</span>
-              </Button>
-              <div className="flex gap-3 w-full sm:w-auto">
-                <Button variant="secondary" onClick={() => router.back()} className="flex-1 sm:flex-none">Cancel</Button>
-                <Button variant="primary" onClick={handleSave} className="flex-1 sm:flex-none">
-                  {saving ? "Saving..." : "Save Changes"}
-                </Button>
-              </div>
-            </div>
           </>
         )}
 
