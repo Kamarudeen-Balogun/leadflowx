@@ -623,6 +623,26 @@ model LeadActivity {
   @@map("lead_activities")
 }
 
+// ── Verification Codes ──────────────────────────────────────────────────────────
+
+model VerificationCode {
+  id          String   @id @default(cuid())
+  email       String
+  code        String
+  type        String   // signup, password_reset, email_change, google_signup
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(5)
+  used        Boolean  @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([email])
+  @@index([code])
+  @@index([type])
+  @@index([expiresAt])
+  @@map("verification_codes")
+}
+
 // ── Workflow Execution Logs ────────────────────────────────────────────────────
 
 model WorkflowExecutionLog {

@@ -5,12 +5,12 @@ interface StatusBadgeProps {
 
 export function StatusBadge({ label, color }: StatusBadgeProps) {
   const colors = {
-    green: "bg-tertiary/15 text-tertiary-light",
-    purple: "bg-secondary/15 text-secondary-light",
+    green: "bg-success/15 text-success",
+    purple: "bg-ai-purple/15 text-ai-purple-light",
     blue: "bg-primary/15 text-primary-light",
-    red: "bg-red-500/15 text-red-300",
+    red: "bg-error/15 text-error",
     gray: "bg-surface-container-highest text-text-secondary",
-    amber: "bg-amber-500/15 text-amber-400",
+    amber: "bg-warning/15 text-warning",
   };
 
   return (

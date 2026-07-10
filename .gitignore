@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Misc
 .vercel
+
+# Graphify output
+graphify-out/

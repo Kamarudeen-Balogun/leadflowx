@@ -536,6 +536,14 @@ function SettingsContent() {
   const [isSearchingTwitter, setIsSearchingTwitter] = useState(false);
   const [twitterRecentActivity, setTwitterRecentActivity] = useState<any[]>([]);
 
+  // Password change state
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+
   const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container";
 
   // Fetch email accounts
@@ -964,6 +972,49 @@ function SettingsContent() {
     setTimeout(() => setCopiedWebhook(false), 2000);
   };
 
+  // Password change handler
+  const handleChangePassword = async () => {
+    setPasswordError('');
+    
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setPasswordError('All fields are required');
+      return;
+    }
+    
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters');
+      return;
+    }
+    
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match');
+      return;
+    }
+    
+    setChangingPassword(true);
+    
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+      
+      if (error) {
+        setPasswordError(error.message);
+      } else {
+        setToast({ message: 'Password updated successfully', variant: 'success', icon: 'check_circle' });
+        setShowPasswordModal(false);
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      }
+    } catch (err) {
+      setPasswordError('Failed to update password');
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto animate-fade-in px-3 sm:px-4 py-4 sm:py-6 pb-20 sm:pb-6">
       {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
@@ -1017,7 +1068,101 @@ function SettingsContent() {
                   <input type="text" value={settings.company} onChange={(e) => update('company', e.target.value)} className={inputClass} />
                 </div>
               </div>
+              
+              {/* Password Change Button */}
+              <div className="mt-4 pt-4 border-t border-border-subtle">
+                <button
+                  onClick={() => setShowPasswordModal(true)}
+                  className="flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary transition-colors"
+                >
+                  <span className="material-symbols-outlined text-base">lock</span>
+                  Change Password
+                </button>
+              </div>
             </GlassCard>
+
+            {/* Password Change Modal */}
+            {showPasswordModal && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={() => setShowPasswordModal(false)}>
+                <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+                  <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                        <span className="material-symbols-outlined text-primary text-xl">lock</span>
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold">Change Password</h3>
+                        <p className="text-xs text-text-secondary">Enter your new password below</p>
+                      </div>
+                    </div>
+                    <button onClick={() => setShowPasswordModal(false)} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
+                      <span className="material-symbols-outlined text-xl">close</span>
+                    </button>
+                  </div>
+
+                  <div className="p-6 space-y-4">
+                    {passwordError && (
+                      <div className="p-3 rounded-lg bg-error/15 border border-error/30 text-error text-sm animate-shake">
+                        <div className="flex items-center gap-2">
+                          <span className="material-symbols-outlined text-base">error</span>
+                          {passwordError}
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs text-text-secondary font-medium mb-1.5">Current Password</label>
+                      <input
+                        type="password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-text-secondary font-medium mb-1.5">New Password</label>
+                      <input
+                        type="password"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Min 8 characters"
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs text-text-secondary font-medium mb-1.5">Confirm New Password</label>
+                      <input
+                        type="password"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="px-6 py-4 border-t border-border-subtle flex justify-end gap-3">
+                    <Button variant="secondary" size="sm" onClick={() => setShowPasswordModal(false)}>Cancel</Button>
+                    <Button size="sm" onClick={handleChangePassword} disabled={changingPassword}>
+                      {changingPassword ? (
+                        <>
+                          <span className="material-symbols-outlined text-sm animate-spin mr-1">progress_activity</span>
+                          Updating...
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-sm mr-1">check</span>
+                          Update Password
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
 
              {/* Subscription & Billing */}
              <Link href="/settings/subscription">

@@ -209,6 +209,20 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  // Create notification for new lead
+  await createNotification({
+    type: "new_lead",
+    title: `New Lead: ${name}`,
+    message: `${name} from ${company || "Unknown Company"} was added via ${getSourceLabel(sourceId)}. AI enrichment started.`,
+    leadId: lead.id,
+    organizationId: lead.organizationId,
+    data: {
+      source: sourceId,
+      email,
+      company,
+    },
+  });
+
   // ── Processing pipeline ────────────────────────────────────────────────
   // Retry chain for Modal crawl failures:
   //   1. Queue processor (primary, 2 attempts with priority ordering)

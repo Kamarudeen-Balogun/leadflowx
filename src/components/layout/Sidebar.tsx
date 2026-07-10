@@ -244,13 +244,13 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                   <p className="text-xs text-text-secondary truncate">{userEmail || ""}</p>
                 </div>
               </div>
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-red-400 hover:bg-red-500/10 transition-colors"
-              >
-                <span className="material-symbols-outlined text-sm">logout</span>
-                Sign Out
-              </button>
+               <button
+                 onClick={handleLogout}
+                 className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-error hover:bg-error/10 transition-colors"
+               >
+                 <span className="material-symbols-outlined text-sm">logout</span>
+                 Sign Out
+               </button>
             </div>
 
             {/* Collapse button */}

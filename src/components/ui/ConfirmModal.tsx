@@ -29,7 +29,7 @@ export function ConfirmModal({
 
   const confirmVariant = variant === "danger" ? "primary" : variant === "warning" ? "ai" : "primary";
   const iconMap = { danger: "warning", warning: "error", info: "info" };
-  const colorMap = { danger: "text-red-400", warning: "text-amber-400", info: "text-primary-light" };
+   const colorMap = { danger: "text-error", warning: "text-warning", info: "text-primary-light" };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">

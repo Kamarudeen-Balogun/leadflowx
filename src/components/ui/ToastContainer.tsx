@@ -8,20 +8,20 @@ interface ToastContainerProps {
 }
 
 const colors = {
-  success: "border-tertiary/40 bg-tertiary/10",
-  info: "border-primary/40 bg-primary/10",
-  error: "border-red-500/40 bg-red-500/10",
-  ai: "border-secondary/40 bg-secondary/10",
-  warning: "border-amber-500/40 bg-amber-500/10",
-};
+   success: "border-success/40 bg-success/10",
+   info: "border-primary/40 bg-primary/10",
+   error: "border-error/40 bg-error/10",
+   ai: "border-ai-purple/40 bg-ai-purple/10",
+   warning: "border-warning/40 bg-warning/10",
+ };
 
-const iconColors = {
-  success: "text-tertiary",
-  info: "text-primary-light",
-  error: "text-red-400",
-  ai: "text-secondary-light",
-  warning: "text-amber-400",
-};
+ const iconColors = {
+   success: "text-success",
+   info: "text-primary-light",
+   error: "text-error",
+   ai: "text-ai-purple-light",
+   warning: "text-warning",
+ };
 
 export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
   if (toasts.length === 0) return null;

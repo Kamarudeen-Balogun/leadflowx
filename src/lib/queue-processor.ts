@@ -135,7 +135,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       });
 
       await createNotification({
-        type: "system",
+        type: "lead_enriched",
         title: "Lead Enriched",
         message: `${lead.name} (${lead.company}) has been enriched with AI research data.`,
         leadId: lead.id,
@@ -178,7 +178,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
       const scoreLabel = scored.score >= 80 ? "High" : scored.score >= 50 ? "Warm" : "Low";
       await createNotification({
-        type: scored.score >= 80 ? "high_intent" : "system",
+        type: scored.score >= 80 ? "high_intent" : "lead_scored",
         title: scored.score >= 80 ? "High Intent Lead Detected" : "Lead Scored",
         message: `${lead.name} (${lead.company}) scored ${scoreLabel} — ${scored.score}/100.`,
         leadId: lead.id,
@@ -223,7 +223,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       });
 
       await createNotification({
-        type: "system",
+        type: "draft_ready",
         title: "Outreach Draft Ready",
         message: `AI drafted an outreach email for ${lead.name} (${lead.company}). Ready for review.`,
         leadId: lead.id,

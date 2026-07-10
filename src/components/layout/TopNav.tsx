@@ -144,11 +144,11 @@ export function TopNav() {
               className="relative p-2 rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors"
             >
               <span className="material-symbols-outlined">notifications</span>
-              {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center px-1">
-                  {unreadCount > 99 ? "99+" : unreadCount}
-                </span>
-              )}
+               {unreadCount > 0 && (
+                 <span className="absolute top-1 right-1 min-w-[18px] h-[18px] bg-error rounded-full text-[10px] font-bold text-white flex items-center justify-center px-1">
+                   {unreadCount > 99 ? "99+" : unreadCount}
+                 </span>
+               )}
             </button>
             <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} onRead={onNotificationsRead} />
           </div>

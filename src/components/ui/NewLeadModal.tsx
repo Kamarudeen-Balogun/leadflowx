@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
+import { useToast } from "@/hooks/useToast";
 
 interface NewLeadModalProps {
   isOpen: boolean;
@@ -11,6 +12,7 @@ interface NewLeadModalProps {
 
 export function NewLeadModal({ isOpen, onClose, onLeadCreated }: NewLeadModalProps) {
   const STORAGE_KEY = 'leadflowx_new_lead_draft';
+  const { error } = useToast();
 
   const [formData, setFormData] = useState({
     name: "",
@@ -78,7 +80,7 @@ export function NewLeadModal({ isOpen, onClose, onLeadCreated }: NewLeadModalPro
       onLeadCreated?.();
     } catch (err) {
       console.error("Failed to create lead:", err);
-      alert("Failed to create lead. Please try again.");
+      error("Failed to create lead. Please try again.");
     } finally {
       setSubmitting(false);
     }
