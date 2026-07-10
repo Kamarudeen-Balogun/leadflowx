@@ -10,7 +10,7 @@ import { createNotification } from './notifications';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export type TriggerType = 'new_lead' | 'status_change' | 'time_based' | 'manual' | 'tag_added';
-export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request';
+export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request' | 'send_twitter' | 'follow_twitter' | 'like_twitter' | 'search_twitter';
 export type ExecutionStatus = 'running' | 'completed' | 'failed' | 'paused' | 'waiting';
 
 export interface WorkflowContext {
@@ -58,6 +58,13 @@ export interface ActionConfig {
   maxRetries?: number;
   retryDelay?: number;
   retryDelayUnit?: 'seconds' | 'minutes' | 'hours';
+  
+  // For Twitter actions
+  tweetText?: string;
+  username?: string;
+  tweetId?: string;
+  query?: string;
+  maxResults?: number;
 }
 
 // ── Rate Limiting ─────────────────────────────────────────────────────────────
@@ -622,6 +629,14 @@ async function executeAction(
       return await actionNotify(config, context);
     case 'web_request':
       return await actionWebRequest(config, context);
+    case 'send_twitter':
+      return await actionSendTwitter(config, context);
+    case 'follow_twitter':
+      return await actionFollowTwitter(config, context);
+    case 'like_twitter':
+      return await actionLikeTwitter(config, context);
+    case 'search_twitter':
+      return await actionSearchTwitter(config, context);
     default:
       throw new Error(`Unknown action type: ${actionType}`);
   }
@@ -2365,6 +2380,211 @@ The {{company}} Team`
       },
     ],
   },
+
+  // ── TWITTER/X AUTOMATION ─────────────────────────────────────────────────────
+  twitter_lead_capture: {
+    key: 'twitter_lead_capture',
+    name: 'Twitter Lead Capture & Nurturing',
+    description: 'Automatically capture leads from Twitter hashtags, keywords, and mentions, then nurture them with automated engagement.',
+    category: 'twitter',
+    icon: 'twitter',
+    color: '#1DA1F2',
+    useCases: ['Lead generation', 'Brand monitoring', 'Social engagement', 'Customer support'],
+    defaultTriggerType: 'manual',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'search_twitter', 
+        name: 'Search Twitter for Leads', 
+        description: 'Search for leads using hashtags or keywords',
+        actionConfig: { 
+          query: '#marketing OR #SaaS OR #startup',
+          maxResults: 10 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'wait', 
+        name: 'Wait 1 hour', 
+        actionConfig: { duration: 1, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'follow_twitter', 
+        name: 'Follow New Leads', 
+        description: 'Auto-follow leads from Twitter search',
+        actionConfig: { 
+          username: '{{lead.twitter}}' 
+        } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'wait', 
+        name: 'Wait 2 days', 
+        actionConfig: { duration: 2, unit: 'days' } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'send_email', 
+        name: 'Welcome Email', 
+        description: 'Send welcome email to new Twitter lead',
+        actionConfig: { 
+          subject: 'Hi {{name}}! I noticed you\'re into {{variables.searchQuery}}',
+          body: `Hi {{name}},
+
+I came across your tweets about {{variables.searchQuery}} and wanted to reach out!
+
+We help businesses like yours with:
+
+• Lead generation from social media
+• Automated engagement campaigns
+• Social media monitoring
+
+Would you be open to a quick 15-minute chat to see if we can help?
+
+Best regards,
+{{variables.senderName}}` 
+        } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'wait', 
+        name: 'Wait 3 days', 
+        actionConfig: { duration: 3, unit: 'days' } 
+      },
+      { 
+        stepOrder: 6, 
+        actionType: 'send_twitter', 
+        name: 'Send Follow-up Tweet', 
+        description: 'Send a friendly follow-up tweet',
+        actionConfig: { 
+          tweetText: 'Hi {{name}}! Just checking in - would love to hear about your {{variables.searchQuery}} goals! 🚀' 
+        } 
+      },
+    ],
+  },
+
+  twitter_brand_monitoring: {
+    key: 'twitter_brand_monitoring',
+    name: 'Brand Mention Monitoring',
+    description: 'Monitor brand mentions and automatically engage with customers who mention your brand.',
+    category: 'twitter',
+    icon: 'chat',
+    color: '#1DA1F2',
+    useCases: ['Brand monitoring', 'Customer support', 'Social listening', 'Engagement'],
+    defaultTriggerType: 'manual',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'search_twitter', 
+        name: 'Monitor Brand Mentions', 
+        description: 'Search for mentions of your brand',
+        actionConfig: { 
+          query: '@{{variables.brandHandle}} OR #{{variables.brandName}}',
+          maxResults: 10 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'like_twitter', 
+        name: 'Like Brand Mentions', 
+        description: 'Auto-like tweets mentioning your brand',
+        actionConfig: { 
+          tweetId: '{{variables.tweetId}}' 
+        } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 30 minutes', 
+        actionConfig: { duration: 30, unit: 'minutes' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_twitter', 
+        name: 'Thank You Tweet', 
+        description: 'Send a thank you tweet to mentioners',
+        actionConfig: { 
+          tweetText: 'Thanks for the mention, {{lead.name}}! We appreciate your support. 🙏' 
+        } 
+      },
+      { 
+        stepOrder: 4, 
+        actionType: 'wait', 
+        name: 'Wait 1 day', 
+        actionConfig: { duration: 1, unit: 'days' } 
+      },
+      { 
+        stepOrder: 5, 
+        actionType: 'send_email', 
+        name: 'Customer Appreciation Email', 
+        description: 'Send appreciation email to brand advocates',
+        actionConfig: { 
+          subject: 'Thank You for Being a Valued Customer! 🎁',
+          body: `Hi {{name}},
+
+We saw your tweet about {{variables.brandName}} and wanted to say thank you!
+
+Your support means the world to us. As a token of our appreciation:
+
+🎁 15% OFF YOUR NEXT ORDER
+Use code: APPRECIATE15
+
+[Shop Now]
+
+With gratitude,
+The {{company}} Team` 
+        } 
+      },
+    ],
+  },
+
+  twitter_customer_support: {
+    key: 'twitter_customer_support',
+    name: 'Twitter Customer Support',
+    description: 'Monitor support-related tweets and automatically respond with helpful information.',
+    category: 'twitter',
+    icon: 'support',
+    color: '#1DA1F2',
+    useCases: ['Customer support', 'Issue resolution', 'FAQ responses', 'Support ticket creation'],
+    defaultTriggerType: 'manual',
+    steps: [
+      { 
+        stepOrder: 0, 
+        actionType: 'search_twitter', 
+        name: 'Search Support Keywords', 
+        description: 'Search for support-related tweets',
+        actionConfig: { 
+          query: 'help @{{variables.brandHandle}} OR support @{{variables.brandHandle}}',
+          maxResults: 10 
+        } 
+      },
+      { 
+        stepOrder: 1, 
+        actionType: 'send_twitter', 
+        name: 'Auto-Response Tweet', 
+        description: 'Send automated response to support tweet',
+        actionConfig: { 
+          tweetText: 'Hi {{lead.name}}! We\'re here to help. Please DM us with your issue and we\'ll get back to you shortly. 🚀' 
+        } 
+      },
+      { 
+        stepOrder: 2, 
+        actionType: 'wait', 
+        name: 'Wait 2 hours', 
+        actionConfig: { duration: 2, unit: 'hours' } 
+      },
+      { 
+        stepOrder: 3, 
+        actionType: 'send_twitter', 
+        name: 'Follow-up DM', 
+        description: 'Send follow-up direct message',
+        actionConfig: { 
+          tweetText: 'Just checking in - did we resolve your issue? Let us know if you need anything else!' 
+        } 
+      },
+    ],
+  },
 };
 
 // ── Template Helper Functions ───────────────────────────────────────────────────
@@ -2385,6 +2605,8 @@ export function getWorkflowTemplatesByCategory(): Record<string, WorkflowTemplat
   return categories;
 }
 
+// ── TWITTER AUTOMATION TEMPLATES ───────────────────────────────────────────────
+
 /**
  * Get template categories with metadata
  */
@@ -2398,6 +2620,7 @@ export function getTemplateCategories(): { key: string; name: string; icon: stri
     { key: 'saas', name: 'SaaS & Technology', icon: 'cloud', color: '#06B6D4', description: 'Trial conversion and user onboarding' },
     { key: 'healthcare', name: 'Healthcare', icon: 'medical_services', color: '#EF4444', description: 'Appointment reminders and patient care' },
     { key: 'education', name: 'Education', icon: 'school', color: '#F97316', description: 'Course enrollment and student engagement' },
+    { key: 'twitter', name: 'Twitter/X Automation', icon: 'twitter', color: '#1DA1F2', description: 'Social media engagement and lead generation' },
   ];
 }
 
@@ -2545,4 +2768,249 @@ export async function cleanupOldExecutionLogs(organizationId: string, retentionD
   });
 
   return result.count;
+}
+
+// ── Twitter Action Handlers ──────────────────────────────────────────────────
+
+async function actionSendTwitter(config: ActionConfig, context: WorkflowContext): Promise<any> {
+  const { prisma } = await import('./prisma');
+  const { decrypt } = await import('./encryption');
+  const { postTweet } = await import('./twitter-oauth');
+  
+  const lead = context.lead;
+  
+  // Replace variables in tweet text
+  let tweetText = config.tweetText || '';
+  tweetText = replaceVariables(tweetText, context);
+  
+  // Get Twitter account for organization
+  const twitterAccount = await prisma.socialAccount.findFirst({
+    where: {
+      platform: 'twitter',
+      organizationId: context.organizationId,
+      isActive: true,
+    },
+  });
+  
+  if (!twitterAccount) {
+    throw new Error('Twitter account not connected or inactive');
+  }
+  
+  // Decrypt access token
+  const accessToken = decrypt(twitterAccount.accessToken);
+  
+  // Post tweet
+  const result = await postTweet(accessToken, tweetText);
+  
+  if (!result) {
+    throw new Error('Failed to post tweet');
+  }
+  
+  // Create activity
+  await prisma.leadActivity.create({
+    data: {
+      leadId: context.leadId,
+      type: 'twitter_post',
+      title: `Tweet posted: ${tweetText.substring(0, 50)}${tweetText.length > 50 ? '...' : ''}`,
+      data: JSON.stringify({ tweetId: result.id, text: tweetText }),
+    },
+  });
+  
+  return { success: true, tweetId: result.id, text: tweetText };
+}
+
+async function actionFollowTwitter(config: ActionConfig, context: WorkflowContext): Promise<any> {
+  const { prisma } = await import('./prisma');
+  const { decrypt } = await import('./encryption');
+  const { followUser } = await import('./twitter-oauth');
+  
+  // Get Twitter account for organization
+  const twitterAccount = await prisma.socialAccount.findFirst({
+    where: {
+      platform: 'twitter',
+      organizationId: context.organizationId,
+      isActive: true,
+    },
+  });
+  
+  if (!twitterAccount) {
+    throw new Error('Twitter account not connected or inactive');
+  }
+  
+  // Decrypt access token
+  const accessToken = decrypt(twitterAccount.accessToken);
+  
+  // Get target user from config or lead's Twitter handle
+  let targetUsername = config.username || '';
+  targetUsername = replaceVariables(targetUsername, context);
+  
+  if (!targetUsername) {
+    // Try to get from lead's Twitter field
+    targetUsername = context.lead.twitter || '';
+    if (targetUsername) {
+      // Extract username from URL
+      targetUsername = targetUsername.replace(/^https?:\/\/(www\.)?twitter\.com\//, '').replace(/^@/, '');
+    }
+  }
+  
+  if (!targetUsername) {
+    throw new Error('No Twitter username specified');
+  }
+  
+  // Get user ID from username
+  const userResponse = await fetch(`https://api.twitter.com/2/users/by/username/${targetUsername}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  
+  if (!userResponse.ok) {
+    throw new Error(`Failed to get user ID: ${userResponse.statusText}`);
+  }
+  
+  const userData = await userResponse.json();
+  const targetUserId = userData.data.id;
+  
+  // Follow user
+  const result = await followUser(accessToken, targetUserId);
+  
+  if (!result) {
+    throw new Error('Failed to follow user');
+  }
+  
+  // Create activity
+  await prisma.leadActivity.create({
+    data: {
+      leadId: context.leadId,
+      type: 'twitter_follow',
+      title: `Followed @${targetUsername}`,
+      data: JSON.stringify({ username: targetUsername }),
+    },
+  });
+  
+  return { success: true, username: targetUsername };
+}
+
+async function actionLikeTwitter(config: ActionConfig, context: WorkflowContext): Promise<any> {
+  const { prisma } = await import('./prisma');
+  const { decrypt } = await import('./encryption');
+  const { likeTweet } = await import('./twitter-oauth');
+  
+  // Get Twitter account for organization
+  const twitterAccount = await prisma.socialAccount.findFirst({
+    where: {
+      platform: 'twitter',
+      organizationId: context.organizationId,
+      isActive: true,
+    },
+  });
+  
+  if (!twitterAccount) {
+    throw new Error('Twitter account not connected or inactive');
+  }
+  
+  // Decrypt access token
+  const accessToken = decrypt(twitterAccount.accessToken);
+  
+  // Get tweet ID from config or lead's Twitter field
+  let tweetId = config.tweetId || '';
+  tweetId = replaceVariables(tweetId, context);
+  
+  if (!tweetId) {
+    throw new Error('No tweet ID specified');
+  }
+  
+  // Like tweet
+  const result = await likeTweet(accessToken, tweetId);
+  
+  if (!result) {
+    throw new Error('Failed to like tweet');
+  }
+  
+  // Create activity
+  await prisma.leadActivity.create({
+    data: {
+      leadId: context.leadId,
+      type: 'twitter_like',
+      title: `Liked tweet ${tweetId}`,
+      data: JSON.stringify({ tweetId }),
+    },
+  });
+  
+  return { success: true, tweetId };
+}
+
+async function actionSearchTwitter(config: ActionConfig, context: WorkflowContext): Promise<any> {
+  const { prisma } = await import('./prisma');
+  const { decrypt } = await import('./encryption');
+  const { searchTweets } = await import('./twitter-oauth');
+  
+  // Get Twitter account for organization
+  const twitterAccount = await prisma.socialAccount.findFirst({
+    where: {
+      platform: 'twitter',
+      organizationId: context.organizationId,
+      isActive: true,
+    },
+  });
+  
+  if (!twitterAccount) {
+    throw new Error('Twitter account not connected or inactive');
+  }
+  
+  // Decrypt access token
+  const accessToken = decrypt(twitterAccount.accessToken);
+  
+  // Get search query from config
+  let query = config.query || '';
+  query = replaceVariables(query, context);
+  
+  if (!query) {
+    throw new Error('No search query specified');
+  }
+  
+  // Search tweets
+  const maxResults = config.maxResults || 10;
+  const tweets = await searchTweets(accessToken, query, maxResults);
+  
+  // Create leads from tweet authors
+  const createdLeads = [];
+  for (const tweet of tweets) {
+    const email = `${tweet.author_id}@twitter.com`;
+    
+    // Check if lead already exists
+    const existingLead = await prisma.lead.findFirst({
+      where: {
+        email,
+        organizationId: context.organizationId,
+      },
+    });
+    
+    if (!existingLead) {
+      const newLead = await prisma.lead.create({
+        data: {
+          name: `Twitter User ${tweet.author_id}`,
+          email,
+          title: `Engaged with: ${query}`,
+          company: null,
+          location: null,
+          twitter: `https://twitter.com/${tweet.author_id}`,
+          source: 'TWITTER',
+          pipelineStage: 'INBOUND',
+          organizationId: context.organizationId,
+        },
+      });
+      createdLeads.push(newLead);
+    }
+  }
+  
+  // Create activity
+  await prisma.leadActivity.create({
+    data: {
+      leadId: context.leadId,
+      type: 'twitter_search',
+      title: `Twitter search: ${query}`,
+      data: JSON.stringify({ query, results: tweets.length, createdLeads: createdLeads.length }),
+    },
+  });
+  
+  return { success: true, query, results: tweets.length, createdLeads: createdLeads.length };
 }

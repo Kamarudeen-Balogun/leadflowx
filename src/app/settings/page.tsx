@@ -122,30 +122,49 @@ const defaultSettings: Settings = {
 
 function TabSwitcher({ activeTab, onTabChange }: { activeTab: 'general' | 'email'; onTabChange: (tab: 'general' | 'email') => void }) {
   return (
-    <div className="flex items-center justify-center mb-6">
-      <div className="inline-flex items-center bg-surface-container/60 rounded-full p-1 border border-border-subtle shadow-sm">
-        <button
-          onClick={() => onTabChange('general')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${
-            activeTab === 'general'
-              ? 'bg-primary text-white shadow-lg shadow-primary/25'
-              : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/80'
-          }`}
-        >
-          <span className="material-symbols-outlined text-lg">settings</span>
-          General
-        </button>
-        <button
-          onClick={() => onTabChange('email')}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${
-            activeTab === 'email'
-              ? 'bg-primary text-white shadow-lg shadow-primary/25'
-              : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/80'
-          }`}
-        >
-          <span className="material-symbols-outlined text-lg">mail</span>
-          Email
-        </button>
+    <div className="mb-6">
+      <div className="relative">
+        {/* Background bar for the active tab indicator */}
+        <div className="absolute inset-0 bg-surface-container/40 rounded-2xl blur-sm opacity-50"></div>
+        
+        <div className="relative inline-flex items-center bg-surface-container/80 backdrop-blur-md rounded-2xl p-1.5 border border-border-subtle shadow-lg shadow-surface-container/20">
+          {/* Animated active tab indicator */}
+          <div 
+            className={`absolute top-1.5 bottom-1.5 rounded-xl bg-primary transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] shadow-lg shadow-primary/30 ${
+              activeTab === 'general' 
+                ? 'left-1.5 w-[calc(50%-6px)]' 
+                : 'left-[calc(50%+3px)] w-[calc(50%-6px)]'
+            }`}
+          />
+          
+          <button
+            onClick={() => onTabChange('general')}
+            className={`relative flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-10 ${
+              activeTab === 'general'
+                ? 'text-white'
+                : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/50'
+            }`}
+          >
+            <span className={`material-symbols-outlined text-lg transition-colors duration-300 ${activeTab === 'general' ? 'text-white/90' : 'text-current'}`}>
+              settings
+            </span>
+            <span className="hidden sm:inline">General</span>
+          </button>
+          
+          <button
+            onClick={() => onTabChange('email')}
+            className={`relative flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-10 ${
+              activeTab === 'email'
+                ? 'text-white'
+                : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/50'
+            }`}
+          >
+            <span className={`material-symbols-outlined text-lg transition-colors duration-300 ${activeTab === 'email' ? 'text-white/90' : 'text-current'}`}>
+              mail
+            </span>
+            <span className="hidden sm:inline">Email</span>
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -509,6 +528,14 @@ function SettingsContent() {
   const [loadingLinkedInConnections, setLoadingLinkedInConnections] = useState(false);
   const [showLinkedInConnections, setShowLinkedInConnections] = useState(false);
 
+  // Twitter state
+  const [twitterAccount, setTwitterAccount] = useState<{ id: string; username: string } | null>(null);
+  const [connectingTwitter, setConnectingTwitter] = useState(false);
+  const [twitterSearchQuery, setTwitterSearchQuery] = useState('#marketing OR #SaaS OR #startup');
+  const [twitterMaxResults, setTwitterMaxResults] = useState(10);
+  const [isSearchingTwitter, setIsSearchingTwitter] = useState(false);
+  const [twitterRecentActivity, setTwitterRecentActivity] = useState<any[]>([]);
+
   const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container";
 
   // Fetch email accounts
@@ -851,6 +878,59 @@ function SettingsContent() {
     }
   };
 
+  // Twitter handlers
+  const handleConnectTwitter = async () => {
+    setConnectingTwitter(true);
+    try {
+      const res = await fetch('/api/auth/twitter/connect');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setToast({ message: err.message || 'Failed to connect Twitter', variant: "info", icon: "error" });
+      setConnectingTwitter(false);
+    }
+  };
+
+  const handleDisconnectTwitter = async () => {
+    try {
+      const res = await fetch('/api/auth/twitter/disconnect', { method: 'POST' });
+      if (res.ok) {
+        setTwitterAccount(null);
+        setTwitterRecentActivity([]);
+        setToast({ message: "Twitter account disconnected", variant: "success", icon: "check_circle" });
+      }
+    } catch {
+      setToast({ message: "Failed to disconnect Twitter", variant: "info", icon: "error" });
+    }
+  };
+
+  const handleSearchTwitter = async () => {
+    setIsSearchingTwitter(true);
+    try {
+      const res = await fetch('/api/twitter/monitor', {
+        method: 'POST',
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: twitterSearchQuery,
+          maxResults: twitterMaxResults,
+          type: 'search',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setToast({ message: `Found ${data.results} tweets, ${data.createdLeads} new leads`, variant: "success", icon: "check_circle" });
+        setTwitterRecentActivity(data.leads || []);
+      } else {
+        setToast({ message: data.error || 'Failed to search Twitter', variant: "info", icon: "error" });
+      }
+    } catch {
+      setToast({ message: "Network error", variant: "info", icon: "error" });
+    } finally {
+      setIsSearchingTwitter(false);
+    }
+  };
+
   const handleConnectTelegram = async () => {
     setConnectingTelegram(true);
     try {
@@ -1169,49 +1249,70 @@ function SettingsContent() {
                </GlassCard>
              )}
 
-             {/* Twitter/X Connection - Coming Soon */}
-             <GlassCard className="opacity-75">
-               <div className="flex items-center justify-between mb-4">
-                 <h2 className="text-base font-semibold flex items-center gap-2">
-                   <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
-                   Twitter/X Connection
-                 </h2>
-                 <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-tertiary/15 text-tertiary border border-tertiary/30">
-                   <span className="material-symbols-outlined text-xs">schedule</span>
-                   Coming Soon
-                 </span>
-               </div>
-               <p className="text-xs text-text-secondary mb-4">
-                 Connect your Twitter/X account to import followers and monitor hashtags for potential leads.
-               </p>
+              {/* Twitter/X Connection */}
+              <GlassCard>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-base font-semibold flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+                    Twitter/X Connection
+                  </h2>
+                  {twitterAccount ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-success/15 text-success border border-success/30">
+                      <span className="material-symbols-outlined text-xs">check_circle</span>
+                      Connected
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-warning/15 text-warning border border-warning/30">
+                      <span className="material-symbols-outlined text-xs">add_circle</span>
+                      Not Connected
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-text-secondary mb-4">
+                  Connect your Twitter/X account to enable Twitter automation in workflows.
+                </p>
 
-               <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
-                 <div className="flex items-center gap-3">
-                   <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
-                     <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
-                   </div>
-                   <div>
-                     <p className="text-sm font-medium text-text-primary">Twitter/X Integration</p>
-                     <p className="text-xs text-text-secondary">Import followers and monitor hashtags</p>
-                   </div>
-                 </div>
-                 <Button
-                   size="sm"
-                   disabled
-                   className="bg-[#1DA1F2]/50 text-white cursor-not-allowed"
-                 >
-                   <span className="material-symbols-outlined text-sm">schedule</span>
-                   <span className="hidden sm:inline ml-1">Coming Soon</span>
-                 </Button>
-               </div>
-
-               <div className="mt-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
-                     <p className="text-xs text-text-secondary">
-                       <span className="material-symbols-outlined text-xs text-info align-middle mr-1">info</span>
-                       Twitter/X API integration is currently in development. We are working on making this feature available soon. Stay tuned for updates!
-                     </p>
-               </div>
-             </GlassCard>
+                {twitterAccount ? (
+                  <div className="flex items-center justify-between p-4 rounded-lg border border-success/30 bg-success/5">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                        <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-text-primary">Twitter/X Integration</p>
+                        <p className="text-xs text-text-secondary">Connected as @{twitterAccount.username || 'Twitter Account'}</p>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleDisconnectTwitter()}
+                      className="border-error text-error hover:bg-error/10"
+                    >
+                      <span className="material-symbols-outlined text-sm">disconnect</span>
+                      <span className="hidden sm:inline ml-1">Disconnect</span>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-6 rounded-lg border border-border-subtle bg-surface-container/30">
+                    <div className="w-16 h-16 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center mb-4">
+                      <span className="material-symbols-outlined text-[#1DA1F2] text-2xl">public</span>
+                    </div>
+                    <p className="text-sm text-text-primary mb-2">Connect your Twitter/X account</p>
+                    <p className="text-xs text-text-secondary mb-4 text-center max-w-xs">
+                      Enable Twitter automation in workflows. Search for leads, send DMs, and more.
+                    </p>
+                    <Button
+                      size="sm"
+                      onClick={handleConnectTwitter}
+                      className="bg-[#1DA1F2] hover:bg-[#1DA1F2]/90 text-white"
+                    >
+                      <span className="material-symbols-outlined text-sm">account_circle</span>
+                      <span className="hidden sm:inline ml-1">Connect Twitter/X</span>
+                    </Button>
+                  </div>
+                )}
+              </GlassCard>
 
              {/* AI Agent Configuration */}
              <GlassCard>

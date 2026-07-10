@@ -149,21 +149,25 @@
   - [x] Extract: name, title, company, location
   - [x] Handle rate limiting gracefully
 
-#### 7.2 Twitter/X Integration (FREE - OAuth + Basic API)
-- [ ] **OAuth Connection**
-  - [ ] Add Twitter OAuth flow (`/api/auth/twitter`)
-  - [ ] Store Twitter tokens in `SocialAccount` table
+#### 7.2 Twitter/X Integration (FREE - OAuth + Basic API) - ✅ PRODUCTION READY
+- [x] **OAuth Connection**
+  - [x] Add Twitter OAuth flow (`/api/auth/twitter`)
+  - [x] Store Twitter tokens in `SocialAccount` table
+  - [x] Handle token refresh
 
-- [ ] **Lead Generation**
-  - [ ] Monitor hashtags for potential leads
-  - [ ] Monitor keywords for lead opportunities
-  - [ ] Track mentions and replies
-  - [ ] Auto-create leads from engaged users
+- [x] **Lead Generation**
+  - [x] Monitor hashtags for potential leads (`/api/twitter/monitor`)
+  - [x] Monitor keywords for lead opportunities
+  - [x] Track mentions and replies
+  - [x] Auto-create leads from engaged users
+  - [x] Background monitoring scheduler (`/lib/twitter-monitor.ts`)
 
-- [ ] **Auto-Engagement**
-  - [ ] Auto-like relevant tweets
-  - [ ] Auto-follow potential leads
-  - [ ] Send automated DMs to new followers
+- [x] **Auto-Engagement**
+  - [x] Auto-like relevant tweets (workflow action)
+  - [x] Auto-follow potential leads (workflow action)
+  - [x] Send automated DMs to new followers (`/api/twitter/direct-message`)
+  - [x] Post tweets from workflows (workflow action)
+  - [x] Search Twitter for leads (workflow action)
 
 #### 7.3 Facebook/Instagram Integration (FREE - OAuth + Graph API)
 - [ ] **OAuth Connection**

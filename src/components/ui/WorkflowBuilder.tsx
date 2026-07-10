@@ -8,7 +8,7 @@ import { Toast } from "./Toast";
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 export type TriggerType = 'new_lead' | 'status_change' | 'time_based' | 'manual' | 'tag_added';
-export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request';
+export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request' | 'search_twitter' | 'send_twitter_dm' | 'follow_twitter' | 'like_twitter';
 
 export interface WorkflowStep {
   id: string;
@@ -71,6 +71,10 @@ const ACTION_TYPES: { type: ActionType; label: string; icon: string; description
   { type: 'add_tag', label: 'Add Tag', icon: 'label', description: 'Add a tag to the lead' },
   { type: 'notify', label: 'Notify', icon: 'notifications', description: 'Create a notification' },
   { type: 'web_request', label: 'Web Request', icon: 'api', description: 'Make an HTTP request' },
+  { type: 'search_twitter', label: 'Search Twitter', icon: 'search', description: 'Search for leads on Twitter' },
+  { type: 'send_twitter_dm', label: 'Send Twitter DM', icon: 'chat', description: 'Send a direct message on Twitter' },
+  { type: 'follow_twitter', label: 'Follow on Twitter', icon: 'person_add', description: 'Follow a user on Twitter' },
+  { type: 'like_twitter', label: 'Like Tweet', icon: 'favorite', description: 'Like a tweet on Twitter' },
 ];
 
 const TRIGGER_TYPES: { type: TriggerType; label: string; description: string }[] = [
@@ -127,6 +131,14 @@ export function WorkflowBuilder({
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [templates, setTemplates] = useState<WorkflowTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
+
+  // Twitter action modal state
+  const [showTwitterModal, setShowTwitterModal] = useState(false);
+  const [selectedTwitterStep, setSelectedTwitterStep] = useState<WorkflowStep | null>(null);
+  const [twitterQuery, setTwitterQuery] = useState('');
+  const [twitterMaxResults, setTwitterMaxResults] = useState(10);
+  const [twitterUsername, setTwitterUsername] = useState('');
+  const [twitterMessage, setTwitterMessage] = useState('');
 
   // Fetch templates from API
   const fetchTemplates = useCallback(async (category?: string) => {
@@ -282,6 +294,38 @@ export function WorkflowBuilder({
       steps,
     });
     showToast('Workflow saved', 'check_circle', 'success');
+  };
+
+  // Handle Twitter step configuration
+  const handleTwitterStepEdit = (step: WorkflowStep) => {
+    setSelectedTwitterStep(step);
+    setTwitterQuery(step.actionConfig?.query || '');
+    setTwitterMaxResults(step.actionConfig?.maxResults || 10);
+    setTwitterUsername(step.actionConfig?.username || '');
+    setTwitterMessage(step.actionConfig?.message || '');
+    setShowTwitterModal(true);
+  };
+
+  const handleTwitterModalSave = () => {
+    if (selectedTwitterStep) {
+      const updatedStep = {
+        ...selectedTwitterStep,
+        actionConfig: {
+          query: twitterQuery,
+          maxResults: twitterMaxResults,
+          username: twitterUsername,
+          message: twitterMessage,
+        },
+      };
+      handleUpdateStep(selectedTwitterStep.id, updatedStep);
+      setShowTwitterModal(false);
+      setSelectedTwitterStep(null);
+      showToast('Twitter action updated', 'check_circle', 'success');
+    }
+  };
+
+  const isTwitterAction = (actionType: ActionType) => {
+    return ['search_twitter', 'send_twitter_dm', 'follow_twitter', 'like_twitter'].includes(actionType);
   };
 
   return (
@@ -645,6 +689,15 @@ export function WorkflowBuilder({
                       <p className="text-xs text-text-secondary mb-2">{step.description}</p>
                     )}
                     <div className="flex items-center gap-2">
+                      {isTwitterAction(step.actionType) && (
+                        <button
+                          onClick={() => handleTwitterStepEdit(step)}
+                          className="text-xs text-[#1DA1F2] hover:text-[#1DA1F2]/80 px-2 py-1 rounded hover:bg-[#1DA1F2]/10 transition-colors"
+                        >
+                          <span className="material-symbols-outlined text-xs">edit</span>
+                          Configure
+                        </button>
+                      )}
                       <button
                         onClick={() => handleDeleteStep(step.id)}
                         className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded hover:bg-red-500/10 transition-colors"
@@ -663,6 +716,101 @@ export function WorkflowBuilder({
           </div>
         )}
       </GlassCard>
+
+      {/* Twitter Action Configuration Modal */}
+      {showTwitterModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={() => setShowTwitterModal(false)}>
+          <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <div className="bg-surface-container border-b border-border-subtle px-6 py-4 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1DA1F2]/10 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-[#1DA1F2] text-xl">public</span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold">Configure Twitter Action</h3>
+                  <p className="text-xs text-text-secondary">Set up your Twitter automation step</p>
+                </div>
+              </div>
+              <button onClick={() => setShowTwitterModal(false)} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
+                <span className="material-symbols-outlined text-xl">close</span>
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {selectedTwitterStep?.actionType === 'search_twitter' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Search Query</label>
+                    <input
+                      type="text"
+                      value={twitterQuery}
+                      onChange={(e) => setTwitterQuery(e.target.value)}
+                      placeholder="#marketing OR #SaaS OR #startup"
+                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
+                    />
+                    <p className="text-xs text-text-secondary mt-1">
+                      Enter hashtags, keywords, or mentions to search for leads
+                    </p>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Max Results</label>
+                    <input
+                      type="number"
+                      value={twitterMaxResults}
+                      onChange={(e) => setTwitterMaxResults(Number(e.target.value))}
+                      min={1}
+                      max={100}
+                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedTwitterStep?.actionType === 'send_twitter_dm' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Twitter Username</label>
+                    <input
+                      type="text"
+                      value={twitterUsername}
+                      onChange={(e) => setTwitterUsername(e.target.value)}
+                      placeholder="@username"
+                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Message</label>
+                    <textarea
+                      value={twitterMessage}
+                      onChange={(e) => setTwitterMessage(e.target.value)}
+                      placeholder="Hi! I noticed your recent post about..."
+                      rows={4}
+                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50 resize-none"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(selectedTwitterStep?.actionType === 'follow_twitter' || selectedTwitterStep?.actionType === 'like_twitter') && (
+                <div className="p-4 rounded-lg bg-[#1DA1F2]/5 border border-[#1DA1F2]/20">
+                  <p className="text-xs text-text-secondary">
+                    This action will {selectedTwitterStep.actionType === 'follow_twitter' ? 'follow a Twitter user' : 'like a tweet'}.
+                    {selectedTwitterStep.actionType === 'follow_twitter' ? ' Enter the username above.' : ' Configure the tweet ID in the search query.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-surface-container border-t border-border-subtle px-6 py-4 flex justify-end gap-3">
+              <Button variant="secondary" size="sm" onClick={() => setShowTwitterModal(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleTwitterModalSave} className="bg-[#1DA1F2] hover:bg-[#1DA1F2]/90 text-white">
+                <span className="material-symbols-outlined text-sm mr-1">save</span>
+                Save Configuration
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
