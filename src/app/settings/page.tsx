@@ -2,14 +2,18 @@
 "use client";
 
 import Link from 'next/link';
-import { useRouter } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { Toast } from "@/components/ui/Toast";
 import { HelpPanel } from "@/components/ui/HelpPanel";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { createClient } from "@/lib/supabase/client";
+import { TEMPLATE_STYLES } from "@/lib/email-styles";
+
+// ── Types ────────────────────────────────────────────────────────────────────
 
 interface Settings {
   name: string;
@@ -29,6 +33,36 @@ interface Settings {
   notifyNegativeReply: boolean;
   notifySequenceComplete: boolean;
   notifyDailyDigest: boolean;
+}
+
+interface EmailAccount {
+  id: string;
+  email: string;
+  provider: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPass?: string;
+  imapHost?: string;
+  imapPort?: number;
+  imapUser?: string;
+  imapPass?: string;
+  oauthToken?: string;
+  oauthRefreshToken?: string;
+  oauthTokenExpiry?: string;
+}
+
+interface NewAccountForm {
+  email: string;
+  provider: string;
+  smtpHost: string;
+  smtpPort: string;
+  smtpUser: string;
+  smtpPass: string;
+  imapHost: string;
+  imapPort: string;
+  imapUser: string;
+  imapPass: string;
 }
 
 const defaultSettings: Settings = {
@@ -51,11 +85,357 @@ const defaultSettings: Settings = {
   notifyDailyDigest: false,
 };
 
+const emptyForm: NewAccountForm = {
+  email: "",
+  provider: "smtp",
+  smtpHost: "",
+  smtpPort: "",
+  smtpUser: "",
+  smtpPass: "",
+  imapHost: "",
+  imapPort: "",
+  imapUser: "",
+  imapPass: "",
+};
+
+// ── Tab Switcher ─────────────────────────────────────────────────────────────
+
+function TabSwitcher({ activeTab, onTabChange }: { activeTab: 'general' | 'email'; onTabChange: (tab: 'general' | 'email') => void }) {
+  return (
+    <div className="flex items-center justify-center mb-6">
+      <div className="inline-flex items-center bg-surface-container/60 rounded-full p-1 border border-border-subtle shadow-sm">
+        <button
+          onClick={() => onTabChange('general')}
+          className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${
+            activeTab === 'general'
+              ? 'bg-primary text-white shadow-lg shadow-primary/25'
+              : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/80'
+          }`}
+        >
+          <span className="material-symbols-outlined text-lg">settings</span>
+          General
+        </button>
+        <button
+          onClick={() => onTabChange('email')}
+          className={`flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-medium transition-all duration-300 ${
+            activeTab === 'email'
+              ? 'bg-primary text-white shadow-lg shadow-primary/25'
+              : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/80'
+          }`}
+        >
+          <span className="material-symbols-outlined text-lg">mail</span>
+          Email
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Email Account Modal ───────────────────────────────────────────────────────
+
+function EmailAccountModal({
+  isOpen,
+  onClose,
+  editingAccount,
+  form,
+  setForm,
+  onAdd,
+  adding,
+  showToast,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  editingAccount: EmailAccount | null;
+  form: NewAccountForm;
+  setForm: React.Dispatch<React.SetStateAction<NewAccountForm>>;
+  onAdd: () => void;
+  adding: boolean;
+  showToast: (msg: string, variant: "success" | "info", icon: string) => void;
+}) {
+  const [detectingImap, setDetectingImap] = useState(false);
+
+  const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 transition-all";
+
+  const handleAutoDetectImap = async () => {
+    if (!form.email) {
+      showToast("Enter an email address first", "info", "info");
+      return;
+    }
+    setDetectingImap(true);
+    try {
+      const res = await fetch("/api/email-accounts/imap-detect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setForm((f) => ({
+          ...f,
+          imapHost: data.imapHost || f.imapHost,
+          imapPort: data.imapPort ? String(data.imapPort) : f.imapPort,
+        }));
+        if (data.reachable) {
+          showToast(`IMAP detected: ${data.imapHost}:${data.imapPort}`, "success", "check_circle");
+        } else {
+          showToast("IMAP host guessed but could not verify connection", "info", "info");
+        }
+      }
+    } catch {
+      showToast("IMAP detection failed", "info", "error");
+    } finally {
+      setDetectingImap(false);
+    }
+  };
+
+  const handleCopySmtpToImap = async () => {
+    let imapHost = "";
+    let imapPort = "993";
+
+    if (form.email) {
+      try {
+        const res = await fetch("/api/email-accounts/imap-detect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: form.email }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          imapHost = data.imapHost || "";
+          imapPort = data.imapPort ? String(data.imapPort) : "993";
+        }
+      } catch {}
+    }
+
+    setForm((f) => ({
+      ...f,
+      imapHost: imapHost || f.imapHost,
+      imapPort: imapPort || f.imapPort,
+      imapUser: f.smtpUser || f.email || f.imapUser,
+      imapPass: f.smtpPass || f.imapPass,
+    }));
+    showToast("SMTP credentials copied to IMAP", "success", "content_copy");
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={onClose}>
+      <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="bg-surface-container border-b border-border-subtle px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <span className="material-symbols-outlined text-primary text-xl">mail</span>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold">{editingAccount ? "Edit Email Account" : "Add Email Account"}</h3>
+              <p className="text-xs text-text-secondary">Configure SMTP for sending and IMAP for reply detection</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
+            <span className="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+
+        <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-140px)]">
+          {/* SMTP Settings */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="material-symbols-outlined text-base text-primary">outgoing_mail</span>
+              <h4 className="text-sm font-semibold text-text-primary">SMTP Settings</h4>
+              <span className="text-xs text-text-secondary">(for sending emails)</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">Email Address</label>
+                <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="you@company.com" className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">Provider</label>
+                <select value={form.provider} onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))} className={inputClass}>
+                  <option value="smtp">SMTP</option>
+                  <option value="gmail">Gmail</option>
+                  <option value="outlook">Outlook</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">SMTP Host</label>
+                <input type="text" value={form.smtpHost} onChange={(e) => setForm((f) => ({ ...f, smtpHost: e.target.value }))} placeholder="smtp.example.com" className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">SMTP Port</label>
+                <input type="text" value={form.smtpPort} onChange={(e) => setForm((f) => ({ ...f, smtpPort: e.target.value }))} placeholder="587" className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">SMTP User</label>
+                <input type="text" value={form.smtpUser} onChange={(e) => setForm((f) => ({ ...f, smtpUser: e.target.value }))} placeholder={form.email || "you@company.com"} className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">SMTP Password</label>
+                <input type="password" value={form.smtpPass} onChange={(e) => setForm((f) => ({ ...f, smtpPass: e.target.value }))} placeholder="••••••••" className={inputClass} />
+              </div>
+            </div>
+          </div>
+
+          {/* IMAP Settings */}
+          <div className="pt-4 border-t border-border-subtle space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-base text-secondary">inbox</span>
+                <h4 className="text-sm font-semibold text-text-primary">IMAP Settings</h4>
+                <span className="text-xs text-text-secondary">(for reply detection)</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={handleAutoDetectImap} disabled={detectingImap} className="text-xs text-primary hover:text-primary-light flex items-center gap-1 disabled:opacity-50 px-2 py-1 rounded hover:bg-primary/10 transition-colors">
+                  {detectingImap ? <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span> : <span className="material-symbols-outlined text-sm">search</span>}
+                  {detectingImap ? "Detecting..." : "Auto-detect"}
+                </button>
+                <button type="button" onClick={handleCopySmtpToImap} className="text-xs text-text-secondary hover:text-text-primary flex items-center gap-1 px-2 py-1 rounded hover:bg-surface-container/80 transition-colors">
+                  <span className="material-symbols-outlined text-sm">content_copy</span>
+                  Copy SMTP
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">IMAP Host</label>
+                <input type="text" value={form.imapHost} onChange={(e) => setForm((f) => ({ ...f, imapHost: e.target.value }))} placeholder="imap.example.com" className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">IMAP Port</label>
+                <input type="text" value={form.imapPort} onChange={(e) => setForm((f) => ({ ...f, imapPort: e.target.value }))} placeholder="993" className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">IMAP User</label>
+                <input type="text" value={form.imapUser} onChange={(e) => setForm((f) => ({ ...f, imapUser: e.target.value }))} placeholder={form.email || "you@company.com"} className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">IMAP Password</label>
+                <input type="password" value={form.imapPass} onChange={(e) => setForm((f) => ({ ...f, imapPass: e.target.value }))} placeholder="••••••••" className={inputClass} />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-surface-container border-t border-border-subtle px-6 py-4 flex justify-end gap-3">
+          <Button variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
+          <Button size="sm" onClick={onAdd} disabled={adding || !form.email}>
+            {adding ? <><span className="material-symbols-outlined text-sm animate-spin mr-1">progress_activity</span>{editingAccount ? "Updating..." : "Adding..."}</> : <><span className="material-symbols-outlined text-sm mr-1">check</span>{editingAccount ? "Update" : "Add"}</>}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Test Email Modal ──────────────────────────────────────────────────────────
+
+function TestEmailModal({ isOpen, onClose, accounts }: { isOpen: boolean; onClose: () => void; accounts: EmailAccount[] }) {
+  const [testAccountId, setTestAccountId] = useState("");
+  const [testToEmail, setTestToEmail] = useState("");
+  const [testSending, setTestSending] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container transition-all";
+
+  const handleSendTestEmail = async () => {
+    if (!testAccountId || !testToEmail) return;
+    setTestSending(true);
+    setTestResult(null);
+    try {
+      const res = await fetch("/api/email-accounts/send-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountId: testAccountId, toEmail: testToEmail }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setTestResult({ ok: true, message: data.message || "Test email sent successfully!" });
+      } else {
+        setTestResult({ ok: false, message: data.error || "Failed to send test email" });
+      }
+    } catch {
+      setTestResult({ ok: false, message: "Network error — could not reach the server" });
+    } finally {
+      setTestSending(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && accounts.length > 0) {
+      setTestAccountId(accounts[0].id);
+    }
+  }, [isOpen, accounts]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={onClose}>
+      <div className="bg-surface-container border border-border-subtle rounded-xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
+        <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary">science</span>
+            <h3 className="text-base font-semibold">Test Email Connection</h3>
+          </div>
+          <button onClick={onClose} className="text-text-secondary hover:text-text-primary transition-colors">
+            <span className="material-symbols-outlined text-xl">close</span>
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <p className="text-xs text-text-secondary">Send a test email to verify your SMTP configuration is working correctly.</p>
+
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">From Account</label>
+            <select value={testAccountId} onChange={(e) => setTestAccountId(e.target.value)} className={inputClass}>
+              {accounts.map((acct) => (
+                <option key={acct.id} value={acct.id}>{acct.email} ({acct.provider})</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Send Test Email To</label>
+            <input type="email" value={testToEmail} onChange={(e) => setTestToEmail(e.target.value)} placeholder="recipient@example.com" className={inputClass} />
+          </div>
+
+          {testResult && (
+            <div className={`flex items-start gap-2 p-3 rounded-lg text-sm ${testResult.ok ? "bg-green-500/10 border border-green-500/30 text-green-400" : "bg-red-500/10 border border-red-500/30 text-red-400"}`}>
+              <span className="material-symbols-outlined text-sm mt-0.5">{testResult.ok ? "check_circle" : "error"}</span>
+              <span>{testResult.message}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="px-6 py-4 border-t border-border-subtle flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
+          <Button size="sm" onClick={handleSendTestEmail} disabled={testSending || !testAccountId || !testToEmail}>
+            {testSending ? <><span className="material-symbols-outlined text-sm animate-spin mr-1">progress_activity</span>Sending...</> : <><span className="material-symbols-outlined text-sm mr-1">send</span>Send Test</>}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[50vh]"><span className="material-symbols-outlined animate-spin text-text-secondary text-3xl">progress_activity</span></div>}>
+      <SettingsContent />
+    </Suspense>
+  );
+}
+
+function SettingsContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'general' | 'email'>('general');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [showToast, setShowToast] = useState(false);
   const [toastMessage, setToastMessage] = useState("Settings saved successfully");
+  const [toastVariant, setToastVariant] = useState<"success" | "info">("success");
+  const [toastIcon, setToastIcon] = useState("check_circle");
   const [saving, setSaving] = useState(false);
 
   // Telegram state
@@ -76,7 +456,6 @@ export default function SettingsPage() {
   const [connectingLinkedin, setConnectingLinkedin] = useState(false);
   const [linkedinConnections, setLinkedinConnections] = useState<any[]>([]);
   const [loadingConnections, setLoadingConnections] = useState(false);
-  const [searchParams, setSearchParams] = useState<{ linkedin_connected?: string; linkedin_error?: string }>({});
   const [showConnections, setShowConnections] = useState(false);
 
   // Twitter state
@@ -85,6 +464,16 @@ export default function SettingsPage() {
   const [twitterFollowers, setTwitterFollowers] = useState<any[]>([]);
   const [loadingFollowers, setLoadingFollowers] = useState(false);
   const [showTwitterFollowers, setShowTwitterFollowers] = useState(false);
+
+  // Email tab state
+  const [emailAccounts, setEmailAccounts] = useState<EmailAccount[]>([]);
+  const [showEmailModal, setShowEmailModal] = useState(false);
+  const [showTestModal, setShowTestModal] = useState(false);
+  const [selectedStyle, setSelectedStyle] = useState("professional");
+  const [form, setForm] = useState<NewAccountForm>(emptyForm);
+  const [editingAccount, setEditingAccount] = useState<EmailAccount | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<EmailAccount | null>(null);
 
   const fetchSettings = useCallback(async () => {
     try {
@@ -505,7 +894,85 @@ export default function SettingsPage() {
         </div>
       </div>
 
+      {/* Tab Switcher */}
+      <TabSwitcher activeTab={activeTab} onTabChange={setActiveTab} />
+
       <div className="space-y-6 flex-1 pb-20 sm:pb-0">
+        {/* Email Tab Content */}
+        {activeTab === 'email' && (
+          <>
+            <GlassCard>
+              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-lg">mail</span>
+                Email Accounts
+              </h2>
+              <p className="text-xs text-text-secondary mb-4">
+                Connect email accounts for sending outreach and detecting replies.
+              </p>
+              
+              <div className="space-y-3">
+                {/* Add Email Account Button */}
+                <button
+                  onClick={() => setShowEmailModal(true)}
+                  className="w-full flex items-center justify-center gap-2 p-4 rounded-lg border-2 border-dashed border-border-subtle hover:border-primary/50 hover:bg-primary/5 transition-all text-sm text-text-secondary hover:text-primary"
+                >
+                  <span className="material-symbols-outlined">add</span>
+                  Add Email Account
+                </button>
+              </div>
+            </GlassCard>
+
+            <GlassCard>
+              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-secondary text-lg">style</span>
+                Email Template Style
+              </h2>
+              <p className="text-xs text-text-secondary mb-4">
+                Choose the default style for your outreach emails.
+              </p>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {Object.entries(TEMPLATE_STYLES).map(([key, style]) => (
+                  <button
+                    key={key}
+                    onClick={() => setSelectedStyle(key)}
+                    className={`p-4 rounded-lg border text-left transition-all ${
+                      selectedStyle === key
+                        ? 'border-primary bg-primary/10'
+                        : 'border-border-subtle hover:border-primary/50 bg-surface-container/30'
+                    }`}
+                  >
+                    <p className="text-sm font-medium text-text-primary">{style.name}</p>
+                    <p className="text-xs text-text-secondary mt-1">{style.description}</p>
+                  </button>
+                ))}
+              </div>
+            </GlassCard>
+
+            <GlassCard>
+              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-tertiary text-lg">science</span>
+                Test Email Connection
+              </h2>
+              <p className="text-xs text-text-secondary mb-4">
+                Send a test email to verify your SMTP configuration is working correctly.
+              </p>
+              
+              <Button
+                variant="secondary"
+                onClick={() => setShowTestModal(true)}
+                disabled={emailAccounts.length === 0}
+              >
+                <span className="material-symbols-outlined text-sm">send</span>
+                <span className="ml-1">Send Test Email</span>
+              </Button>
+            </GlassCard>
+          </>
+        )}
+
+        {/* General Tab Content */}
+        {activeTab === 'general' && (
+          <>
         {/* Subscription */}
         <Link href="/settings/subscription">
           <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all">
@@ -874,49 +1341,186 @@ export default function SettingsPage() {
           </GlassCard>
         )}
 
-        {/* Twitter/X Connection - Coming Soon */}
-        <GlassCard className="opacity-75">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-semibold flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
-              Twitter/X Connection
-            </h2>
-            <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-tertiary/15 text-tertiary border border-tertiary/30">
-              <span className="material-symbols-outlined text-xs">schedule</span>
-              Coming Soon
-            </span>
-          </div>
+        {/* Twitter/X Connection */}
+        <GlassCard>
+          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+            Twitter/X Connection
+          </h2>
           <p className="text-xs text-text-secondary mb-4">
             Connect your Twitter/X account to import followers and monitor hashtags for potential leads.
           </p>
 
-          <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
-                <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+          {twitterAccount ? (
+            <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+                </div>
+                <div>
+                  <p className="text-sm font-medium">@{twitterAccount.username}</p>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span className="inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#1DA1F2]/15 text-[#1DA1F2] border border-[#1DA1F2]/30">
+                      <span className="material-symbols-outlined text-xs">check_circle</span>
+                      Connected
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-medium text-text-primary">Twitter/X Integration</p>
-                <p className="text-xs text-text-secondary">Import followers and monitor hashtags</p>
-              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleDisconnectTwitter}
+                className="text-red-400 hover:text-red-300 hover:border-red-400/40"
+              >
+                <span className="material-symbols-outlined text-sm">disconnect</span>
+                <span className="hidden sm:inline ml-1">Disconnect</span>
+              </Button>
             </div>
-            <Button
-              size="sm"
-              disabled
-              className="bg-[#1DA1F2]/50 text-white cursor-not-allowed"
-            >
-              <span className="material-symbols-outlined text-sm">schedule</span>
-              <span className="hidden sm:inline ml-1">Coming Soon</span>
-            </Button>
-          </div>
-
-          <div className="mt-4 p-3 rounded-lg bg-surface-container/40 border border-border-subtle">
-            <p className="text-xs text-text-secondary">
-              <span className="material-symbols-outlined text-xs text-info align-middle mr-1">info</span>
-              Twitter/X API integration is currently in development. We're working on making this feature available soon. Stay tuned for updates!
-            </p>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-text-primary">Connect Twitter/X</p>
+                  <p className="text-xs text-text-secondary">Enable Twitter data enrichment</p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                onClick={handleConnectTwitter}
+                disabled={connectingTwitter}
+                className="bg-[#1DA1F2] hover:bg-[#1a8cd8] text-white"
+              >
+                {connectingTwitter ? (
+                  <>
+                    <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                    <span className="hidden sm:inline ml-1">Connecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-sm">link</span>
+                    <span className="hidden sm:inline ml-1">Connect</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
         </GlassCard>
+
+        {/* Twitter Followers */}
+        {twitterAccount && (
+          <GlassCard>
+            <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+              <span className="material-symbols-outlined text-[#1DA1F2] text-lg">group</span>
+              Twitter Followers
+            </h2>
+            <p className="text-xs text-text-secondary mb-4">
+              Import your Twitter followers as leads in your pipeline.
+            </p>
+
+            {!showTwitterFollowers ? (
+              <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                    <span className="material-symbols-outlined text-[#1DA1F2] text-lg">group</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-text-primary">View & Import Followers</p>
+                    <p className="text-xs text-text-secondary">
+                      {twitterFollowers.length > 0 
+                        ? `${twitterFollowers.length} followers available for import`
+                        : 'No followers loaded yet'}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    fetchTwitterFollowers();
+                    setShowTwitterFollowers(true);
+                  }}
+                  disabled={loadingFollowers}
+                  className="bg-[#1DA1F2] hover:bg-[#1a8cd8] text-white"
+                >
+                  {loadingFollowers ? (
+                    <>
+                      <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                      <span className="hidden sm:inline ml-1">Loading...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-sm">visibility</span>
+                      <span className="hidden sm:inline ml-1">View</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium text-text-primary">
+                    {twitterFollowers.length} follower{twitterFollowers.length !== 1 && 's'} found
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => setShowTwitterFollowers(false)}
+                      variant="secondary"
+                    >
+                      <span className="material-symbols-outlined text-sm">close</span>
+                      <span className="hidden sm:inline ml-1">Close</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleImportAllFollowers}
+                      disabled={loadingFollowers || twitterFollowers.length === 0}
+                      className="bg-[#1DA1F2] hover:bg-[#1a8cd8] text-white"
+                    >
+                      {loadingFollowers ? (
+                        <>
+                          <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                          <span className="hidden sm:inline ml-1">Importing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="material-symbols-outlined text-sm">download</span>
+                          <span className="hidden sm:inline ml-1">Import All</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {twitterFollowers.length === 0 ? (
+                  <div className="p-4 text-center rounded-lg border border-border-subtle bg-surface-container/30">
+                    <p className="text-xs text-text-secondary">No followers found</p>
+                  </div>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto space-y-2">
+                    {twitterFollowers.map((follower: any) => (
+                      <div key={follower.id} className="flex items-center gap-3 p-3 rounded-lg border border-border-subtle bg-surface-container/30">
+                        <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
+                          <span className="material-symbols-outlined text-[#1DA1F2] text-sm">person</span>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-text-primary truncate">
+                            @{follower.username}
+                          </p>
+                          <p className="text-xs text-text-secondary truncate">
+                            {follower.name || 'No name available'}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </GlassCard>
+        )}
 
         <GlassCard>
           <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
@@ -958,47 +1562,6 @@ export default function SettingsPage() {
                 value={settings.company}
                 onChange={(e) => update("company", e.target.value)}
                 className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              />
-            </div>
-          </div>
-        </GlassCard>
-
-        {/* AI Agent Settings */}
-        <GlassCard>
-          <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-            <span className="material-symbols-outlined text-secondary-light text-lg">psychology</span>
-            AI Agent Configuration
-          </h2>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Auto-Enrichment</p>
-                <p className="text-xs text-text-secondary">Automatically enrich new leads when they enter the pipeline</p>
-              </div>
-              <Toggle enabled={settings.autoEnrich} onChange={(v) => update("autoEnrich", v)} />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium">Auto-Outreach Drafts</p>
-                <p className="text-xs text-text-secondary">Generate outreach drafts for high-intent leads automatically</p>
-              </div>
-              <Toggle enabled={settings.autoOutreach} onChange={(v) => update("autoOutreach", v)} />
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <p className="text-sm font-medium">Intent Score Threshold</p>
-                  <p className="text-xs text-text-secondary">Minimum score to flag as high-intent</p>
-                </div>
-                <span className="text-sm font-bold text-secondary-light">{settings.intentThreshold}</span>
-              </div>
-              <input
-                type="range"
-                min={50}
-                max={95}
-                value={settings.intentThreshold}
-                onChange={(e) => update("intentThreshold", Number(e.target.value))}
-                className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
               />
             </div>
           </div>
@@ -1237,7 +1800,101 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
+          </>
+        )}
       </div>
+
+      {/* Modals */}
+      <EmailAccountModal
+        isOpen={showEmailModal}
+        onClose={() => {
+          setShowEmailModal(false);
+          setEditingAccount(null);
+          setForm(emptyForm);
+        }}
+        editingAccount={editingAccount}
+        form={form}
+        setForm={setForm}
+        onAdd={async () => {
+          if (!form.email) return;
+          setAdding(true);
+          try {
+            const res = await fetch("/api/email-accounts", {
+              method: editingAccount ? "PUT" : "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: editingAccount?.id,
+                email: form.email,
+                provider: form.provider,
+                smtpHost: form.smtpHost || undefined,
+                smtpPort: form.smtpPort ? Number(form.smtpPort) : undefined,
+                smtpUser: form.smtpUser || undefined,
+                smtpPass: form.smtpPass || undefined,
+                imapHost: form.imapHost || undefined,
+                imapPort: form.imapPort ? Number(form.imapPort) : undefined,
+                imapUser: form.imapUser || undefined,
+                imapPass: form.imapPass || undefined,
+              }),
+            });
+            if (res.ok) {
+              setToastMessage(editingAccount ? "Email account updated" : "Email account added");
+              setShowToast(true);
+              setForm(emptyForm);
+              setShowEmailModal(false);
+              setEditingAccount(null);
+              // Refresh accounts
+              const accountsRes = await fetch("/api/email-accounts");
+              if (accountsRes.ok) {
+                const data = await accountsRes.json();
+                setEmailAccounts(Array.isArray(data) ? data : data.accounts ?? []);
+              }
+            }
+          } catch {
+            setToastMessage("Failed to save email account");
+            setShowToast(true);
+          } finally {
+            setAdding(false);
+          }
+        }}
+        adding={adding}
+        showToast={(msg, variant, icon) => {
+          setToastMessage(msg);
+          setToastVariant(variant);
+          setToastIcon(icon);
+          setShowToast(true);
+        }}
+      />
+
+      <TestEmailModal
+        isOpen={showTestModal}
+        onClose={() => setShowTestModal(false)}
+        accounts={emailAccounts}
+      />
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          try {
+            const res = await fetch(`/api/email-accounts?id=${encodeURIComponent(deleteTarget.id)}`, { method: "DELETE" });
+            if (res.ok) {
+              setToastMessage("Email account removed");
+              setShowToast(true);
+              setEmailAccounts((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+            }
+          } catch {
+            setToastMessage("Failed to remove email account");
+            setShowToast(true);
+          } finally {
+            setDeleteTarget(null);
+          }
+        }}
+        title="Delete Email Account"
+        message={`Are you sure you want to delete ${deleteTarget?.email}? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+      />
       <HelpPanel isOpen={showHelpPanel} onClose={() => setShowHelpPanel(false)} />
     </div>
   );
