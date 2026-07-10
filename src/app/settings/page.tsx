@@ -42,7 +42,7 @@ interface Settings {
   highIntentTarget: number;
   enrichmentRateTarget: number;
   pushNotifications: boolean;
-  darkMode: boolean;
+  darkMode: string;
   notifyEmailReply: boolean;
   notifyPositiveReply: boolean;
   notifyNegativeReply: boolean;
@@ -110,7 +110,7 @@ const defaultSettings: Settings = {
   highIntentTarget: 50,
   enrichmentRateTarget: 80,
   pushNotifications: true,
-  darkMode: true,
+  darkMode: "true",
   notifyEmailReply: true,
   notifyPositiveReply: true,
   notifyNegativeReply: false,
@@ -1390,6 +1390,25 @@ function SettingsContent() {
                   update('notifyEmailReply', v);
                   update('notifyPositiveReply', v);
                   update('notifySequenceComplete', v);
+                }} />
+              </div>
+            </GlassCard>
+
+            {/* Theme */}
+            <GlassCard>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-primary">dark_mode</span>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">Dark Mode</p>
+                    <p className="text-xs text-text-secondary">Toggle between dark and light theme</p>
+                  </div>
+                </div>
+                <Toggle enabled={settings.darkMode !== 'false'} onChange={(v) => {
+                  update('darkMode', String(v));
+                  document.documentElement.classList.toggle('light', !v);
                 }} />
               </div>
             </GlassCard>
