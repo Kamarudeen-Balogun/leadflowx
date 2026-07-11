@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
+import { AuthLoadingOverlay } from '@/components/ui/AuthLoadingOverlay';
+import { toggleTheme, getThemePreference } from '@/components/ui/ThemeProvider';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -21,17 +23,15 @@ export default function SignupPage() {
   const [dark, setDark] = useState(true);
 
   useEffect(() => {
-    const saved = localStorage.getItem('theme');
-    const isDark = saved ? saved === 'dark' : true;
+    // Sync with the theme already set by the blocking script
+    const isDark = getThemePreference();
     setDark(isDark);
-    document.documentElement.classList.toggle('light', !isDark);
   }, []);
 
-  const toggleTheme = () => {
+  const handleToggleTheme = () => {
     const next = !dark;
     setDark(next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-    document.documentElement.classList.toggle('light', !next);
+    toggleTheme(next);
   };
 
   const handleSignup = async (e: React.FormEvent) => {
@@ -120,40 +120,11 @@ export default function SignupPage() {
   return (
     <div className="min-h-screen flex flex-col bg-bg-deep px-4">
       {/* Loading Overlay */}
-      {(loading || googleLoading) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg-deep/80 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-4">
-            {/* Animated Logo */}
-            <div className="relative">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-primary-light animate-pulse flex items-center justify-center">
-                <img src="/logo.svg" alt="LeadFlowX" className="w-10 h-10 animate-bounce" />
-              </div>
-              {/* Orbiting dots */}
-              <div className="absolute inset-0 animate-spin-slow">
-                <div className="absolute -top-1 left-1/2 w-2 h-2 rounded-full bg-primary" />
-              </div>
-              <div className="absolute inset-0 animate-spin-slow" style={{ animationDelay: '-0.5s' }}>
-                <div className="absolute -bottom-1 left-1/2 w-2 h-2 rounded-full bg-primary-light" />
-              </div>
-            </div>
-            {/* Loading text with dots animation */}
-            <div className="flex items-center gap-1">
-              <span className="text-text-primary font-medium">
-                {googleLoading ? 'Connecting to Google' : 'Creating account'}
-              </span>
-              <span className="flex">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary mx-0.5 animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-primary mx-0.5 animate-bounce" style={{ animationDelay: '150ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-primary mx-0.5 animate-bounce" style={{ animationDelay: '300ms' }} />
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+      <AuthLoadingOverlay isLoading={loading || googleLoading} message={googleLoading ? "Connecting to Google" : "Creating account"} />
 
       {/* Theme toggle */}
       <div className="flex justify-end pt-4 pr-4 sm:pr-8">
-        <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors text-text-secondary" title="Toggle theme">
+        <button onClick={handleToggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors text-text-secondary" title="Toggle theme">
           <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
         </button>
       </div>
@@ -240,48 +211,58 @@ export default function SignupPage() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Password</label>
-              <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min 8 characters"
-                  required
-                  minLength={8}
-                  className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 pr-10 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary transition-colors"
-                  tabIndex={-1}
-                >
-                  <span className="material-symbols-outlined text-lg">{showPassword ? 'visibility_off' : 'visibility'}</span>
-                </button>
-              </div>
-              <div className="mt-2">
-                <PasswordStrengthBar password={password} />
-              </div>
-            </div>
+             <div>
+               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Password</label>
+               <div className="relative">
+                 <input
+                   type={showPassword ? "text" : "password"}
+                   value={password}
+                   onChange={(e) => setPassword(e.target.value)}
+                   placeholder="Min 8 characters"
+                   required
+                   minLength={8}
+                   className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 pr-10 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 transition-all"
+                 />
+                 <button
+                   type="button"
+                   onClick={() => setShowPassword(!showPassword)}
+                   className="absolute right-3 inset-y-0 my-auto h-6 w-6 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors rounded"
+                   tabIndex={-1}
+                 >
+                   <span className="material-symbols-outlined text-lg">{showPassword ? 'visibility_off' : 'visibility'}</span>
+                 </button>
+               </div>
+               <div className="mt-2">
+                 <PasswordStrengthBar password={password} />
+               </div>
+             </div>
 
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Confirm Password</label>
-              <input
-                type={showPassword ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Re-enter your password"
-                required
-                className={`w-full bg-bg-deep border rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container ${
-                  confirmPassword && password !== confirmPassword ? 'border-red-500/50' : 'border-border-subtle'
-                }`}
-              />
-              {confirmPassword && password !== confirmPassword && (
-                <p className="text-xs text-red-400 mt-1">Passwords do not match</p>
-              )}
-            </div>
+             <div>
+               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Confirm Password</label>
+               <div className="relative">
+                 <input
+                   type={showPassword ? "text" : "password"}
+                   value={confirmPassword}
+                   onChange={(e) => setConfirmPassword(e.target.value)}
+                   placeholder="Re-enter your password"
+                   required
+                   className={`w-full bg-bg-deep border rounded-lg px-3 py-2.5 pr-10 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 transition-all ${
+                     confirmPassword && password !== confirmPassword ? 'border-red-500/50' : 'border-border-subtle'
+                   }`}
+                 />
+                 <button
+                   type="button"
+                   onClick={() => setShowPassword(!showPassword)}
+                   className="absolute right-3 inset-y-0 my-auto h-6 w-6 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors rounded"
+                   tabIndex={-1}
+                 >
+                   <span className="material-symbols-outlined text-lg">{showPassword ? 'visibility_off' : 'visibility'}</span>
+                 </button>
+               </div>
+               {confirmPassword && password !== confirmPassword && (
+                 <p className="text-xs text-red-400 mt-1">Passwords do not match</p>
+               )}
+             </div>
 
             <label className="flex items-start gap-2 cursor-pointer">
               <input

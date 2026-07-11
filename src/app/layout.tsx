@@ -22,7 +22,29 @@ export const metadata: Metadata = {
     icon: "/favicon.svg",
     apple: "/logo.svg",
   },
+  // Google AdSense verification
+  other: {
+    "google-adsense-account": "ca-pub-1342701472288552",
+  },
 };
+
+// Blocking script to prevent theme flash on initial load
+// This runs before React hydrates, ensuring correct theme immediately
+const themeScript = `
+(function() {
+  try {
+    const saved = localStorage.getItem('theme');
+    const isDark = saved ? saved === 'dark' : true;
+    if (!isDark) {
+      document.documentElement.classList.add('light');
+    } else {
+      document.documentElement.classList.remove('light');
+    }
+  } catch (e) {
+    // Default to dark if localStorage is unavailable
+  }
+})();
+`;
 
 export default function RootLayout({
   children,
@@ -30,8 +52,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* Blocking script for instant theme application - prevents flash */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

@@ -11,6 +11,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
+import { toggleTheme } from "@/components/ui/ThemeProvider";
 
 // ── Auto Save Indicator Component ────────────────────────────────────────────
 
@@ -143,7 +144,7 @@ function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 
         <div className="relative inline-flex items-center bg-surface-container/80 backdrop-blur-md rounded-2xl p-1.5 border border-border-subtle shadow-lg shadow-surface-container/20 overflow-hidden">
           {/* Animated active tab indicator */}
           <div 
-            className={`absolute top-1.5 bottom-1.5 rounded-xl bg-gradient-to-r from-primary to-primary/90 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] shadow-lg shadow-primary/40 ${
+            className={`absolute top-1.5 bottom-1.5 rounded-xl bg-primary transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] shadow-lg shadow-primary/40 ${
               activeTab === 'general' 
                 ? `left-1.5 w-[calc(${tabWidth}-8px)]` 
                 : activeTab === 'email'
@@ -171,7 +172,7 @@ function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 
                 <span className={`material-symbols-outlined text-base sm:text-lg transition-colors duration-300 ${isActive ? 'text-white/90' : 'text-current'}`}>
                   {tab.icon}
                 </span>
-                <span className="truncate">{tab.label}</span>
+                <span className="truncate max-w-[80px] sm:max-w-none">{tab.label}</span>
               </button>
             );
           })}
@@ -1050,7 +1051,7 @@ function SettingsContent() {
           enrichmentRateTarget: data.enrichmentRateTarget ?? defaultSettings.enrichmentRateTarget,
           pushNotifications: data.pushNotifications ?? defaultSettings.pushNotifications,
           darkMode: data.darkMode ?? defaultSettings.darkMode,
-          notifyEmailReply: data.notifyEmailReply ?? defaultSettings.notifyEmailReply,
+          notifyEmailReply: data.notifyEmailReply === 'true' || data.notifyEmailReply === true,
           notifyPositiveReply: data.notifyPositiveReply ?? defaultSettings.notifyPositiveReply,
           notifyNegativeReply: data.notifyNegativeReply ?? defaultSettings.notifyNegativeReply,
           notifySequenceComplete: data.notifySequenceComplete ?? defaultSettings.notifySequenceComplete,
@@ -1494,7 +1495,7 @@ function SettingsContent() {
       </div>
 
       {/* Tab Switcher */}
-      <TabSwitcher activeTab={activeTab} onTabChange={setActiveTab} showTemplatesTab={userRole === 'admin' || userRole === 'owner'} />
+      <TabSwitcher activeTab={activeTab} onTabChange={setActiveTab} showTemplatesTab={userRole === 'admin'} />
 
       <div className="space-y-6">
         {/* General Tab */}
@@ -1864,7 +1865,7 @@ function SettingsContent() {
                 </div>
                 <Toggle enabled={settings.darkMode !== 'false'} onChange={(v) => {
                   update('darkMode', String(v));
-                  document.documentElement.classList.toggle('light', !v);
+                  toggleTheme(v);
                 }} />
               </div>
             </GlassCard>

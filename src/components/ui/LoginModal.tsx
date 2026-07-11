@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ForgotPasswordModal } from './ForgotPasswordModal';
 import { Toast } from './Toast';
+import { AuthLoadingOverlay } from './AuthLoadingOverlay';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [showToast, setShowToast] = useState<{ message: string; variant: "success" | "info"; icon: string } | null>(null);
 
   if (!isOpen) return null;
@@ -62,6 +64,10 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      
+      {/* Loading Overlay */}
+      <AuthLoadingOverlay isLoading={loading} message="Signing in" />
+      
       <div className={`relative w-full max-w-md glass-card p-6 border-border-subtle shadow-2xl animate-scale-in transition-opacity ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold">Welcome back</h2>
@@ -127,17 +133,27 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
               className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
             />
           </div>
-          <div>
-            <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-            />
-          </div>
+           <div>
+             <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Password</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 pr-10 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 inset-y-0 my-auto h-6 w-6 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors rounded"
+                  tabIndex={-1}
+                >
+                  <span className="material-symbols-outlined text-lg">{showPassword ? 'visibility_off' : 'visibility'}</span>
+                </button>
+              </div>
+           </div>
           <div className="text-right">
             <button type="button" onClick={() => setShowForgot(true)} className="text-xs text-primary hover:text-primary-light font-medium">
               Forgot password?

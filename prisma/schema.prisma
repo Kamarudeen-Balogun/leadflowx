@@ -4,6 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 // ── Auth & Organization ─────────────────────────────────────────────────────
@@ -31,16 +32,19 @@ model Organization {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-    users           User[]
-    leads           Lead[]
-    campaigns       Campaign[]
-    socialAccounts  SocialAccount[]
-    workflows       Workflow[]
-    customerStatuses CustomerStatus[]
-    leadTags        LeadTag[]
-    emailTemplates  EmailTemplate[]
+  users           User[]
+  leads           Lead[]
+  campaigns       Campaign[]
+  socialAccounts  SocialAccount[]
+  workflows       Workflow[]
+  customerStatuses CustomerStatus[]
+  leadTags        LeadTag[]
+  emailTemplates  EmailTemplate[]
+  credits         Credit[]
+  adCredits       AdCredit[]
+  creditConsumptions CreditConsumption[]
 
-    @@map("organizations")
+  @@map("organizations")
 }
 
 model User {
@@ -689,4 +693,54 @@ model EmailTemplate {
   @@index([segment])
   @@index([isActive])
   @@map("email_templates")
+}
+
+// ── Credit System ──────────────────────────────────────────────────────────────
+
+model Credit {
+  id             String   @id @default(cuid())
+  organizationId String   @unique
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  credits        Float    @default(0)
+  lastUpdated    DateTime @updatedAt
+  createdAt      DateTime @default(now())
+
+  adCredits       AdCredit[]
+  creditConsumptions CreditConsumption[]
+
+  @@index([organizationId])
+  @@map("credits")
+}
+
+model AdCredit {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  creditId       String
+  credit         Credit       @relation(fields: [creditId], references: [id], onDelete: Cascade)
+  adViews        Int      @default(0)
+  creditsEarned  Float    @default(0)
+  adPlatform     String   @default("unknown")
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([createdAt])
+  @@map("ad_credits")
+}
+
+model CreditConsumption {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  creditId       String
+  credit         Credit       @relation(fields: [creditId], references: [id], onDelete: Cascade)
+  actionType     String
+  creditsConsumed Float
+  details        String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([actionType])
+  @@index([createdAt])
+  @@map("credit_consumption")
 }

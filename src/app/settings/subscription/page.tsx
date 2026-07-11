@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
+import { AdModal, AdNotification } from '@/components/AdModal';
 
 const plans = [
   {
     name: 'Free Trial',
     price: '$0',
-    period: '14 days',
+    period: '7 days',
     features: ['50 leads/month', '1 email account', 'AI enrichment & scoring', 'Email sequences', 'No sub-accounts'],
     plan: 'free',
   },
@@ -31,11 +32,68 @@ const plans = [
   },
 ];
 
+// Credit costs for different actions
+const CREDIT_COSTS = {
+  GET_LEADS: 1,
+  ENRICH_LEAD: 5,
+  SEND_EMAIL: 2,
+  SEND_SEQUENCE: 3,
+  CREATE_LEAD: 1,
+  WEB_CRAWL: 10,
+  AI_SCORING: 3,
+  EMAIL_ANALYSIS: 2,
+  WORKFLOW_RUN: 5,
+  API_CALL: 1,
+  BULK_ENRICH: 50,
+  SEND_EMAIL_VIA_WORKFLOW: 2,
+  ENRICH_LEAD_VIA_API: 5,
+  BULK_SEND_EMAIL: 10,
+  AI_RESEARCH: 15,
+  EXPORT_LEADS: 3,
+  DUPLICATE_CHECK: 1,
+  LEAD_SCORING: 2,
+  TAG_LEAD: 1,
+  UPDATE_LEAD_STATUS: 1,
+  CREATE_CAMPAIGN: 10,
+  SEND_INVITE: 2,
+  MANAGE_TEAM: 5,
+  VIEW_ANALYTICS: 1,
+  GENERATE_REPORT: 5,
+  SCHEDULE_EMAIL: 1,
+  CREATE_TEMPLATE: 2,
+  USE_AI_DRAFT: 3,
+  ANALYZE_SENTIMENT: 2,
+  TRACK_ENGAGEMENT: 1,
+  MANAGE_PIPELINE: 5,
+  IMPORT_LEADS: 10,
+  EXPORT_PIPELINE: 5,
+  BULK_UPDATE_LEADS: 20,
+  CREATE_SEQUENCE: 5,
+  RUN_AUTOMATION: 3,
+  INTEGRATION_WEBHOOK: 2,
+  API_RATE_LIMIT_EXCEEDED: 100,
+};
+
+// Ad credit rates
+const AD_CREDIT_RATES = {
+  ADSENSE: 0.5,
+  PROPELLER: 0.3,
+  ADTHOR: 0.4,
+  CUSTOM: 0.25,
+};
+
 export default function SubscriptionPage() {
   const router = useRouter();
   const [currentPlan, setCurrentPlan] = useState('free');
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [credits, setCredits] = useState(0);
+  const [watchingAd, setWatchingAd] = useState(false);
+  const [adPlatform, setAdPlatform] = useState<'ADSENSE' | 'PROPELLER' | 'APPOLOVIN'>('ADSENSE');
+  const [showAdModal, setShowAdModal] = useState(false);
+  const [showLowCreditsNotification, setShowLowCreditsNotification] = useState(false);
+  const [creditsNeeded, setCreditsNeeded] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -50,11 +108,34 @@ export default function SubscriptionPage() {
           if (data) {
             setCurrentPlan((data as any).organizations?.plan || 'free');
             setTrialEndsAt((data as any).organizations?.trialEndsAt || null);
+            setIsAdmin((data as any).role === 'admin');
           }
           setLoading(false);
         });
     });
   }, [router]);
+
+  // Fetch credits on mount
+  useEffect(() => {
+    const fetchCredits = async () => {
+      try {
+        const res = await fetch('/api/credits');
+        if (res.ok) {
+          const data = await res.json();
+          setCredits(data.credits || 0);
+          
+          // Check if we should show low credits notification
+          if (data.credits < 10 && currentPlan === 'free') {
+            setCreditsNeeded(10 - data.credits);
+            setShowLowCreditsNotification(true);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch credits:', err);
+      }
+    };
+    fetchCredits();
+  }, [currentPlan]);
 
   if (loading) {
     return (
@@ -66,8 +147,115 @@ export default function SubscriptionPage() {
 
   const trialDaysLeft = trialEndsAt ? Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
 
+  const handleWatchAd = async () => {
+    setWatchingAd(true);
+    try {
+      const res = await fetch('/api/ads/watch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ adPlatform }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCredits(data.credits || 0);
+        setShowLowCreditsNotification(false);
+        alert(data.message || 'Thanks for watching the ad! Credits added to your account.');
+      }
+    } catch (err) {
+      console.error('Failed to watch ad:', err);
+      alert('Failed to process ad view. Please try again.');
+    } finally {
+      setWatchingAd(false);
+    }
+  };
+
+  const handleAdComplete = async (rewardAmount: number) => {
+    // Update credits after ad is watched
+    setCredits((prev) => prev + rewardAmount);
+    setShowLowCreditsNotification(false);
+    setShowAdModal(false);
+  };
+
+  // Admin view - unlimited access
+  if (isAdmin) {
+    return (
+      <div className="max-w-4xl mx-auto animate-fade-in">
+        <div className="mb-6">
+          <h1 className="text-headline-xl font-bold tracking-tight">Subscription</h1>
+          <p className="text-text-secondary text-sm mt-1">Manage your plan and billing</p>
+        </div>
+
+        {/* Admin Unlimited Access Card */}
+        <GlassCard className="mb-6 bg-gradient-to-br from-tertiary/20 to-tertiary/10 border-tertiary/30">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-tertiary/20 flex items-center justify-center flex-shrink-0">
+              <span className="material-symbols-outlined text-tertiary text-3xl">admin_panel_settings</span>
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <p className="text-xs text-tertiary uppercase tracking-wider font-semibold">Admin Account</p>
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-tertiary/20 text-tertiary">
+                  <span className="material-symbols-outlined text-xs">verified</span>
+                  Unlimited Access
+                </span>
+              </div>
+              <p className="text-2xl font-bold mt-1">Unlimited Plan</p>
+              <p className="text-sm text-text-secondary mt-1">
+                As an admin, you have full access to all features without any limits or subscription requirements.
+              </p>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* Admin Features */}
+        <GlassCard className="mb-6">
+          <h3 className="text-sm font-semibold mb-4 flex items-center gap-2">
+            <span className="material-symbols-outlined text-tertiary text-lg">stars</span>
+            Admin Benefits
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {[
+              { icon: 'all_inclusive', title: 'Unlimited Credits', desc: 'No credit consumption for any action' },
+              { icon: 'bolt', title: 'Priority Processing', desc: 'Faster AI enrichment and scoring' },
+              { icon: 'lock_open', title: 'Full Access', desc: 'All features unlocked' },
+              { icon: 'payments', title: 'No Payment Required', desc: 'Free forever for admin users' },
+            ].map((benefit) => (
+              <div key={benefit.title} className="flex items-start gap-3 p-3 rounded-lg bg-surface-container/50 border border-border-subtle">
+                <div className="w-10 h-10 rounded-lg bg-tertiary/10 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-tertiary">{benefit.icon}</span>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">{benefit.title}</p>
+                  <p className="text-xs text-text-secondary">{benefit.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+
+        <p className="text-xs text-text-secondary text-center mt-6">
+          Admin accounts are for platform administrators only. Contact support if you need to change your role.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto animate-fade-in">
+      <AdModal
+        isOpen={showAdModal}
+        onClose={() => setShowAdModal(false)}
+        onAdComplete={handleAdComplete}
+        rewardAmount={0.5}
+      />
+      
+      <AdNotification
+        isOpen={showLowCreditsNotification}
+        onClose={() => setShowLowCreditsNotification(false)}
+        creditsNeeded={creditsNeeded}
+        onWatchAd={() => setShowAdModal(true)}
+      />
+
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">Subscription</h1>
         <p className="text-text-secondary text-sm mt-1">Manage your plan and billing</p>
@@ -92,6 +280,68 @@ export default function SubscriptionPage() {
             )}
           </div>
         </div>
+      </GlassCard>
+
+      {/* Credit Balance Card */}
+      <GlassCard className="mb-6 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Credit Balance</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-3xl font-bold text-text-primary">{credits.toFixed(2)}</span>
+              <span className="text-sm text-text-secondary">credits</span>
+            </div>
+            <p className="text-xs text-text-secondary mt-2">
+              {currentPlan === 'free' && trialDaysLeft === 0 
+                ? 'Watch ads to earn credits for continued use' 
+                : 'Credits are used for various actions in your account'}
+            </p>
+          </div>
+          <div className="text-right">
+            <Button 
+              onClick={() => setShowAdModal(true)} 
+              disabled={watchingAd || currentPlan !== 'free'}
+              className="w-full"
+            >
+              {watchingAd ? (
+                <><span className="material-symbols-outlined text-sm animate-spin">progress_activity</span> Watching...</>
+              ) : (
+                <><span className="material-symbols-outlined text-sm">play_circle</span> Watch Ad</>
+              )}
+            </Button>
+            <p className="text-[10px] text-text-secondary mt-2">
+              Earn {AD_CREDIT_RATES[adPlatform as keyof typeof AD_CREDIT_RATES]} credits per view
+            </p>
+          </div>
+        </div>
+      </GlassCard>
+
+      {/* Credit Costs Info - Collapsible */}
+      <GlassCard className="mb-6">
+        <details className="group">
+          <summary className="list-none cursor-pointer">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-lg">account_balance_wallet</span>
+                Credit Costs
+              </h3>
+              <span className="material-symbols-outlined text-text-secondary transition-transform duration-200 group-open:rotate-180">
+                expand_more
+              </span>
+            </div>
+          </summary>
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {Object.entries(CREDIT_COSTS).map(([action, cost]) => (
+              <div key={action} className="p-3 rounded-lg bg-surface-container/50 border border-border-subtle">
+                <p className="text-[10px] text-text-secondary uppercase font-semibold">{action.replace(/_/g, ' ')}</p>
+                <p className="text-sm font-bold text-text-primary mt-1">{cost} credits</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] text-text-secondary mt-3">
+            * Credits are consumed based on your actions. Big/important actions consume more credits.
+          </p>
+        </details>
       </GlassCard>
 
       {/* Plans */}

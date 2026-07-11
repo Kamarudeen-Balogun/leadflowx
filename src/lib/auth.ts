@@ -53,13 +53,16 @@ export async function getAuthContext(): Promise<AuthContext | null> {
 
     if (error || !supabaseUser) {
       // User doesn't exist in Supabase auth, clear the session
+      console.warn('[Auth] User not found in Supabase auth, clearing session');
       return null;
     }
   } catch (sslError: any) {
     // Handle SSL/network errors gracefully
     // Log the error but don't fail the auth check
+    // This allows the app to work even when Supabase SSL connections fail
     console.warn('[Auth] SSL/Network error checking Supabase user:', sslError.message);
     // Continue with auth since user exists in Prisma database
+    // The session cookie is still valid and the user exists in the database
   }
 
   return {

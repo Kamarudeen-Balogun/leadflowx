@@ -11,6 +11,7 @@ interface Notification {
   leadId: string | null;
   read: boolean;
   createdAt: string;
+  data?: string | null;
 }
 
 interface NotificationPanelProps {
@@ -43,33 +44,75 @@ const typeIcons: Record<string, string> = {
   telegram: "telegram",
   twitter: "group",
   linkedin: "work",
+  credits_low: "account_balance_wallet",
+  credits_added: "add_circle",
+  subscription: "card_membership",
+  ad_watched: "play_circle",
+  reminder: "notifications_active",
 };
 
 const typeColors: Record<string, string> = {
-   unsubscribe: "bg-error/15 text-error",
-   intent: "bg-success/15 text-success",
-   high_intent: "bg-success/15 text-success",
-   enrichment: "bg-ai-purple/15 text-ai-purple-light",
-   outreach: "bg-primary/15 text-primary-light",
-   system: "bg-surface-container-highest text-text-secondary",
-   error: "bg-error/15 text-error",
-   reply_positive: "bg-success/15 text-success",
-   reply_negative: "bg-error/15 text-error",
-   reply_questions: "bg-warning/15 text-warning",
-   reply_received: "bg-primary/15 text-primary-light",
-   duplicate_rejected: "bg-error/15 text-error",
-   duplicate_merged: "bg-warning/15 text-warning",
-   new_lead: "bg-success/15 text-success",
-   workflow: "bg-ai-purple/15 text-ai-purple-light",
-   email_sent: "bg-primary/15 text-primary-light",
-   email_failed: "bg-error/15 text-error",
-   lead_scored: "bg-ai-purple/15 text-ai-purple-light",
-   lead_enriched: "bg-ai-purple/15 text-ai-purple-light",
-   draft_ready: "bg-success/15 text-success",
-   telegram: "bg-primary/15 text-primary-light",
-   twitter: "bg-primary/15 text-primary-light",
-   linkedin: "bg-primary/15 text-primary-light",
- };
+  unsubscribe: "bg-error/15 text-error",
+  intent: "bg-success/15 text-success",
+  high_intent: "bg-success/15 text-success",
+  enrichment: "bg-ai-purple/15 text-ai-purple-light",
+  outreach: "bg-primary/15 text-primary-light",
+  system: "bg-surface-container-highest text-text-secondary",
+  error: "bg-error/15 text-error",
+  reply_positive: "bg-success/15 text-success",
+  reply_negative: "bg-error/15 text-error",
+  reply_questions: "bg-warning/15 text-warning",
+  reply_received: "bg-primary/15 text-primary-light",
+  duplicate_rejected: "bg-error/15 text-error",
+  duplicate_merged: "bg-warning/15 text-warning",
+  new_lead: "bg-success/15 text-success",
+  workflow: "bg-ai-purple/15 text-ai-purple-light",
+  email_sent: "bg-primary/15 text-primary-light",
+  email_failed: "bg-error/15 text-error",
+  lead_scored: "bg-ai-purple/15 text-ai-purple-light",
+  lead_enriched: "bg-ai-purple/15 text-ai-purple-light",
+  draft_ready: "bg-success/15 text-success",
+  telegram: "bg-primary/15 text-primary-light",
+  twitter: "bg-primary/15 text-primary-light",
+  linkedin: "bg-primary/15 text-primary-light",
+  credits_low: "bg-warning/15 text-warning",
+  credits_added: "bg-success/15 text-success",
+  subscription: "bg-primary/15 text-primary-light",
+  ad_watched: "bg-success/15 text-success",
+  reminder: "bg-warning/15 text-warning",
+};
+
+// Map notification types to their destination routes
+const typeRoutes: Record<string, string> = {
+  unsubscribe: "/settings",
+  intent: "/pipeline",
+  enrichment: "/pipeline",
+  outreach: "/pipeline",
+  high_intent: "/pipeline",
+  system: "/settings",
+  error: "/settings",
+  reply_positive: "/pipeline",
+  reply_negative: "/pipeline",
+  reply_questions: "/pipeline",
+  reply_received: "/pipeline",
+  duplicate_rejected: "/pipeline?showDuplicates=true",
+  duplicate_merged: "/pipeline?showDuplicates=true",
+  new_lead: "/pipeline",
+  workflow: "/workflows",
+  email_sent: "/pipeline",
+  email_failed: "/pipeline",
+  lead_scored: "/pipeline",
+  lead_enriched: "/pipeline",
+  draft_ready: "/pipeline",
+  telegram: "/settings",
+  twitter: "/settings",
+  linkedin: "/settings",
+  credits_low: "/settings/subscription",
+  credits_added: "/settings/subscription",
+  subscription: "/settings/subscription",
+  ad_watched: "/settings/subscription",
+  reminder: "/pipeline",
+};
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -87,6 +130,7 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -108,7 +152,7 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
     if (isOpen) fetchNotifications();
   }, [isOpen, fetchNotifications]);
 
-  // Poll every 30 seconds when panel is open (less frequent to avoid scroll jank)
+  // Poll every 30 seconds when panel is open
   useEffect(() => {
     if (!isOpen) return;
     const interval = setInterval(fetchNotifications, 30000);
@@ -135,20 +179,46 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
     fetchNotifications();
   };
 
+  const deleteNotification = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDeletingId(id);
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        setNotifications(prev => prev.filter(n => n.id !== id));
+        setUnreadCount(prev => Math.max(0, prev - 1));
+      }
+    } catch (err) {
+      console.error("Failed to delete notification:", err);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleClick = async (notif: Notification) => {
     if (!notif.read) {
       await markRead(notif.id);
     }
-    // Handle duplicate notifications - redirect to pipeline with duplicates modal open
-    if (notif.type === "duplicate_rejected" || notif.type === "duplicate_merged") {
-      router.push("/pipeline?showDuplicates=true");
-      onClose();
-      return;
-    }
+    
+    // Determine the route based on notification type
+    let route = typeRoutes[notif.type] || "/pipeline";
+    
+    // If there's a leadId, go to the lead page
     if (notif.leadId) {
-      router.push(`/leads/${notif.leadId}`);
-      onClose();
+      route = `/leads/${notif.leadId}`;
     }
+    
+    // Special handling for duplicate notifications
+    if (notif.type === "duplicate_rejected" || notif.type === "duplicate_merged") {
+      route = "/pipeline?showDuplicates=true";
+    }
+    
+    router.push(route);
+    onClose();
   };
 
   if (!isOpen) return null;
@@ -167,12 +237,14 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
             )}
           </div>
           <div className="flex items-center gap-2">
-            <button
-              className="text-xs text-text-secondary hover:text-primary transition-colors cursor-pointer"
-              onClick={markAllRead}
-            >
-              Mark all read
-            </button>
+            {unreadCount > 0 && (
+              <button
+                className="text-xs text-text-secondary hover:text-primary transition-colors cursor-pointer"
+                onClick={markAllRead}
+              >
+                Mark all read
+              </button>
+            )}
             <button
               className="p-1 rounded-lg hover:bg-surface-container text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
               onClick={onClose}
@@ -184,14 +256,21 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
         </div>
         <div className="max-h-80 overflow-y-auto" style={{ scrollBehavior: "smooth" }}>
           {loading && notifications.length === 0 ? (
-            <div className="p-8 text-center text-text-secondary text-sm">Loading...</div>
+            <div className="p-8 text-center">
+              <span className="material-symbols-outlined text-2xl text-text-secondary animate-spin">progress_activity</span>
+              <p className="text-sm text-text-secondary mt-2">Loading...</p>
+            </div>
           ) : notifications.length === 0 ? (
-            <div className="p-8 text-center text-text-secondary text-sm">No notifications yet</div>
+            <div className="p-8 text-center">
+              <span className="material-symbols-outlined text-3xl text-text-secondary/50">notifications_off</span>
+              <p className="text-sm text-text-secondary mt-2">No notifications yet</p>
+              <p className="text-xs text-text-secondary/60 mt-1">You'll see updates here</p>
+            </div>
           ) : (
             notifications.map((notif, i) => (
               <div
                 key={notif.id}
-                className={`p-4 border-b border-border-subtle/50 hover:bg-primary/5 transition-colors cursor-pointer animate-slide-up ${
+                className={`group p-4 border-b border-border-subtle/50 hover:bg-primary/5 transition-colors cursor-pointer animate-slide-up ${
                   !notif.read ? "bg-primary/[0.03]" : ""
                 }`}
                 style={{ animationDelay: `${i * 50}ms`, animationFillMode: "backwards" }}
@@ -207,13 +286,42 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
                       {!notif.read && <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 animate-pulse" />}
                     </div>
                     <p className="text-xs text-text-secondary mt-0.5 line-clamp-2">{notif.message}</p>
-                    <p className="text-xs text-text-secondary/60 mt-1">{timeAgo(notif.createdAt)}</p>
+                    <div className="flex items-center justify-between mt-1">
+                      <p className="text-xs text-text-secondary/60">{timeAgo(notif.createdAt)}</p>
+                      <button
+                        className={`opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-error/20 text-text-secondary hover:text-error transition-all ${
+                          deletingId === notif.id ? "opacity-100" : ""
+                        }`}
+                        onClick={(e) => deleteNotification(notif.id, e)}
+                        title="Delete notification"
+                        disabled={deletingId === notif.id}
+                      >
+                        <span className={`material-symbols-outlined text-sm ${deletingId === notif.id ? "animate-spin" : ""}`}>
+                          {deletingId === notif.id ? "progress_activity" : "delete"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
             ))
           )}
         </div>
+        
+        {/* Footer with quick actions */}
+        {notifications.length > 0 && (
+          <div className="p-3 border-t border-border-subtle bg-surface-container/50">
+            <button
+              className="w-full text-xs text-text-secondary hover:text-primary transition-colors text-center"
+              onClick={() => {
+                router.push("/settings");
+                onClose();
+              }}
+            >
+              Notification Settings
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

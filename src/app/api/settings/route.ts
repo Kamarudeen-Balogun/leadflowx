@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { getCachedSettings, invalidateSettingsCache } from "@/lib/settings-cache";
+import { randomBytes } from "crypto";
+
+// Generate a random webhook secret
+function generateWebhookSecret(): string {
+  return randomBytes(32).toString('hex');
+}
 
 export async function GET(request: NextRequest) {
   // Support both session-based and header-based authentication
@@ -52,6 +58,19 @@ export async function GET(request: NextRequest) {
     select: { name: true },
   });
   if (org) map.company = org.name;
+
+  // Ensure webhook secret exists - generate if not present
+  if (!map.webhookSecret) {
+    const newSecret = generateWebhookSecret();
+    await prisma.appSettings.upsert({
+      where: { key_organizationId: { key: 'webhookSecret', organizationId: auth.organizationId } },
+      create: { key: 'webhookSecret', value: newSecret, organizationId: auth.organizationId },
+      update: { value: newSecret },
+    });
+    map.webhookSecret = newSecret;
+    // Invalidate cache to ensure fresh data on next read
+    invalidateSettingsCache(auth.organizationId);
+  }
 
   return NextResponse.json(map);
 }

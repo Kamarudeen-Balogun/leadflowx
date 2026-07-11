@@ -1,0 +1,1 @@
+SELECT o.name, o.plan, o."trialEndsAt", o."subscriptionEndsAt" FROM organizations o ORDER BY o."trialEndsAt";

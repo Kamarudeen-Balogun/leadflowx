@@ -73,7 +73,30 @@ export async function proxy(request: NextRequest) {
   );
 
   // Try to refresh Supabase session (non-blocking, won't fail the request)
-  supabase.auth.getUser().catch(() => {});
+  // Wrap in try-catch to handle SSL/network errors gracefully
+  // Use a timeout to prevent hanging on slow connections
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+    
+    await Promise.race([
+      supabase.auth.getUser(),
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Supabase auth timeout')), 5000)
+      )
+    ]).finally(() => clearTimeout(timeoutId));
+  } catch (error: any) {
+    // Handle SSL/network errors gracefully
+    // Log the error but don't fail the request
+    if (error.message === 'Supabase auth timeout') {
+      console.warn('[Proxy] Supabase auth request timed out after 5s');
+    } else if (error.cause?.code === 'UND_ERR_SOCKET') {
+      // Socket closed by remote - common during development with hot reload
+      console.warn('[Proxy] Socket closed during Supabase auth refresh (non-critical)');
+    } else {
+      console.warn('[Proxy] Network error refreshing Supabase session:', error.message);
+    }
+  }
 
   // ── Rate limiting ────────────────────────────────────────────────────
   // Disabled for testing — set RATE_LIMITING_ENABLED=true in .env for production
@@ -116,25 +139,31 @@ export async function proxy(request: NextRequest) {
 
   // ── Trial expiry check ────────────────────────────────────────────────
   if (isProtectedPage && session && pathname !== '/settings/subscription') {
-    const supabaseCheck = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() { return request.cookies.getAll(); },
-          setAll() {},
-        },
-      }
-    );
-    const { data: userRecord } = await supabaseCheck
-      .from('users')
-      .select('organizations!inner(plan, trialEndsAt)')
-      .eq('id', session.userId)
-      .single();
+    try {
+      const supabaseCheck = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies: {
+            getAll() { return request.cookies.getAll(); },
+            setAll() {},
+          },
+        }
+      );
+      const { data: userRecord } = await supabaseCheck
+        .from('users')
+        .select('organizations!inner(plan, trialEndsAt)')
+        .eq('id', session.userId)
+        .single();
 
-    const org = (userRecord as any)?.organizations;
-    if (org && org.plan === 'free' && org.trialEndsAt && new Date(org.trialEndsAt) < new Date()) {
-      return NextResponse.redirect(new URL('/settings/subscription', request.url));
+      const org = (userRecord as any)?.organizations;
+      if (org && org.plan === 'free' && org.trialEndsAt && new Date(org.trialEndsAt) < new Date()) {
+        return NextResponse.redirect(new URL('/settings/subscription', request.url));
+      }
+    } catch (error: any) {
+      // Handle SSL/network errors gracefully
+      // Log the error but don't fail the request
+      console.warn('[Proxy] SSL/Network error checking trial expiry:', error.message);
     }
   }
 
