@@ -1,91 +1,215 @@
 export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from "next/server";
-import { addChatId } from "@/lib/telegram";
+import { prisma } from "@/lib/prisma";
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://leadflowx-neon.vercel.app";
 
 // POST /api/telegram/webhook
 // Telegram sends updates here when users interact with the bot
 export async function POST(request: NextRequest) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
+  
+  if (!botToken) {
+    return NextResponse.json({ error: "Bot not configured" }, { status: 500 });
+  }
+
   try {
     const body = await request.json();
 
-    // Handle /start command — auto-register the user
+    // Handle messages
     const message = body?.message;
     if (!message) return NextResponse.json({ ok: true });
 
     const chatId = String(message.chat?.id);
+    const telegramUsername = message.from?.username || null;
     const text = (message.text || "").trim();
 
-    if (text === "/start" || text.startsWith("/start ")) {
-      await addChatId(chatId);
+    // Helper function to send Telegram message
+    const sendTelegramMessage = async (text: string, parseMode: string = "HTML") => {
+      await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text,
+          parse_mode: parseMode,
+        }),
+      });
+    };
 
-      const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
-      if (botToken) {
-        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: `✅ You're now connected to LeadFlowX!\n\nYou will receive notifications about:\n• New leads and AI processing\n• Email replies and sentiment analysis\n• High-intent leads ready for outreach\n• Sequence completions\n\nManage your notifications at:\n${APP_URL}/settings\n\nYour Chat ID: ${chatId}`,
-            parse_mode: "HTML",
-          }),
-        });
+    // Handle /start command with auth token
+    if (text.startsWith("/start ")) {
+      const authToken = text.substring(7).trim();
+      
+      // Find user with this auth token
+      const user = await prisma.user.findFirst({
+        where: {
+          telegramAuthToken: authToken,
+          telegramAuthPending: true,
+          telegramAuthExpires: { gte: new Date() },
+        },
+      });
+
+      if (!user) {
+        await sendTelegramMessage(
+          `❌ <b>Authentication Failed</b>\n\n` +
+          `This connection link is invalid or has expired.\n\n` +
+          `Please go to ${APP_URL}/settings and click "Connect Telegram" to get a new link.`
+        );
+        return NextResponse.json({ ok: true });
       }
 
+      // Check if this Telegram account is already connected to another user
+      const existingConnection = await prisma.user.findFirst({
+        where: {
+          telegramChatId: chatId,
+          id: { not: user.id },
+        },
+      });
+
+      if (existingConnection) {
+        await sendTelegramMessage(
+          `⚠️ <b>Already Connected</b>\n\n` +
+          `This Telegram account is already connected to another LeadFlowX account.\n\n` +
+          `Please disconnect from that account first, or contact support if you believe this is an error.`
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      // Complete the connection
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          telegramChatId: chatId,
+          telegramUsername: telegramUsername,
+          telegramConnectedAt: new Date(),
+          telegramAuthPending: false,
+          telegramAuthToken: null,
+          telegramAuthExpires: null,
+        },
+      });
+
+      // Send success message with instructions
+      await sendTelegramMessage(
+        `✅ <b>Successfully Connected!</b>\n\n` +
+        `Welcome to LeadFlowX, ${user.name || user.email}!\n\n` +
+        `You will now receive notifications about:\n` +
+        `• 🎯 New leads and AI processing\n` +
+        `• 📧 Email replies and sentiment analysis\n` +
+        `• 🔥 High-intent leads ready for outreach\n` +
+        `• ✅ Sequence completions\n\n` +
+        `<b>Available Commands:</b>\n` +
+        `/status — Check your connection status\n` +
+        `/help — Show available commands\n` +
+        `/disconnect — Disconnect your account\n\n` +
+        `Manage your notifications at: ${APP_URL}/settings`
+      );
+
+      return NextResponse.json({ ok: true, connected: true, userId: user.id });
+    }
+
+    // Handle plain /start command (no token)
+    if (text === "/start") {
+      await sendTelegramMessage(
+        `👋 <b>Welcome to LeadFlowX Bot!</b>\n\n` +
+        `To connect your account, please:\n` +
+        `1. Go to ${APP_URL}/settings\n` +
+        `2. Click "Connect Telegram"\n` +
+        `3. Open the link in Telegram\n\n` +
+        `This ensures only authorized users can receive notifications.`
+      );
       return NextResponse.json({ ok: true });
     }
 
-    // Handle /stop command — unregister
-    if (text === "/stop") {
-      const { removeChatId } = await import("@/lib/telegram");
-      await removeChatId(chatId);
+    // Handle /status command
+    if (text === "/status") {
+      const user = await prisma.user.findFirst({
+        where: { telegramChatId: chatId },
+      });
 
-      const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
-      if (botToken) {
-        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: "🔕 You've been unsubscribed from LeadFlowX notifications. Send /start to re-subscribe.",
-          }),
-        });
-      }
-
-      return NextResponse.json({ ok: true });
-    }
-
-    // Handle /id command — show chat ID
-    if (text === "/id") {
-      const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
-      if (botToken) {
-        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: `Your Chat ID: ${chatId}\n\nAdd this in LeadFlowX Settings → Telegram to receive notifications.`,
-          }),
-        });
+      if (user) {
+        const connectedAt = user.telegramConnectedAt 
+          ? new Date(user.telegramConnectedAt).toLocaleDateString() 
+          : "Unknown";
+        await sendTelegramMessage(
+          `📊 <b>Connection Status</b>\n\n` +
+          `✅ Connected to LeadFlowX\n` +
+          `👤 Account: ${user.name || user.email}\n` +
+          `📅 Connected: ${connectedAt}\n` +
+          `🆔 Chat ID: ${chatId}\n\n` +
+          `Manage at: ${APP_URL}/settings`
+        );
+      } else {
+        await sendTelegramMessage(
+          `📊 <b>Connection Status</b>\n\n` +
+          `❌ Not connected to any LeadFlowX account.\n\n` +
+          `Go to ${APP_URL}/settings to connect.`
+        );
       }
       return NextResponse.json({ ok: true });
     }
 
-    // Unknown command — show help
+    // Handle /disconnect command
+    if (text === "/disconnect") {
+      const user = await prisma.user.findFirst({
+        where: { telegramChatId: chatId },
+      });
+
+      if (user) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            telegramChatId: null,
+            telegramUsername: null,
+            telegramConnectedAt: null,
+            telegramAuthPending: false,
+            telegramAuthToken: null,
+            telegramAuthExpires: null,
+          },
+        });
+
+        await sendTelegramMessage(
+          `🔌 <b>Disconnected</b>\n\n` +
+          `Your Telegram account has been disconnected from LeadFlowX.\n\n` +
+          `You will no longer receive notifications.\n\n` +
+          `To reconnect, go to ${APP_URL}/settings`
+        );
+      } else {
+        await sendTelegramMessage(
+          `❌ <b>Not Connected</b>\n\n` +
+          `This Telegram account is not connected to any LeadFlowX account.`
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    // Handle /help command
+    if (text === "/help") {
+      await sendTelegramMessage(
+        `📚 <b>LeadFlowX Bot Help</b>\n\n` +
+        `<b>Commands:</b>\n` +
+        `/start — Connect your account\n` +
+        `/status — Check connection status\n` +
+        `/disconnect — Disconnect your account\n` +
+        `/help — Show this help message\n\n` +
+        `<b>Notifications you'll receive:</b>\n` +
+        `• New leads captured\n` +
+        `• AI enrichment complete\n` +
+        `• High-intent lead alerts\n` +
+        `• Email replies detected\n` +
+        `• Sequence completions\n\n` +
+        `Manage settings: ${APP_URL}/settings`
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    // Unknown command
     if (text.startsWith("/")) {
-      const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
-      if (botToken) {
-        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: "LeadFlowX Bot\n\n/start — Subscribe to notifications\n/stop — Unsubscribe\n/id — Show your Chat ID",
-          }),
-        });
-      }
+      await sendTelegramMessage(
+        `❓ <b>Unknown Command</b>\n\n` +
+        `Use /help to see available commands.`
+      );
     }
 
     return NextResponse.json({ ok: true });

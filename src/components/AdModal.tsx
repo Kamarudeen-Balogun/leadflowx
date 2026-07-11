@@ -4,6 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { adWaterfallManager, PLATFORM_INFO, type AdReward, type AdPlatform } from '@/lib/ads';
 
+// LocalStorage key for ad consent
+const AD_CONSENT_KEY = 'leadflow_ad_consent';
+
 interface AdModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -23,9 +26,25 @@ export function AdModal({
   const [isWatching, setIsWatching] = useState(false);
   const [currentPlatform, setCurrentPlatform] = useState<AdPlatform | null>(null);
   const [adContainerReady, setAdContainerReady] = useState(false);
+  const [hasConsent, setHasConsent] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   
   const adContainerRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Check for existing consent on mount
+  useEffect(() => {
+    if (isOpen) {
+      const consent = localStorage.getItem(AD_CONSENT_KEY);
+      if (consent === 'true') {
+        setHasConsent(true);
+        setShowConsentModal(false);
+      } else {
+        setShowConsentModal(true);
+        setHasConsent(false);
+      }
+    }
+  }, [isOpen]);
 
   // Reset state when modal opens
   useEffect(() => {
@@ -45,8 +64,26 @@ export function AdModal({
     };
   }, [isOpen]);
 
+  // Handle consent acceptance
+  const handleAcceptConsent = () => {
+    localStorage.setItem(AD_CONSENT_KEY, 'true');
+    setHasConsent(true);
+    setShowConsentModal(false);
+  };
+
+  // Handle consent decline
+  const handleDeclineConsent = () => {
+    setShowConsentModal(false);
+    onClose();
+  };
+
   // Handle watching ad
   const handleWatchAd = async () => {
+    if (!hasConsent) {
+      setShowConsentModal(true);
+      return;
+    }
+    
     setIsWatching(true);
     setAdError(null);
     
@@ -96,8 +133,8 @@ export function AdModal({
         className="absolute inset-0 bg-black/90 backdrop-blur-md transition-opacity"
         onClick={(e) => {
           e.stopPropagation();
-          // Don't allow closing by clicking backdrop while ad is playing
-          if (!isWatching) {
+          // Don't allow closing by clicking backdrop while ad is playing or during consent
+          if (!isWatching && !showConsentModal) {
             handleCancel();
           }
         }}
@@ -108,6 +145,69 @@ export function AdModal({
         className="relative w-full max-w-2xl bg-surface-container rounded-2xl shadow-2xl overflow-hidden animate-fade-in-up"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Consent Modal Overlay */}
+        {showConsentModal && (
+          <div className="absolute inset-0 z-10 bg-surface-container/95 backdrop-blur-sm flex flex-col">
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="max-w-md text-center">
+                {/* Icon */}
+                <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-warning/20 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-4xl text-warning">gavel</span>
+                </div>
+                
+                <h3 className="text-xl font-bold text-text-primary mb-4">
+                  Ad Viewing Consent
+                </h3>
+                
+                <div className="text-left space-y-4 text-sm text-text-secondary bg-surface-container-high rounded-xl p-4 mb-6">
+                  <p>
+                    <strong className="text-text-primary">Third-Party Content:</strong> The advertisements shown are provided by third-party advertising platforms (Google AdSense, AppLixir, AdPlayer.Pro) and are not sponsored or endorsed by LeadFlowX.
+                  </p>
+                  
+                  <p>
+                    <strong className="text-text-primary">Content Disclaimer:</strong> We work with reputable ad networks that prohibit inappropriate content. However, we cannot guarantee all ads will be suitable for all viewers. If you encounter any inappropriate ad, please report it to support.
+                  </p>
+                  
+                  <p>
+                    <strong className="text-text-primary">No Liability:</strong> LeadFlowX is not responsible for the content, products, or services advertised. Your interaction with any ad is solely between you and the advertiser.
+                  </p>
+                  
+                  <p>
+                    <strong className="text-text-primary">Data Collection:</strong> Ad platforms may collect data to show relevant ads. By accepting, you agree to their respective privacy policies.
+                  </p>
+                </div>
+                
+                {/* Warning about prohibited content */}
+                <div className="bg-error/10 border border-error/30 rounded-lg p-3 mb-6 text-left">
+                  <div className="flex items-start gap-2">
+                    <span className="material-symbols-outlined text-error text-lg flex-shrink-0">block</span>
+                    <p className="text-xs text-error">
+                      <strong>Prohibited Content:</strong> We actively block ads containing adult content, pornography, illegal products, or harmful material. If you see such content, please report it immediately.
+                    </p>
+                  </div>
+                </div>
+                
+                {/* Action buttons */}
+                <div className="flex gap-3">
+                  <button
+                    onClick={handleDeclineConsent}
+                    className="flex-1 px-4 py-3 rounded-xl border border-border-subtle text-text-secondary hover:bg-surface-container-high transition-colors font-medium text-sm"
+                  >
+                    Decline
+                  </button>
+                  <button
+                    onClick={handleAcceptConsent}
+                    className="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-primary/80 text-white hover:from-primary/90 hover:to-primary/70 transition-all shadow-lg shadow-primary/25 font-medium text-sm flex items-center justify-center gap-2"
+                  >
+                    <span className="material-symbols-outlined text-sm">check</span>
+                    I Agree
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        
         {/* Header */}
         <div className="px-6 py-4 border-b border-border-subtle flex items-center justify-between bg-gradient-to-r from-primary/10 to-primary/5">
           <div>
@@ -116,7 +216,7 @@ export function AdModal({
               Watch a short video to earn {rewardAmount} credits!
             </p>
           </div>
-          {!isWatching && (
+          {!isWatching && !showConsentModal && (
             <button 
               onClick={handleCancel}
               className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors"

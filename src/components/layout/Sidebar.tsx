@@ -18,6 +18,7 @@ const MobileBottomNav = ({ onNavClick }: { onNavClick?: () => void }) => {
             key={item.href}
             href={item.href}
             onClick={onNavClick}
+            data-tour={item.tourId}
             className={`flex flex-col items-center gap-0.5 px-1.5 py-1 rounded-lg transition-colors min-w-0 flex-1 max-w-[20%] ${
               isActive ? "text-primary-light" : "text-text-secondary"
             }`}

@@ -56,6 +56,14 @@ model User {
   avatarUrl      String?
   lastLoginAt    DateTime?
 
+  // Telegram Integration
+  telegramChatId       String?   @unique
+  telegramUsername     String?
+  telegramConnectedAt  DateTime?
+  telegramAuthPending  Boolean   @default(false)
+  telegramAuthToken    String?   // One-time token for secure connection
+  telegramAuthExpires  DateTime? // Token expiration
+
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -63,6 +71,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   @@index([organizationId])
+  @@index([telegramChatId])
   @@map("users")
 }
 

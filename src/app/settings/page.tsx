@@ -124,7 +124,7 @@ const defaultSettings: Settings = {
 function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 'general' | 'email' | 'templates'; onTabChange: (tab: 'general' | 'email' | 'templates') => void; showTemplatesTab: boolean }) {
   const baseTabs = [
     { id: 'general' as const, label: 'General', icon: 'settings' },
-    { id: 'email' as const, label: 'Email', icon: 'mail' },
+    { id: 'email' as const, label: 'Email', icon: 'mail', tourId: 'settings-email-tab' },
   ] as const;
 
   const tabs = showTemplatesTab 
@@ -157,12 +157,13 @@ function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 
             }`}
           />
           
-          {tabs.map((tab, index) => {
+          {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => onTabChange(tab.id as 'general' | 'email' | 'templates')}
+                data-tour={'tourId' in tab ? tab.tourId : undefined}
                 className={`relative flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-10 flex-1 min-w-0 ${
                   isActive
                     ? 'text-white'
@@ -714,13 +715,20 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this template?')) return;
+  const [deleteTemplateConfirm, setDeleteTemplateConfirm] = useState<string | null>(null);
+
+  const handleDeleteClick = (id: string) => {
+    setDeleteTemplateConfirm(id);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTemplateConfirm) return;
 
     try {
-      const res = await fetch(`/api/email-templates?id=${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/email-templates?id=${deleteTemplateConfirm}`, { method: 'DELETE' });
       if (res.ok) {
         showToast('Template deleted', 'success', 'delete');
+        setDeleteTemplateConfirm(null);
         fetchTemplates();
       } else {
         showToast('Failed to delete template', 'info', 'error');
@@ -797,7 +805,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
                 <Button variant="secondary" size="sm" onClick={() => handleEdit(template)} className="text-primary hover:text-primary-light">
                   <span className="material-symbols-outlined text-sm">edit</span>
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => handleDelete(template.id)} className="text-red-400 hover:text-red-300">
+                <Button variant="secondary" size="sm" onClick={() => handleDeleteClick(template.id)} className="text-red-400 hover:text-red-300">
                   <span className="material-symbols-outlined text-sm">delete</span>
                 </Button>
               </div>
@@ -805,6 +813,18 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
           ))}
         </div>
       )}
+
+      {/* Template Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!deleteTemplateConfirm}
+        title="Delete Template"
+        message="Are you sure you want to delete this email template? This action cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteTemplateConfirm(null)}
+      />
 
       {/* Template Modal */}
       {showModal && (
@@ -927,6 +947,11 @@ function SettingsContent() {
   const [showManualSetup, setShowManualSetup] = useState(false);
   const [connectingTelegram, setConnectingTelegram] = useState(false);
   const [showTelegramWelcome, setShowTelegramWelcome] = useState(false);
+  const [telegramConnected, setTelegramConnected] = useState(false);
+  const [telegramUsername, setTelegramUsername] = useState<string | null>(null);
+  const [telegramConnectedAt, setTelegramConnectedAt] = useState<string | null>(null);
+  const [telegramPending, setTelegramPending] = useState(false);
+  const [checkingTelegramStatus, setCheckingTelegramStatus] = useState(false);
 
   // Webhook state
   const [webhookSecret, setWebhookSecret] = useState('');
@@ -1396,16 +1421,72 @@ function SettingsContent() {
     }
   };
 
+  // Check Telegram connection status
+  const checkTelegramStatus = async () => {
+    setCheckingTelegramStatus(true);
+    try {
+      const res = await fetch('/api/telegram/status');
+      if (res.ok) {
+        const data = await res.json();
+        setTelegramConnected(data.connected);
+        setTelegramUsername(data.username);
+        setTelegramConnectedAt(data.connectedAt);
+        setTelegramPending(data.pending);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setCheckingTelegramStatus(false);
+    }
+  };
+
+  // Check Telegram status on mount
+  useEffect(() => {
+    checkTelegramStatus();
+    // Poll for status updates when pending
+    const interval = setInterval(() => {
+      if (telegramPending) {
+        checkTelegramStatus();
+      }
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [telegramPending]);
+
   const handleConnectTelegram = async () => {
     setConnectingTelegram(true);
     try {
       const res = await fetch('/api/telegram/connect');
       if (!res.ok) throw new Error('Failed to get auth URL');
       const data = await res.json();
-      window.location.assign(data.authUrl);
+      
+      // Open Telegram in a new window/tab
+      window.open(data.authUrl, '_blank');
+      setTelegramPending(true);
+      setToast({ message: "Opening Telegram... Please start the bot to complete connection.", variant: "success", icon: "send" });
+      
+      // Start polling for connection
+      setTimeout(() => {
+        checkTelegramStatus();
+      }, 2000);
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to connect Telegram', variant: "info", icon: "error" });
+    } finally {
       setConnectingTelegram(false);
+    }
+  };
+
+  const handleDisconnectTelegram = async () => {
+    try {
+      const res = await fetch('/api/telegram/status', { method: 'DELETE' });
+      if (res.ok) {
+        setTelegramConnected(false);
+        setTelegramUsername(null);
+        setTelegramConnectedAt(null);
+        setTelegramPending(false);
+        setToast({ message: "Telegram disconnected", variant: "success", icon: "check_circle" });
+      }
+    } catch {
+      setToast({ message: "Failed to disconnect Telegram", variant: "info", icon: "error" });
     }
   };
 
@@ -1638,7 +1719,7 @@ function SettingsContent() {
              </Link>
 
              {/* Webhook */}
-             <GlassCard>
+             <GlassCard data-tour="settings-webhook">
                <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
                  <span className="material-symbols-outlined text-primary text-lg">webhook</span>
                  Webhook

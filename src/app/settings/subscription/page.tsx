@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
 import { AdModal, AdNotification } from '@/components/AdModal';
+import { AlertModal } from '@/components/ui/ConfirmModal';
 
 const plans = [
   {
@@ -94,6 +95,7 @@ export default function SubscriptionPage() {
   const [showLowCreditsNotification, setShowLowCreditsNotification] = useState(false);
   const [creditsNeeded, setCreditsNeeded] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adResultModal, setAdResultModal] = useState<{ success: boolean; message: string } | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -159,11 +161,11 @@ export default function SubscriptionPage() {
         const data = await res.json();
         setCredits(data.credits || 0);
         setShowLowCreditsNotification(false);
-        alert(data.message || 'Thanks for watching the ad! Credits added to your account.');
+        setAdResultModal({ success: true, message: data.message || 'Thanks for watching the ad! Credits added to your account.' });
       }
     } catch (err) {
       console.error('Failed to watch ad:', err);
-      alert('Failed to process ad view. Please try again.');
+      setAdResultModal({ success: false, message: 'Failed to process ad view. Please try again.' });
     } finally {
       setWatchingAd(false);
     }
@@ -256,6 +258,16 @@ export default function SubscriptionPage() {
         onWatchAd={() => setShowAdModal(true)}
       />
 
+      {/* Ad Result Modal */}
+      <AlertModal
+        isOpen={!!adResultModal}
+        title={adResultModal?.success ? 'Credits Added!' : 'Ad Error'}
+        message={adResultModal?.message || ''}
+        buttonLabel="OK"
+        variant={adResultModal?.success ? 'success' : 'error'}
+        onClose={() => setAdResultModal(null)}
+      />
+
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">Subscription</h1>
         <p className="text-text-secondary text-sm mt-1">Manage your plan and billing</p>
@@ -283,7 +295,7 @@ export default function SubscriptionPage() {
       </GlassCard>
 
       {/* Credit Balance Card */}
-      <GlassCard className="mb-6 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+      <GlassCard className="mb-6 bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20" data-tour="subscription-credits">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs text-text-secondary uppercase tracking-wider font-semibold">Credit Balance</p>
@@ -297,7 +309,7 @@ export default function SubscriptionPage() {
                 : 'Credits are used for various actions in your account'}
             </p>
           </div>
-          <div className="text-right">
+          <div className="text-right" data-tour="subscription-watch-ad">
             <Button 
               onClick={() => setShowAdModal(true)} 
               disabled={watchingAd || currentPlan !== 'free'}
@@ -345,7 +357,7 @@ export default function SubscriptionPage() {
       </GlassCard>
 
       {/* Plans */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-tour="subscription-plans">
         {plans.map((plan) => {
           const isCurrent = plan.plan === currentPlan;
           return (

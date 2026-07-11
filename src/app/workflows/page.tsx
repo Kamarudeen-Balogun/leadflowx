@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { WorkflowBuilder } from "@/components/ui/WorkflowBuilder";
 import { WorkflowMonitor } from "@/components/ui/WorkflowMonitor";
 
@@ -77,6 +78,7 @@ export default function WorkflowsPage() {
   const [showBuilder, setShowBuilder] = useState(false);
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -120,18 +122,23 @@ export default function WorkflowsPage() {
     }
   };
 
-  const handleDelete = async (workflowId: string) => {
-    if (!confirm("Are you sure you want to delete this workflow?")) return;
+  const handleDeleteClick = (workflow: Workflow) => {
+    setDeleteConfirm({ id: workflow.id, name: workflow.name });
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteConfirm) return;
 
     try {
-      const res = await fetch(`/api/workflows/${workflowId}`, {
+      const res = await fetch(`/api/workflows/${deleteConfirm.id}`, {
         method: "DELETE",
       });
 
       if (!res.ok) throw new Error("Failed to delete");
 
-      setWorkflows((prev) => prev.filter((w) => w.id !== workflowId));
+      setWorkflows((prev) => prev.filter((w) => w.id !== deleteConfirm.id));
       setSelectedWorkflow(null);
+      setDeleteConfirm(null);
 
       setToast({
         message: "Workflow deleted",
@@ -341,7 +348,7 @@ export default function WorkflowsPage() {
                 </span>
                 {selectedWorkflow.isActive ? "Deactivate" : "Activate"}
               </Button>
-              <Button variant="secondary" onClick={() => handleDelete(selectedWorkflow.id)} className="!bg-red-500/10 !text-red-400 hover:!bg-red-500/20">
+              <Button variant="secondary" onClick={() => handleDeleteClick(selectedWorkflow)} className="!bg-red-500/10 !text-red-400 hover:!bg-red-500/20">
                 <span className="material-symbols-outlined text-base">delete</span>
                 Delete
               </Button>
@@ -392,6 +399,18 @@ export default function WorkflowsPage() {
           </GlassCard>
         </div>
       )}
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!deleteConfirm}
+        title="Delete Workflow"
+        message={`Are you sure you want to delete "${deleteConfirm?.name}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setDeleteConfirm(null)}
+      />
 
       {/* Workflow Builder Modal */}
       {showBuilder && (

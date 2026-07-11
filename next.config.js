@@ -1,6 +1,120 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Allowed development origins
   allowedDevOrigins: ["chip-chaplain-tapeless.ngrok-free.dev"],
+
+  // Enable experimental features for better performance
+  experimental: {
+    // Enable optimized package imports
+    optimizePackageImports: ['@supabase/supabase-js', '@supabase/ssr', 'lucide-react'],
+  },
+
+  // Image optimization
+  images: {
+    // Enable image optimization
+    formats: ['image/avif', 'image/webp'],
+    // Remote image domains
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '*.supabase.co',
+      },
+      {
+        protocol: 'https',
+        hostname: 'avatars.githubusercontent.com',
+      },
+      {
+        protocol: 'https',
+        hostname: 'lh3.googleusercontent.com',
+      },
+    ],
+  },
+
+  // Headers for security and caching
+  async headers() {
+    return [
+      {
+        // Apply to all routes
+        source: '/:path*',
+        headers: [
+          // Security headers
+          {
+            key: 'X-DNS-Prefetch-Control',
+            value: 'on',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'X-XSS-Protection',
+            value: '1; mode=block',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+        ],
+      },
+      {
+        // Cache static assets - use regex without capturing groups
+        source: '/:all*(ico|png|jpg|jpeg|gif|svg|webp|avif|woff|woff2|ttf|eot)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        // Cache JavaScript and CSS
+        source: '/_next/static/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+    ];
+  },
+
+  // Redirects for cleaner URLs
+  async redirects() {
+    return [
+      // Add any redirects here if needed
+    ];
+  },
+
+  // Rewrites for API proxying if needed
+  async rewrites() {
+    return [
+      // Add any rewrites here if needed
+    ];
+  },
+
+  // Logging configuration
+  logging: {
+    fetches: {
+      fullUrl: true,
+    },
+  },
+
+  // Output configuration for Vercel
+  output: 'standalone',
+
+  // Compression
+  compress: true,
+
+  // Power by header (security - hide framework info)
+  poweredByHeader: false,
+
+  // Strict mode for React
+  reactStrictMode: true,
 };
 
 export default nextConfig;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { rateLimit, AUTH_RATE_LIMIT, API_RATE_LIMIT } from '@/lib/rate-limit';
+import { RateLimiters } from '@/lib/rate-limit';
 import { getSessionFromCookies } from '@/lib/session';
 
 const API_SECRET = process.env.API_SECRET;
@@ -103,26 +103,22 @@ export async function proxy(request: NextRequest) {
   const rateLimitingEnabled = process.env.RATE_LIMITING_ENABLED === 'true';
 
   if (rateLimitingEnabled) {
-    const clientIp = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-      || request.headers.get('x-real-ip')
-      || 'unknown';
-
     if (pathname.startsWith('/auth/') || pathname.startsWith('/api/auth/')) {
-      const limit = await rateLimit(`auth:${clientIp}`, AUTH_RATE_LIMIT.max, AUTH_RATE_LIMIT.window);
-      if (!limit.allowed) {
+      const result = await RateLimiters.auth(request);
+      if (!result.success) {
         return NextResponse.json(
           { error: 'Too many requests', message: 'Please try again later' },
-          { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
+          { status: 429, headers: { 'Retry-After': String(result.reset), ...Object.fromEntries(result.headers.entries()) } }
         );
       }
     }
 
     if (pathname.startsWith('/api/')) {
-      const limit = await rateLimit(`api:${clientIp}`, API_RATE_LIMIT.max, API_RATE_LIMIT.window);
-      if (!limit.allowed) {
+      const result = await RateLimiters.public(request);
+      if (!result.success) {
         return NextResponse.json(
           { error: 'Too many requests', message: 'Rate limit exceeded' },
-          { status: 429, headers: { 'Retry-After': String(Math.ceil((limit.resetAt - Date.now()) / 1000)), 'X-RateLimit-Limit': String(limit.limit), 'X-RateLimit-Remaining': String(limit.remaining) } }
+          { status: 429, headers: { 'Retry-After': String(result.reset), ...Object.fromEntries(result.headers.entries()) } }
         );
       }
     }

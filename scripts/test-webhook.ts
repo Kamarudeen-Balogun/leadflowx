@@ -11,7 +11,7 @@ const testLeads = [
     name: "Kamarudeen Balogun",
     email: "balogunkamarudeen.a@gmail.com",
     company: "CodeFlowX",
-    phone: "+1 (555) 123-4567",
+    phone: "+234 813 399 1982",
     title: "AI Automation Specialist & Developer",
     source: "WEB_FORM",
     linkedin: "linkedin.com/in/kamarudeen-balogun",
