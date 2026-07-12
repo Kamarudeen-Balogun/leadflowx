@@ -654,7 +654,7 @@ function FAQ() {
       },
     {
       q: "Why did my agent run fail?",
-      a: "Make sure the agent is enabled in the config. If it's enabled and still failing, check that your AI service is reachable. You can also retry failed leads using the 'Retry Failed' button in the queue.",
+      a: "That could be due to various reasons, such as API connectivity issues. You can also retry failed leads using the 'Retry Failed' button in the queue.",
     },
     {
       q: "How do I retry failed leads?",
@@ -675,6 +675,14 @@ function FAQ() {
     {
       q: "How are passwords stored?",
       a: "SMTP and IMAP passwords are encrypted before storage. They are never shown in plain text — the UI only displays masked values.",
+    },
+    {
+      q: "Does LeadFlowX show advertisements?",
+      a: "Yes, we display advertisements through Google AdSense to support the free tier and ongoing development. Ads are shown only in the dedicated ads page and is styled to display appropiately. You can opt out of personalized ads through Google's Ad Settings at google.com/settings/ads.",
+    },
+    {
+      q: "How can I opt out of personalized ads?",
+      a: "You can opt out of personalized advertising by visiting Google Ads Settings (google.com/settings/ads) or www.aboutads.info/choices. This won't stop ads from appearing, but they will be less relevant to you.",
     },
   ];
 

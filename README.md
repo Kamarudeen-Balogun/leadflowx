@@ -11,7 +11,7 @@ Autonomous AI-powered B2B CRM — Next.js 16 application with Supabase Auth.
 - **Email Verification** — 6-digit code verification for new accounts
 - **Password Reset** — Secure password reset flow with verification codes
 - **Session Management** — Persistent sessions with secure cookie handling
-- **Animated Loading States** — Professional loading overlays during authentication
+
 
 ### Lead Management
 - **Multi-Source Ingestion** — 15+ source types with automatic field normalization
@@ -54,16 +54,10 @@ Autonomous AI-powered B2B CRM — Next.js 16 application with Supabase Auth.
 - **Queue Control** — Manual processing trigger, auto-process toggle, status monitoring
 - **Notifications** — Real-time alerts with unread count badge
 
-### UI/UX
-- **Light/Dark Mode** — Toggle in Settings, persists per user
-- **Skeleton Loading** — Lightweight shimmer animations while data loads
-- **Search** — Search leads by name, email, or company with dropdown results
-- **Copy to Clipboard** — Working copy buttons with checkmark feedback
-- **Silent Refresh** — Adding leads doesn't reload the page
-- **Last Memory** — Form data and scroll position persist across refreshes
-- **Toast Notifications** — Clean feedback for all user actions
-- **Glass Morphism Design** — Modern glass-card design system
-- **Responsive Layout** — Mobile-friendly sidebar and navigation
+
+
+### Monetization
+- **Google AdSense Integration** — ads.txt configured for ad serving
 
 ### Security
 - **Supabase Row Level Security** — Database-level access control

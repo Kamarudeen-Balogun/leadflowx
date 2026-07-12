@@ -48,7 +48,7 @@ export default function CookiePolicyPage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Cookie Policy</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: June 27, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: July 12, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -80,6 +80,13 @@ export default function CookiePolicyPage() {
                   <h3 className="text-text-primary font-semibold mb-2">Preference Cookies</h3>
                   <p>
                     These remember your settings, such as your theme preference (light or dark mode), UI layout choices, and notification settings. They provide a personalized experience and are stored locally in your browser.
+                  </p>
+                </div>
+
+                <div className="glass-card p-4 sm:p-5">
+                  <h3 className="text-text-primary font-semibold mb-2">Advertising Cookies</h3>
+                  <p>
+                    We use Google AdSense to display advertisements. Google and its partners use cookies to serve ads based on your prior visits to our website or other websites. These cookies allow Google and its partners to serve ads that are more relevant to your interests. You can opt out of personalized advertising by visiting <a href="https://www.google.com/settings/ads" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">www.aboutads.info/choices</a>.
                   </p>
                 </div>
               </div>

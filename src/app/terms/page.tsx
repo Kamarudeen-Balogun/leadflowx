@@ -48,7 +48,7 @@ export default function TermsOfServicePage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Terms of Service</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: June 27, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: July 12, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -138,7 +138,23 @@ export default function TermsOfServicePage() {
             </section>
 
             <section>
-              <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">9. Governing Law</h2>
+              <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">9. Advertising</h2>
+              <p className="mb-2">
+                LeadFlowX displays advertisements through Google AdSense. By using our service, you acknowledge that:
+              </p>
+              <ul className="list-disc list-inside space-y-1 ml-2">
+                <li>Advertisements may be shown on certain pages of the platform</li>
+                <li>Google and its partners may use cookies to personalize ads based on your browsing history</li>
+                <li>You can opt out of personalized ads through Google's Ad Settings</li>
+                <li>We are not responsible for the content of third-party advertisements</li>
+              </ul>
+              <p className="mt-3">
+                For more information about how advertising cookies are used, see our <Link href="/cookies" className="text-primary hover:text-primary-light transition-colors underline">Cookie Policy</Link>.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">10. Governing Law</h2>
               <p>
                 These Terms are governed by and construed in accordance with the laws of the State of Delaware, USA, without regard to conflict of law principles. Any disputes arising under these Terms shall be resolved in the state or federal courts located in Delaware. You consent to the personal jurisdiction of such courts.
               </p>

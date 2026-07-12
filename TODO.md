@@ -75,6 +75,8 @@
 - [x] Mobile responsiveness (bottom nav, responsive tables)
 - [x] Playwright visual regression tests (11 passing)
 - [x] Screenshot capture script for all pages
+- [x] Mobile notification panel (50% height, smooth scrolling)
+- [x] Google AdSense integration (ads.txt configured)
 
 ### Phase 5: Website Builder & Landing Page Generator
 - [x] Create WebsiteBuilderModal component with wizard flow
@@ -419,4 +421,4 @@ npx tsx scripts/capture-screenshots.ts  # Capture page screenshots
 
 ---
 
-*Last updated: July 4, 2026*
+*Last updated: July 12, 2026*

@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Privacy Policy</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: June 27, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: July 12, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -140,7 +140,21 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">9. Changes to This Policy</h2>
+              <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">9. Advertising</h2>
+              <p className="mb-2">
+                We use Google AdSense to display advertisements on LeadFlowX. Google AdSense uses cookies to serve ads based on your prior visits to our website or other websites. You can opt out of personalized advertising by visiting:
+              </p>
+              <ul className="list-disc list-inside space-y-1 ml-2">
+                <li><a href="https://www.google.com/settings/ads" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a></li>
+                <li><a href="https://www.aboutads.info/choices/" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">www.aboutads.info/choices</a></li>
+              </ul>
+              <p className="mt-3">
+                Third-party vendors, including Google, use cookies to serve ads based on your prior visits to this website or other websites. You may opt out of personalized advertising by visiting the links above. This does not opt you out of being served ads, but the ads will be less relevant to you.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">10. Changes to This Policy</h2>
               <p>
                 We may update this Privacy Policy from time to time. Material changes will be communicated via email or an in-app notice at least 14 days before they take effect. Continued use of the service after changes are effective constitutes acceptance of the updated policy.
               </p>
