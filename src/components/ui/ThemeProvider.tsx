@@ -26,7 +26,7 @@ export function ThemeProvider() {
       if (!user) {
         // Not authenticated — use localStorage only
         const saved = localStorage.getItem("theme");
-        const isDark = saved ? saved === "dark" : true;
+        const isDark = saved ? saved === "dark" : false;
         document.documentElement.classList.toggle("light", !isDark);
         return;
       }
@@ -43,12 +43,12 @@ export function ThemeProvider() {
         } else {
           // API error — use localStorage
           const saved = localStorage.getItem("theme");
-          const isDark = saved ? saved === "dark" : true;
+          const isDark = saved ? saved === "dark" : false;
           document.documentElement.classList.toggle("light", !isDark);
         }
       } catch {
         const saved = localStorage.getItem("theme");
-        const isDark = saved ? saved === "dark" : true;
+        const isDark = saved ? saved === "dark" : false;
         document.documentElement.classList.toggle("light", !isDark);
       }
     };
@@ -92,10 +92,10 @@ export function toggleTheme(isDark: boolean) {
 
 /**
  * Helper to get current theme preference from localStorage.
- * Returns true for dark mode (default), false for light mode.
+ * Returns true for dark mode, false for light mode (default).
  */
 export function getThemePreference(): boolean {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   const saved = localStorage.getItem("theme");
-  return saved ? saved === "dark" : true;
+  return saved ? saved === "dark" : false;
 }

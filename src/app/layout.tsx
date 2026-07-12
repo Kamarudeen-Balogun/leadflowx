@@ -34,14 +34,15 @@ const themeScript = `
 (function() {
   try {
     const saved = localStorage.getItem('theme');
-    const isDark = saved ? saved === 'dark' : true;
+    const isDark = saved ? saved === 'dark' : false;
     if (!isDark) {
       document.documentElement.classList.add('light');
     } else {
       document.documentElement.classList.remove('light');
     }
   } catch (e) {
-    // Default to dark if localStorage is unavailable
+    // Default to light if localStorage is unavailable
+    document.documentElement.classList.add('light');
   }
 })();
 `;

@@ -14,7 +14,9 @@
     "db:studio": "npx prisma studio",
     "db:migrate": "npx prisma migrate deploy",
     "db:push": "npx prisma db push",
-    "postinstall": "npx prisma generate"
+    "postinstall": "npx prisma generate",
+    "screenshots": "node scripts/capture-ui-screenshots.mjs",
+    "screenshots:login": "node scripts/capture-ui-screenshots.mjs --login"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"
