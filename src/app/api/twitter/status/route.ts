@@ -49,3 +49,44 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+// DELETE /api/twitter/status - Disconnect Twitter
+export async function DELETE(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    // Find and delete the Twitter account for this organization
+    const twitterAccount = await prisma.socialAccount.findFirst({
+      where: {
+        platform: "twitter",
+        organizationId: auth.organizationId,
+      },
+    });
+
+    if (!twitterAccount) {
+      return NextResponse.json({ 
+        success: true, 
+        message: "Twitter was not connected" 
+      });
+    }
+
+    // Delete the social account
+    await prisma.socialAccount.delete({
+      where: { id: twitterAccount.id },
+    });
+
+    return NextResponse.json({ 
+      success: true, 
+      message: "Twitter disconnected successfully" 
+    });
+  } catch (err) {
+    console.error("Twitter disconnect error:", err);
+    return NextResponse.json(
+      { error: "Failed to disconnect Twitter" },
+      { status: 500 }
+    );
+  }
+}

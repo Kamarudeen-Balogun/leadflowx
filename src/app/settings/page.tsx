@@ -1384,7 +1384,7 @@ function SettingsContent() {
 
   const handleDisconnectTwitter = async () => {
     try {
-      const res = await fetch('/api/auth/twitter/disconnect', { method: 'POST' });
+      const res = await fetch('/api/twitter/status', { method: 'DELETE' });
       if (res.ok) {
         setTwitterAccount(null);
         setTwitterRecentActivity([]);
@@ -1808,15 +1808,14 @@ function SettingsContent() {
                         <p className="text-xs text-text-secondary">Twitter/X Integration</p>
                       </div>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
+                    <button
                       onClick={() => handleDisconnectTwitter()}
-                      className="border-error text-error hover:bg-error/10"
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-text-secondary hover:text-error hover:bg-error/10 transition-colors"
+                      title="Disconnect Twitter"
+                      aria-label="Disconnect Twitter account"
                     >
-                      <span className="material-symbols-outlined text-sm">disconnect</span>
-                      <span className="hidden sm:inline ml-1">Disconnect</span>
-                    </Button>
+                      <span className="material-symbols-outlined text-lg">link_off</span>
+                    </button>
                   </div>
                 ) : (
                   <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">

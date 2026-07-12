@@ -2,24 +2,36 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 
+// ── Types ────────────────────────────────────────────────────────────────────
+
 interface TourStep {
   target: string;
   title: string;
   message: string;
-  position?: "top" | "bottom" | "left" | "right";
-  /** Mobile-specific position override */
+  /** Desktop position - relative to sidebar on left */
+  desktopPosition?: "top" | "bottom" | "left" | "right";
+  /** Mobile position - relative to bottom nav */
   mobilePosition?: "top" | "bottom" | "left" | "right";
-  /** Only show on specific routes (e.g., "/workflows") */
+  /** Only show on specific routes */
   route?: string;
-  /** Skip if target not found (for hidden pages) */
+  /** Skip if target not found */
   skipIfNotFound?: boolean;
-  /** Page-specific tour - only shows when visiting that page for the first time */
+  /** Page-specific tour */
   pageSpecific?: boolean;
   /** LocalStorage key for page-specific tours */
   pageKey?: string;
-  /** Mobile bottom nav target - positions tooltip above bottom nav */
-  isMobileBottomNav?: boolean;
+  /** Is this a navigation item? (affects positioning) */
+  isNavItem?: boolean;
 }
+
+// ── Constants ────────────────────────────────────────────────────────────────
+
+const SIDEBAR_WIDTH = 64; // Desktop sidebar icon bar width
+const MOBILE_BOTTOM_NAV_HEIGHT = 64; // Mobile bottom nav height
+const TOOLTIP_PADDING = 16;
+const SPOTLIGHT_PADDING = 8;
+
+// ── Tour Steps Configuration ──────────────────────────────────────────────────
 
 // Dashboard tour steps (shown on first login)
 const dashboardSteps: TourStep[] = [
@@ -27,57 +39,65 @@ const dashboardSteps: TourStep[] = [
     target: "new-lead",
     title: "Add Leads",
     message: "Click here to add a lead manually. You can also connect a webhook to capture leads automatically from Make.com, Zapier, or your website.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "bottom",
   },
   {
     target: "nav-pipeline",
     title: "Pipeline",
     message: "Your leads move through stages here: Inbound → AI Qualifying → High Intent → Ready for Human. Click to see the Kanban board.",
-    position: "right",
+    desktopPosition: "right",
     mobilePosition: "top",
-    isMobileBottomNav: true,
+    isNavItem: true,
   },
   {
     target: "nav-workflows",
     title: "Workflows",
     message: "Automate your lead processing with custom workflows. Connect to Make.com, Zapier, or Twitter to capture and enrich leads automatically.",
-    position: "right",
+    desktopPosition: "right",
     mobilePosition: "top",
-    isMobileBottomNav: true,
+    isNavItem: true,
   },
   {
     target: "nav-agents",
     title: "AI Agents",
     message: "Enable agents to automatically enrich, score, and draft outreach for your leads. Each agent processes up to 5 leads per run.",
-    position: "right",
+    desktopPosition: "right",
     mobilePosition: "top",
-    isMobileBottomNav: true,
+    isNavItem: true,
   },
   {
     target: "nav-settings",
     title: "Settings & Webhook",
     message: "Find your unique webhook URL here to receive leads from external tools. You can also manage your profile and preferences.",
-    position: "right",
+    desktopPosition: "right",
     mobilePosition: "top",
-    isMobileBottomNav: true,
+    isNavItem: true,
   },
+];
+
+// Agents page specific tips
+const agentsSteps: TourStep[] = [
   {
     target: "queue-control",
     title: "Processing Queue",
     message: "This is where leads get processed by AI. Enable Auto-Process for hands-free operation, or click 'Process Now' to run manually.",
-    position: "top",
-    mobilePosition: "bottom",
+    desktopPosition: "top",
+    mobilePosition: "top",
+    route: "/agents",
+    skipIfNotFound: true,
+    pageSpecific: true,
+    pageKey: "agents-tour-seen",
   },
 ];
 
-// Workflow page specific tips (shown when visiting workflows page first time)
+// Workflow page specific tips
 const workflowSteps: TourStep[] = [
   {
     target: "workflow-create",
     title: "Create Workflow",
     message: "Set up automated workflows to process leads. Connect to Make.com, Zapier, or Twitter for seamless lead capture.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "top",
     route: "/workflows",
     skipIfNotFound: true,
@@ -88,7 +108,7 @@ const workflowSteps: TourStep[] = [
     target: "workflow-templates",
     title: "Workflow Templates",
     message: "Choose from pre-built templates to get started quickly. Templates include Make.com integration, Twitter lead capture, and more.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "top",
     route: "/workflows",
     skipIfNotFound: true,
@@ -97,13 +117,13 @@ const workflowSteps: TourStep[] = [
   },
 ];
 
-// Settings page specific tips (shown when visiting settings page first time)
+// Settings page specific tips
 const settingsSteps: TourStep[] = [
   {
     target: "settings-webhook",
     title: "Webhook URL",
     message: "Copy your unique webhook URL to receive leads from external tools like Make.com, Zapier, or your own website forms.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "top",
     route: "/settings",
     skipIfNotFound: true,
@@ -114,18 +134,7 @@ const settingsSteps: TourStep[] = [
     target: "settings-email-tab",
     title: "Email Accounts",
     message: "Click the Email tab to add your email accounts for sending outreach and detecting replies. Supports Gmail, Outlook, and custom SMTP.",
-    position: "bottom",
-    mobilePosition: "top",
-    route: "/settings",
-    skipIfNotFound: true,
-    pageSpecific: true,
-    pageKey: "settings-tour-seen",
-  },
-  {
-    target: "settings-email",
-    title: "Email Configuration",
-    message: "Connect your SMTP account here to enable AI-drafted outreach emails and automatic reply detection via IMAP.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "top",
     route: "/settings",
     skipIfNotFound: true,
@@ -134,13 +143,13 @@ const settingsSteps: TourStep[] = [
   },
 ];
 
-// Subscription page specific tips (shown when visiting subscription page first time)
+// Subscription page specific tips
 const subscriptionSteps: TourStep[] = [
   {
     target: "subscription-credits",
     title: "Credit Balance",
     message: "Your credit balance is shown here. Credits are used for various actions like enriching leads, sending emails, and AI processing.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "top",
     route: "/settings/subscription",
     skipIfNotFound: true,
@@ -151,7 +160,7 @@ const subscriptionSteps: TourStep[] = [
     target: "subscription-watch-ad",
     title: "Watch Ads for Credits",
     message: "Running low on credits? Watch short video ads to earn free credits and continue using the platform.",
-    position: "bottom",
+    desktopPosition: "bottom",
     mobilePosition: "top",
     route: "/settings/subscription",
     skipIfNotFound: true,
@@ -162,7 +171,7 @@ const subscriptionSteps: TourStep[] = [
     target: "subscription-plans",
     title: "Subscription Plans",
     message: "Upgrade to a paid plan for more leads, email accounts, and advanced features. Monthly and yearly options available.",
-    position: "top",
+    desktopPosition: "top",
     mobilePosition: "top",
     route: "/settings/subscription",
     skipIfNotFound: true,
@@ -171,16 +180,37 @@ const subscriptionSteps: TourStep[] = [
   },
 ];
 
-// All steps combined
-const allSteps: TourStep[] = [
-  ...dashboardSteps,
-  ...workflowSteps,
-  ...settingsSteps,
-  ...subscriptionSteps,
-];
+// ── Helper Functions ──────────────────────────────────────────────────────────
 
-// Mobile bottom nav height (approximate)
-const MOBILE_BOTTOM_NAV_HEIGHT = 64;
+function getStepsForRoute(route: string): TourStep[] {
+  // Page-specific tours
+  if (route.startsWith("/agents")) {
+    const seen = localStorage.getItem("agents-tour-seen");
+    if (!seen) return agentsSteps;
+  }
+  if (route.startsWith("/workflows")) {
+    const seen = localStorage.getItem("workflows-tour-seen");
+    if (!seen) return workflowSteps;
+  }
+  if (route.startsWith("/settings/subscription")) {
+    const seen = localStorage.getItem("subscription-tour-seen");
+    if (!seen) return subscriptionSteps;
+  }
+  if (route.startsWith("/settings")) {
+    const seen = localStorage.getItem("settings-tour-seen");
+    if (!seen) return settingsSteps;
+  }
+  
+  // Dashboard tour (only on first login)
+  if (route === "/dashboard" || route === "/") {
+    const seen = localStorage.getItem("leadflowx-tour-seen");
+    if (!seen) return dashboardSteps;
+  }
+  
+  return [];
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
 
 export function OnboardingTour() {
   const [showTour, setShowTour] = useState(false);
@@ -188,8 +218,8 @@ export function OnboardingTour() {
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [currentRoute, setCurrentRoute] = useState("");
+  const [visibleSteps, setVisibleSteps] = useState<TourStep[]>([]);
   const [skippedSteps, setSkippedSteps] = useState<Set<number>>(new Set());
-  const [isPageSpecificTour, setIsPageSpecificTour] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
 
   // Detect mobile/desktop
@@ -205,7 +235,6 @@ export function OnboardingTour() {
     setCurrentRoute(window.location.pathname);
     
     const handleRouteChange = () => {
-      // Use setTimeout to defer state update and avoid useInsertionEffect error
       setTimeout(() => {
         setCurrentRoute(window.location.pathname);
       }, 0);
@@ -213,7 +242,6 @@ export function OnboardingTour() {
     
     window.addEventListener("popstate", handleRouteChange);
     
-    // Also listen for Next.js route changes
     const originalPushState = history.pushState;
     history.pushState = function(...args) {
       originalPushState.apply(history, args);
@@ -226,62 +254,42 @@ export function OnboardingTour() {
     };
   }, []);
 
-  // Get steps for current page
-  const getPageSteps = useCallback((route: string) => {
-    // Check for page-specific tours
-    if (route.startsWith("/workflows")) {
-      const seen = localStorage.getItem("workflows-tour-seen");
-      if (!seen) return workflowSteps;
-    }
-    if (route.startsWith("/settings/subscription")) {
-      const seen = localStorage.getItem("subscription-tour-seen");
-      if (!seen) return subscriptionSteps;
-    }
-    if (route.startsWith("/settings")) {
-      const seen = localStorage.getItem("settings-tour-seen");
-      if (!seen) return settingsSteps;
-    }
-    return [];
-  }, []);
+  // Get visible steps for current route
+  useEffect(() => {
+    const steps = getStepsForRoute(currentRoute);
+    setVisibleSteps(steps);
+    setCurrentStep(0);
+    setSkippedSteps(new Set());
+  }, [currentRoute]);
 
-  // Filter steps based on current route
-  const getVisibleSteps = useCallback(() => {
-    // Check for page-specific tour first
-    const pageSteps = getPageSteps(currentRoute);
-    if (pageSteps.length > 0) {
-      return pageSteps;
+  // Check if tour should be shown
+  useEffect(() => {
+    if (visibleSteps.length === 0) {
+      setShowTour(false);
+      return;
     }
 
-    // Otherwise, show dashboard steps (only on dashboard)
-    if (currentRoute === "/dashboard" || currentRoute === "/") {
-      return dashboardSteps;
-    }
+    // Delay to allow page to render
+    const timer = setTimeout(() => {
+      setShowTour(true);
+    }, 1000);
 
-    return [];
-  }, [currentRoute, getPageSteps]);
+    return () => clearTimeout(timer);
+  }, [visibleSteps]);
 
-  const handleDismiss = (pageKey?: string) => {
+  // Dismiss handler - defined before use
+  const handleDismiss = useCallback((pageKey?: string) => {
     setShowTour(false);
+    setTargetRect(null);
     if (pageKey) {
       localStorage.setItem(pageKey, "true");
     } else {
       localStorage.setItem("leadflowx-tour-seen", "true");
     }
-  };
+  }, []);
 
-  const handleNext = useCallback(() => {
-    const visibleSteps = getVisibleSteps();
-    const currentIndex = currentStep;
-    if (currentIndex < visibleSteps.length - 1) {
-      setCurrentStep((s) => s + 1);
-    } else {
-      const step = visibleSteps[currentIndex];
-      handleDismiss(step?.pageKey);
-    }
-  }, [currentStep, getVisibleSteps]);
-
+  // Find target element
   const findTarget = useCallback(() => {
-    const visibleSteps = getVisibleSteps();
     const step = visibleSteps[currentStep];
     if (!step) return;
 
@@ -291,47 +299,23 @@ export function OnboardingTour() {
         const rect = el.getBoundingClientRect();
         setTargetRect(rect);
       } else if (attemptCount < 10) {
-        // Retry with increasing delays
         setTimeout(() => tryFind(attemptCount + 1), 300 + attemptCount * 200);
       } else if (step.skipIfNotFound) {
-        // Skip this step if target not found
+        // Skip this step
         setSkippedSteps(prev => new Set(prev).add(currentStep));
-        handleNext();
+        // Move to next step
+        const nextIndex = currentStep + 1;
+        if (nextIndex < visibleSteps.length) {
+          setCurrentStep(nextIndex);
+        } else {
+          handleDismiss(step.pageKey);
+        }
       }
     };
     tryFind();
-  }, [currentStep, getVisibleSteps, handleNext]);
+  }, [currentStep, visibleSteps, handleDismiss]);
 
-  // Check if tour should be shown
-  useEffect(() => {
-    const checkTour = () => {
-      const pageSteps = getPageSteps(currentRoute);
-      
-      // Page-specific tour
-      if (pageSteps.length > 0) {
-        setIsPageSpecificTour(true);
-        setCurrentStep(0);
-        const timer = setTimeout(() => setShowTour(true), 1000);
-        return () => clearTimeout(timer);
-      }
-      
-      // Dashboard tour (only on first login)
-      if (currentRoute === "/dashboard" || currentRoute === "/") {
-        const seen = localStorage.getItem("leadflowx-tour-seen");
-        if (!seen) {
-          setIsPageSpecificTour(false);
-          setCurrentStep(0);
-          const timer = setTimeout(() => setShowTour(true), 2000);
-          return () => clearTimeout(timer);
-        }
-      }
-      
-      setShowTour(false);
-    };
-    
-    checkTour();
-  }, [currentRoute, getPageSteps]);
-
+  // Find target when step changes
   useEffect(() => {
     if (showTour) {
       findTarget();
@@ -340,91 +324,195 @@ export function OnboardingTour() {
 
   // Recalculate on resize
   useEffect(() => {
-    const handleResize = () => findTarget();
+    const handleResize = () => {
+      if (showTour) findTarget();
+    };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, [findTarget]);
+  }, [showTour, findTarget]);
 
-  // Scroll target into view if needed
+  // Scroll target into view
   useEffect(() => {
     if (showTour && targetRect) {
-      const visibleSteps = getVisibleSteps();
       const step = visibleSteps[currentStep];
       if (!step) return;
 
       const el = document.querySelector(`[data-tour="${step.target}"]`);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
-        // Re-get rect after scroll
         setTimeout(() => {
           const newRect = el.getBoundingClientRect();
           setTargetRect(newRect);
         }, 300);
       }
     }
-  }, [showTour, currentStep, targetRect, getVisibleSteps]);
+  }, [showTour, currentStep, targetRect, visibleSteps]);
+
+  const handleNext = useCallback(() => {
+    // Skip already skipped steps
+    let nextIndex = currentStep + 1;
+    while (nextIndex < visibleSteps.length && skippedSteps.has(nextIndex)) {
+      nextIndex++;
+    }
+    
+    if (nextIndex < visibleSteps.length) {
+      setCurrentStep(nextIndex);
+    } else {
+      const step = visibleSteps[currentStep];
+      handleDismiss(step?.pageKey);
+    }
+  }, [currentStep, visibleSteps, skippedSteps, handleDismiss]);
 
   const handlePrev = () => {
-    if (currentStep > 0) {
-      setCurrentStep((s) => s - 1);
+    let prevIndex = currentStep - 1;
+    while (prevIndex >= 0 && skippedSteps.has(prevIndex)) {
+      prevIndex--;
+    }
+    if (prevIndex >= 0) {
+      setCurrentStep(prevIndex);
     }
   };
 
-  const visibleSteps = getVisibleSteps();
+  // Calculate tooltip position based on device type
+  const calculateTooltipPosition = useCallback((step: TourStep, rect: DOMRect) => {
+    const tooltipWidth = isMobile ? Math.min(280, window.innerWidth - 32) : 320;
+    const tooltipHeight = 180; // Approximate height
+    
+    // Get effective position based on device
+    const position = isMobile 
+      ? (step.mobilePosition || step.desktopPosition || "bottom")
+      : (step.desktopPosition || "right");
+    
+    let x = 0;
+    let y = 0;
+
+    if (isMobile) {
+      // ── MOBILE: Bottom nav is at the bottom ────────────────────────────────
+      switch (position) {
+        case "top":
+          // Tooltip above the target
+          x = rect.left + rect.width / 2 - tooltipWidth / 2;
+          y = rect.top - TOOLTIP_PADDING - tooltipHeight;
+          break;
+        case "bottom":
+          // Tooltip below the target, but above bottom nav
+          if (step.isNavItem) {
+            // Nav items are in bottom nav - show tooltip above
+            x = rect.left + rect.width / 2 - tooltipWidth / 2;
+            y = rect.top - TOOLTIP_PADDING - tooltipHeight;
+          } else {
+            // Regular element - show below
+            x = rect.left + rect.width / 2 - tooltipWidth / 2;
+            y = rect.bottom + TOOLTIP_PADDING;
+          }
+          break;
+        case "left":
+          x = rect.left - TOOLTIP_PADDING - tooltipWidth;
+          y = rect.top + rect.height / 2 - tooltipHeight / 2;
+          break;
+        case "right":
+        default:
+          x = rect.right + TOOLTIP_PADDING;
+          y = rect.top + rect.height / 2 - tooltipHeight / 2;
+          break;
+      }
+      
+      // Clamp to viewport (accounting for bottom nav)
+      x = Math.max(16, Math.min(x, window.innerWidth - tooltipWidth - 16));
+      y = Math.max(16, Math.min(y, window.innerHeight - tooltipHeight - MOBILE_BOTTOM_NAV_HEIGHT - 16));
+      
+    } else {
+      // ── DESKTOP: Sidebar is on the left ────────────────────────────────────
+      switch (position) {
+        case "top":
+          x = rect.left + rect.width / 2 - tooltipWidth / 2;
+          y = rect.top - TOOLTIP_PADDING - tooltipHeight;
+          break;
+        case "bottom":
+          x = rect.left + rect.width / 2 - tooltipWidth / 2;
+          y = rect.bottom + TOOLTIP_PADDING;
+          break;
+        case "left":
+          // Show to the left of the target (but sidebar is on left, so this is rare)
+          x = rect.left - TOOLTIP_PADDING - tooltipWidth;
+          y = rect.top + rect.height / 2 - tooltipHeight / 2;
+          break;
+        case "right":
+        default:
+          if (step.isNavItem) {
+            // Nav items are in sidebar on the left - show tooltip to the right
+            x = rect.right + TOOLTIP_PADDING;
+            y = rect.top + rect.height / 2 - tooltipHeight / 2;
+          } else {
+            x = rect.right + TOOLTIP_PADDING;
+            y = rect.top + rect.height / 2 - tooltipHeight / 2;
+          }
+          break;
+      }
+      
+      // Clamp to viewport
+      x = Math.max(16, Math.min(x, window.innerWidth - tooltipWidth - 16));
+      y = Math.max(16, Math.min(y, window.innerHeight - tooltipHeight - 16));
+    }
+
+    return { x, y, width: tooltipWidth };
+  }, [isMobile]);
+
+  // Calculate arrow position
+  const calculateArrowPosition = useCallback((step: TourStep, rect: DOMRect) => {
+    const position = isMobile 
+      ? (step.mobilePosition || step.desktopPosition || "bottom")
+      : (step.desktopPosition || "right");
+
+    let x = 0;
+    let y = 0;
+
+    switch (position) {
+      case "top":
+        x = rect.left + rect.width / 2;
+        y = rect.top - TOOLTIP_PADDING / 2;
+        break;
+      case "bottom":
+        if (isMobile && step.isNavItem) {
+          // Arrow points up to the bottom nav item
+          x = rect.left + rect.width / 2;
+          y = rect.top - TOOLTIP_PADDING / 2;
+        } else {
+          x = rect.left + rect.width / 2;
+          y = rect.bottom + TOOLTIP_PADDING / 2;
+        }
+        break;
+      case "left":
+        x = rect.left - TOOLTIP_PADDING / 2;
+        y = rect.top + rect.height / 2;
+        break;
+      case "right":
+      default:
+        x = rect.right + TOOLTIP_PADDING / 2;
+        y = rect.top + rect.height / 2;
+        break;
+    }
+
+    return { x, y };
+  }, [isMobile]);
+
+  // ── Render ──────────────────────────────────────────────────────────────────
+
   const step = visibleSteps[currentStep];
   
+  // Don't render if tour is not active or no target
   if (!showTour || !targetRect || !step) return null;
 
-  const isLast = currentStep === visibleSteps.length - 1;
   const isFirst = currentStep === 0;
+  const isLast = currentStep === visibleSteps.length - 1;
+  const tooltipPos = calculateTooltipPosition(step, targetRect);
+  const arrowPos = calculateArrowPosition(step, targetRect);
 
-  // Use mobile position if on mobile and mobilePosition is defined
-  const effectivePosition = isMobile && step.mobilePosition ? step.mobilePosition : step.position;
-
-  // Calculate tooltip position
-  const padding = 12;
-  const tooltipWidth = isMobile ? Math.min(280, window.innerWidth - 32) : 320;
-  const tooltipHeight = 160;
-  let tooltipX = 0;
-  let tooltipY = 0;
-
-  // Mobile bottom nav offset - position above the bottom nav
-  const mobileBottomOffset = isMobile && step.isMobileBottomNav ? MOBILE_BOTTOM_NAV_HEIGHT + padding : 0;
-
-  switch (effectivePosition) {
-    case "top":
-      tooltipX = targetRect.left + targetRect.width / 2 - tooltipWidth / 2;
-      tooltipY = targetRect.top - padding - tooltipHeight;
-      break;
-    case "bottom":
-      tooltipX = targetRect.left + targetRect.width / 2 - tooltipWidth / 2;
-      // On mobile, position above bottom nav if it's a bottom nav item
-      tooltipY = targetRect.bottom + padding + mobileBottomOffset;
-      break;
-    case "left":
-      tooltipX = targetRect.left - padding - tooltipWidth;
-      tooltipY = targetRect.top + targetRect.height / 2 - tooltipHeight / 2;
-      break;
-    case "right":
-    default:
-      tooltipX = targetRect.right + padding;
-      tooltipY = targetRect.top + targetRect.height / 2 - tooltipHeight / 2;
-      break;
-  }
-
-  // Clamp tooltip to viewport
-  tooltipX = Math.max(16, Math.min(tooltipX, window.innerWidth - tooltipWidth - 16));
-  
-  // On mobile, ensure tooltip doesn't go below bottom nav
-  const maxY = isMobile ? window.innerHeight - tooltipHeight - MOBILE_BOTTOM_NAV_HEIGHT - 16 : window.innerHeight - tooltipHeight - 16;
-  tooltipY = Math.max(16, Math.min(tooltipY, maxY));
-
-  // Spotlight cutout with extra padding
-  const spotPadding = 8;
-  const x1 = targetRect.left - spotPadding;
-  const y1 = targetRect.top - spotPadding;
-  const x2 = targetRect.right + spotPadding;
-  const y2 = targetRect.bottom + spotPadding;
+  // Spotlight cutout coordinates
+  const x1 = targetRect.left - SPOTLIGHT_PADDING;
+  const y1 = targetRect.top - SPOTLIGHT_PADDING;
+  const x2 = targetRect.right + SPOTLIGHT_PADDING;
+  const y2 = targetRect.bottom + SPOTLIGHT_PADDING;
 
   return (
     <>
@@ -433,7 +521,7 @@ export function OnboardingTour() {
         ref={overlayRef}
         className="fixed inset-0 z-[70]"
         style={{
-          background: `rgba(0, 0, 0, 0.7)`,
+          background: `rgba(0, 0, 0, 0.75)`,
           clipPath: `polygon(
             0 0, 100% 0, 100% 100%, 0 100%, 0 0,
             ${x1}px ${y1}px,
@@ -454,26 +542,29 @@ export function OnboardingTour() {
           top: y1,
           width: x2 - x1,
           height: y2 - y1,
+          boxShadow: "0 0 20px rgba(59, 130, 246, 0.5), inset 0 0 20px rgba(59, 130, 246, 0.1)",
         }}
       />
 
-      {/* Arrow pointing to target */}
+      {/* Arrow indicator */}
       <div
         className="fixed z-[71] pointer-events-none"
         style={{
-          left: effectivePosition === "right" ? targetRect.right + padding / 2 : 
-                 effectivePosition === "left" ? targetRect.left - padding / 2 :
-                 targetRect.left + targetRect.width / 2,
-          top: effectivePosition === "bottom" ? targetRect.bottom + padding / 2 :
-               effectivePosition === "top" ? targetRect.top - padding / 2 :
-               targetRect.top + targetRect.height / 2,
+          left: arrowPos.x,
+          top: arrowPos.y,
           transform: "translate(-50%, -50%)",
         }}
       >
         <div 
-          className="w-3 h-3 bg-primary rounded-full animate-ping"
+          className="w-4 h-4 bg-primary rounded-full animate-ping"
           style={{
-            boxShadow: "0 0 10px rgba(59, 130, 246, 0.5)",
+            boxShadow: "0 0 15px rgba(59, 130, 246, 0.6)",
+          }}
+        />
+        <div 
+          className="absolute inset-0 w-4 h-4 bg-white rounded-full"
+          style={{
+            transform: "scale(0.5)",
           }}
         />
       </div>
@@ -482,9 +573,10 @@ export function OnboardingTour() {
       <div
         className="fixed z-[72] bg-surface-container-high border border-border-subtle rounded-xl shadow-2xl p-4 animate-fade-in"
         style={{ 
-          left: tooltipX, 
-          top: tooltipY,
-          width: tooltipWidth,
+          left: tooltipPos.x, 
+          top: tooltipPos.y,
+          width: tooltipPos.width,
+          maxWidth: isMobile ? "calc(100vw - 32px)" : undefined,
         }}
       >
         {/* Progress dots */}
@@ -493,14 +585,16 @@ export function OnboardingTour() {
             <div
               key={i}
               className={`h-1 flex-1 rounded-full transition-colors ${
-                i <= currentStep ? "bg-primary" : "bg-border-subtle"
+                i === currentStep ? "bg-primary" :
+                i < currentStep ? "bg-primary/50" : 
+                skippedSteps.has(i) ? "bg-border-subtle/30" : "bg-border-subtle"
               }`}
             />
           ))}
         </div>
 
         <h3 className="text-sm font-semibold mb-1">{step.title}</h3>
-        <p className="text-xs text-text-secondary leading-relaxed mb-3">{step.message}</p>
+        <p className="text-xs text-text-secondary leading-relaxed mb-4">{step.message}</p>
 
         <div className="flex items-center justify-between">
           <span className="text-[10px] text-text-secondary">
@@ -517,7 +611,7 @@ export function OnboardingTour() {
             )}
             <button
               onClick={isLast ? () => handleDismiss(step.pageKey) : handleNext}
-              className="text-xs font-semibold bg-primary text-white px-3 py-1.5 rounded-lg hover:bg-primary/90 transition-colors"
+              className="text-xs font-semibold bg-primary text-white px-4 py-1.5 rounded-lg hover:bg-primary/90 transition-colors"
             >
               {isLast ? "Got it" : "Next"}
             </button>
@@ -526,7 +620,7 @@ export function OnboardingTour() {
 
         <button
           onClick={() => handleDismiss(step.pageKey)}
-          className="w-full mt-2 py-1.5 text-[10px] text-text-secondary hover:text-text-primary transition-colors border-t border-border-subtle"
+          className="w-full mt-3 py-1.5 text-[10px] text-text-secondary hover:text-text-primary transition-colors border-t border-border-subtle"
         >
           Skip tour
         </button>

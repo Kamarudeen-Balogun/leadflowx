@@ -61,12 +61,12 @@ export function ContextualTip({
   };
 
   return (
-    <div className={`absolute z-50 ${positionClasses[position]} animate-fade-in`}>
-      {/* Arrow */}
-      <div className={`absolute w-0 h-0 border-[6px] ${arrowClasses[position]}`} />
+    <div className={`fixed z-50 animate-fade-in ${typeof window !== 'undefined' && window.innerWidth < 640 ? 'inset-x-4 top-auto bottom-20' : 'absolute ' + positionClasses[position]}`}>
+      {/* Arrow - hidden on mobile */}
+      <div className={`hidden sm:block absolute w-0 h-0 border-[6px] ${arrowClasses[position]}`} />
 
       {/* Tooltip content */}
-      <div className="relative w-64 bg-surface-container-high border border-border-subtle rounded-xl shadow-xl p-3">
+      <div className="relative w-full sm:w-64 bg-surface-container-high border border-border-subtle rounded-xl shadow-xl p-3">
         <div className="flex items-start gap-2">
           <span className="material-symbols-outlined text-primary text-base mt-0.5 shrink-0 animate-pulse">{icon}</span>
           <p className="text-xs text-text-primary leading-relaxed flex-1">{message}</p>

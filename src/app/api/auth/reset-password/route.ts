@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password } = await request.json();
+    const { email, password, verificationToken } = await request.json();
 
     // Validate inputs
     if (!email || typeof email !== 'string') {
@@ -41,18 +41,19 @@ export async function POST(request: NextRequest) {
     // Check if user exists
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true, email: true },
+      select: { id: true, email: true, name: true },
     });
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Update password in Supabase Auth
+    // Update password in Supabase Auth using service role (no session required)
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceRoleKey = process.env.SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !serviceRoleKey) {
+      console.error('[Reset Password] Missing Supabase configuration');
       return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
     }
 
@@ -63,15 +64,57 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Update the user's password in Supabase Auth
-    const { error: updateError } = await adminClient.auth.admin.updateUserById(user.id, {
-      password,
+    // First, check if user exists in Supabase Auth
+    const { data: authUsers, error: listError } = await adminClient.auth.admin.listUsers();
+    
+    if (listError) {
+      console.error('[Reset Password] Error listing users:', listError);
+      return NextResponse.json({ error: 'Failed to verify user' }, { status: 500 });
+    }
+    
+    const authUser = authUsers.users.find(u => u.email === normalizedEmail);
+    
+    if (!authUser) {
+      // User doesn't exist in Supabase Auth - create them
+      console.log('[Reset Password] User not found in Supabase Auth, creating...');
+      const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
+        email: normalizedEmail,
+        password,
+        email_confirm: true,
+        user_metadata: {
+          name: user.name || '',
+        },
+      });
+      
+      if (createError) {
+        console.error('[Reset Password] Error creating user in Supabase Auth:', createError);
+        return NextResponse.json({ error: 'Failed to create user account' }, { status: 500 });
+      }
+      
+      console.log('[Reset Password] User created in Supabase Auth:', newUser.user?.id);
+    } else {
+      // User exists - update their password
+      const { error: updateError } = await adminClient.auth.admin.updateUserById(authUser.id, {
+        password,
+      });
+
+      if (updateError) {
+        console.error('[Reset Password] Supabase error:', updateError);
+        return NextResponse.json({ error: 'Failed to update password' }, { status: 500 });
+      }
+    }
+
+    // Invalidate all verification codes for password_reset for this email
+    await prisma.verificationCode.updateMany({
+      where: {
+        email: normalizedEmail,
+        type: 'password_reset',
+        used: false,
+      },
+      data: { used: true },
     });
 
-    if (updateError) {
-      console.error('[Reset Password] Supabase error:', updateError);
-      return NextResponse.json({ error: 'Failed to update password' }, { status: 500 });
-    }
+    console.log('[Reset Password] Password updated successfully for:', normalizedEmail);
 
     return NextResponse.json({ 
       success: true, 

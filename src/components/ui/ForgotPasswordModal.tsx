@@ -1,7 +1,7 @@
 "use client";
 
-import { createClient } from '@/lib/supabase/client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface ForgotPasswordModalProps {
   isOpen: boolean;
@@ -9,9 +9,9 @@ interface ForgotPasswordModalProps {
 }
 
 export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProps) {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
@@ -21,16 +21,26 @@ export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProp
     setError('');
     setLoading(true);
 
-    const supabase = createClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback`,
-    });
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
 
-    if (error) {
-      setError(error.message);
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || 'Failed to send reset code');
+        setLoading(false);
+        return;
+      }
+
+      // Redirect to verify code page
+      router.push(`/auth/verify-code?email=${encodeURIComponent(email)}&type=password_reset`);
+    } catch (err) {
+      setError('An unexpected error occurred. Please try again.');
       setLoading(false);
-    } else {
-      setSent(true);
     }
   };
 
@@ -45,32 +55,21 @@ export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProp
           </button>
         </div>
 
-        {sent ? (
-          <div className="text-center py-4">
-            <span className="material-symbols-outlined text-5xl text-primary mb-3 block">mail</span>
-            <p className="text-sm font-medium text-text-primary">Check your email</p>
-            <p className="text-xs text-text-secondary mt-1">We&apos;ve sent a password reset link to {email}</p>
-            <button onClick={onClose} className="mt-4 text-sm text-primary hover:text-primary-light font-medium">Close</button>
-          </div>
-        ) : (
-          <>
-            {error && (
-              <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm mb-4">{error}</div>
-            )}
-            <p className="text-sm text-text-secondary mb-4">Enter your email and we&apos;ll send you a link to reset your password.</p>
-            <form onSubmit={handleSend} className="space-y-4">
-              <div>
-                <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Email</label>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required
-                  className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container" />
-              </div>
-              <button type="submit" disabled={loading}
-                className="w-full py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
-                {loading ? 'Sending...' : 'Send Reset Link'}
-              </button>
-            </form>
-          </>
+        {error && (
+          <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm mb-4">{error}</div>
         )}
+        <p className="text-sm text-text-secondary mb-4">Enter your email and we'll send you a 6-digit code to reset your password.</p>
+        <form onSubmit={handleSend} className="space-y-4">
+          <div>
+            <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Email</label>
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required
+              className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container" />
+          </div>
+          <button type="submit" disabled={loading}
+            className="w-full py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
+            {loading ? 'Sending...' : 'Send Reset Code'}
+          </button>
+        </form>
       </div>
     </div>
   );

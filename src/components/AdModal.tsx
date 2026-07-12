@@ -147,9 +147,9 @@ export function AdModal({
       >
         {/* Consent Modal Overlay */}
         {showConsentModal && (
-          <div className="absolute inset-0 z-10 bg-surface-container/95 backdrop-blur-sm flex flex-col">
-            <div className="flex-1 flex items-center justify-center p-6">
-              <div className="max-w-md text-center">
+          <div className="absolute inset-0 z-10 bg-surface-container/95 backdrop-blur-sm flex flex-col overflow-hidden">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6">
+              <div className="max-w-md mx-auto text-center">
                 {/* Icon */}
                 <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-warning/20 flex items-center justify-center">
                   <span className="material-symbols-outlined text-4xl text-warning">gavel</span>
