@@ -1,119 +1,197 @@
 "use client";
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { LoginModal } from '@/components/ui/LoginModal';
 import { SignupModal } from '@/components/ui/SignupModal';
+import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
+
+const features = [
+  { 
+    icon: 'enrichment', 
+    color: 'var(--color-secondary)',
+    title: 'AI Enrichment', 
+    desc: 'LeadFlowX enriches every lead with firmographic, technographic, and intent data the moment it lands.' 
+  },
+  { 
+    icon: 'scoring', 
+    color: 'var(--color-tertiary)',
+    title: 'Intent Scoring', 
+    desc: 'Every lead gets a live intent score, so your team always knows exactly who to reach out to next.' 
+  },
+  { 
+    icon: 'outreach', 
+    color: 'var(--color-warning)',
+    title: 'Smart Outreach', 
+    desc: 'Generate personalized, on-brand email sequences from enriched lead data in a single click.' 
+  },
+  { 
+    icon: 'pipeline', 
+    color: 'var(--color-primary)',
+    title: 'Visual Pipeline', 
+    desc: 'Drag leads through a fully customizable kanban pipeline, from first touch to closed-won.' 
+  },
+  { 
+    icon: 'reply', 
+    color: 'var(--color-secondary)',
+    title: 'Reply Detection', 
+    desc: 'Replies, out-of-office notes, and bounces are automatically detected and routed to the right rep.' 
+  },
+  { 
+    icon: 'webhook', 
+    color: 'var(--color-tertiary-container)',
+    title: 'Webhook Ingestion', 
+    desc: 'Connect any source with production-ready webhooks — no engineering lift required.' 
+  },
+];
 
 const plans = [
   {
     name: 'Free Trial',
     price: '$0',
-    period: '14 days',
-    description: 'Explore all features with no commitment',
+    period: '/ 7 days',
     features: ['50 leads/month', '1 email account', 'AI enrichment & scoring', 'Email sequences', 'No sub-accounts'],
-    cta: 'Start Free Trial',
-    href: '/auth/signup',
-    action: 'signup' as const,
+    cta: 'Start Free',
     highlight: false,
   },
   {
     name: 'Monthly',
     price: '$29',
-    period: '/month',
-    description: 'For growing sales teams',
+    period: '/mo',
     features: ['500 leads/month', '3 email accounts', '3 sub-accounts', 'Priority AI processing', 'Advanced analytics', 'Webhook integrations'],
-    cta: 'Start Monthly Plan',
-    href: '/auth/signup?plan=monthly',
+    cta: 'Get Started',
     highlight: true,
   },
   {
     name: 'Yearly',
     price: '$249',
-    period: '/year',
-    description: 'Best value — save $99/year',
+    period: '/yr',
     features: ['Unlimited leads', '10 email accounts', '10 sub-accounts', 'Priority support', 'Custom integrations', 'Advanced analytics', 'API access'],
-    cta: 'Start Yearly Plan',
-    href: '/auth/signup?plan=yearly',
+    cta: 'Get Started',
     highlight: false,
   },
 ];
 
-const features = [
-  { icon: 'auto_awesome', title: 'AI Enrichment', desc: 'Automatically enrich leads with company data, intent signals, and research.' },
-  { icon: 'trending_up', title: 'Intent Scoring', desc: 'Score leads 0-100 based on buying signals. Focus on high-intent prospects.' },
-  { icon: 'send', title: 'Smart Outreach', desc: 'AI-drafted personalized emails. 3-step sequences with auto-follow-up.' },
-  { icon: 'view_kanban', title: 'Visual Pipeline', desc: 'Drag-and-drop Kanban board. Track leads from inbound to closed-won.' },
-  { icon: 'mail', title: 'Reply Detection', desc: 'IMAP-powered reply tracking. AI sentiment analysis on every response.' },
-  { icon: 'webhook', title: 'Webhook Ingestion', desc: 'Capture leads from ads, forms, Make.com, or any webhook source.' },
-];
+// Social links from environment variables
+const TWITTER_URL = process.env.NEXT_PUBLIC_TWITTER_URL || '#';
+const GITHUB_URL = process.env.NEXT_PUBLIC_GITHUB_URL || '#';
+const LINKEDIN_URL = process.env.NEXT_PUBLIC_LINKEDIN_URL || '#';
+
+// SVG Icons as components
+const EnrichmentIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
+    <path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/>
+  </svg>
+);
+
+const ScoringIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 17l6-6 4 4 8-8"/>
+  </svg>
+);
+
+const OutreachIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>
+  </svg>
+);
+
+const PipelineIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
+    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+    <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+  </svg>
+);
+
+const ReplyIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 11.5a8.5 8.5 0 1 1-4-7.2L21 3l-1.2 4.9"/>
+  </svg>
+);
+
+const WebhookIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round">
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20v-3"/>
+  </svg>
+);
+
+const CheckIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M5 12l5 5L20 7"/>
+  </svg>
+);
+
+const getFeatureIcon = (icon: string) => {
+  switch (icon) {
+    case 'enrichment': return <EnrichmentIcon />;
+    case 'scoring': return <ScoringIcon />;
+    case 'outreach': return <OutreachIcon />;
+    case 'pipeline': return <PipelineIcon />;
+    case 'reply': return <ReplyIcon />;
+    case 'webhook': return <WebhookIcon />;
+    default: return <EnrichmentIcon />;
+  }
+};
 
 export default function LandingPage() {
-  const [dark, setDark] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem('theme');
-    const isDark = saved ? saved === 'dark' : true;
-    setDark(isDark);
-    document.documentElement.classList.toggle('light', !isDark);
-
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
       setIsLoggedIn(!!user);
     });
   }, []);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem('theme', next ? 'dark' : 'light');
-    document.documentElement.classList.toggle('light', !next);
-  };
   return (
-    <div className="min-h-screen bg-bg-deep text-text-primary">
+    <div className="min-h-screen bg-bg-deep text-text-primary font-sans antialiased">
       {/* Navigation */}
-      <nav className="bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src="/logo.svg" alt="LeadFlowX" className="w-8 h-8" />
-            <span className="text-lg font-bold">LeadFlowX</span>
+      <nav className="sticky top-0 z-50 bg-bg-deep/90 backdrop-blur-md border-b border-border-subtle">
+        <div className="max-w-[1240px] mx-auto px-5 sm:px-10 h-[68px] flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <Image src="/logo.svg" alt="LeadFlowX Logo" width={28} height={28} className="w-7 h-7" />
+            <span className="text-[17px] font-extrabold tracking-tight">LeadFlowX</span>
+          </Link>
+          
+          <div className="hidden md:flex items-center gap-9">
+            <a href="#features" className="text-[14.5px] font-semibold text-text-secondary hover:text-text-primary relative group transition-colors">
+              Features
+              <span className="absolute left-0 bottom-0 h-0.5 w-0 bg-primary group-hover:w-full transition-all duration-200"/>
+            </a>
+            <a href="#pricing" className="text-[14.5px] font-semibold text-text-secondary hover:text-text-primary relative group transition-colors">
+              Pricing
+              <span className="absolute left-0 bottom-0 h-0.5 w-0 bg-primary group-hover:w-full transition-all duration-200"/>
+            </a>
           </div>
-          <div className="hidden sm:flex items-center gap-4 text-sm text-text-secondary">
-            <a href="#features" className="hover:text-text-primary transition-colors">Features</a>
-            <a href="#pricing" className="hover:text-text-primary transition-colors">Pricing</a>
-            <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors" title="Toggle theme">
-              <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
-            </button>
+          
+          <div className="flex items-center gap-4">
+            <ThemeSwitcher />
             {isLoggedIn ? (
-              <Link href="/dashboard" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
+              <Link 
+                href="/dashboard" 
+                className="inline-flex items-center justify-center h-10 px-5 rounded-[9px] bg-primary text-white text-sm font-bold shadow-lg hover:bg-primary-light transition-all"
+              >
                 Go to App
               </Link>
             ) : (
               <>
-                <button onClick={() => setShowLogin(true)} className="hover:text-text-primary transition-colors font-medium">Sign In</button>
-                <button onClick={() => setShowSignup(true)} className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors">
-                  Get Started
+                <button 
+                  onClick={() => setShowLogin(true)} 
+                  className="hidden sm:block text-[14.5px] font-semibold text-text-secondary hover:text-text-primary transition-colors"
+                >
+                  Sign In
                 </button>
-              </>
-            )}
-          </div>
-          <div className="flex sm:hidden items-center gap-2">
-            <button onClick={toggleTheme} className="p-2 rounded-lg hover:bg-surface-container-high transition-colors">
-              <span className="material-symbols-outlined text-lg">{dark ? 'light_mode' : 'dark_mode'}</span>
-            </button>
-            {isLoggedIn ? (
-              <Link href="/dashboard" className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold">
-                App
-              </Link>
-            ) : (
-              <>
-                <button onClick={() => setShowLogin(true)} className="text-sm text-text-secondary px-2 font-medium">Sign In</button>
-                <button onClick={() => setShowSignup(true)} className="px-3 py-1.5 rounded-lg bg-primary text-white text-sm font-semibold">
-                  Get Started
+                <button 
+                  onClick={() => setShowSignup(true)} 
+                  className="h-10 px-5 rounded-[9px] bg-primary text-white text-sm font-bold shadow-lg hover:bg-primary-light transition-all"
+                >
+                  Start Free Trial
                 </button>
               </>
             )}
@@ -121,97 +199,292 @@ export default function LandingPage() {
         </div>
       </nav>
 
-      {/* Hero */}
-      <section className="py-20 sm:py-32 px-4 text-center">
-        <div className="max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold mb-6">
-            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-            AI-Powered B2B CRM
+      {/* Hero Section */}
+      <section className="py-16 sm:py-[84px] px-5 sm:px-10">
+        <div className="max-w-[1240px] mx-auto grid lg:grid-cols-[1fr_1.15fr] gap-12 lg:gap-16 items-center">
+          {/* Left Content */}
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-primary bg-surface-container px-3 py-1.5 rounded-full mb-5 tracking-wide">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary"/>
+              AI-powered lead flow
+            </span>
+            <h1 className="text-4xl sm:text-[48px] font-extrabold leading-[1.12] tracking-[-0.025em]">
+              Capture, enrich, and close leads on <span className="text-primary">autopilot.</span>
+            </h1>
+            <p className="mt-5 text-[16.5px] leading-[1.65] text-text-secondary max-w-[460px]">
+              LeadFlowX uses AI to enrich leads, score intent, draft outreach, and track replies — so you can focus on closing deals.
+            </p>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3.5 mt-8">
+              {isLoggedIn ? (
+                <Link 
+                  href="/dashboard" 
+                  className="inline-flex items-center justify-center h-[52px] px-6 rounded-[11px] bg-primary text-white text-[15.5px] font-bold shadow-lg hover:bg-primary-light transition-all"
+                >
+                  Go to Dashboard
+                </Link>
+              ) : (
+                <>
+                  <button 
+                    onClick={() => setShowSignup(true)} 
+                    className="inline-flex items-center justify-center h-[52px] px-6 rounded-[11px] bg-primary text-white text-[15.5px] font-bold shadow-lg hover:bg-primary-light transition-all"
+                  >
+                    Start Free Trial
+                  </button>
+                  <a 
+                    href="#pricing" 
+                    className="inline-flex items-center justify-center h-[52px] px-6 rounded-[11px] bg-surface-container text-text-primary text-[15.5px] font-bold border-2 border-border-subtle hover:border-primary hover:text-primary transition-all"
+                  >
+                    View Pricing
+                  </a>
+                </>
+              )}
+            </div>
+            <p className="mt-4 text-[13px] text-text-secondary">No credit card required · 7-day free trial</p>
           </div>
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight mb-6">
-            Capture, enrich, and close leads
-            <span className="text-primary"> on autopilot</span>
-          </h1>
-          <p className="text-lg sm:text-xl text-text-secondary max-w-2xl mx-auto mb-8">
-            LeadFlowX uses AI to enrich leads, score intent, draft outreach, and track replies — so you can focus on closing deals.
-          </p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            {isLoggedIn ? (
-              <Link href="/dashboard" className="w-full sm:w-auto px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-                Go to Dashboard
-              </Link>
-            ) : (
-              <>
-                <button onClick={() => setShowSignup(true)} className="w-full sm:w-auto px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-                  Start Free Trial
-                </button>
-                <a href="#pricing" className="w-full sm:w-auto px-8 py-3 rounded-lg border border-border-subtle text-text-primary font-semibold hover:bg-surface-container-high transition-colors">
-                  View Pricing
-                </a>
-              </>
-            )}
+
+          {/* Right - Dashboard Mockup */}
+          <div className="relative">
+            {/* Main Dashboard Card */}
+            <div className="relative rounded-[20px] border border-border-subtle bg-surface-card shadow-2xl overflow-visible">
+              {/* Topbar */}
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-border-subtle">
+                <span className="text-[13px] font-bold text-text-secondary">Dashboard</span>
+                <div className="flex gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-surface-container-highest"/>
+                  <span className="w-2.5 h-2.5 rounded-full bg-surface-container-highest"/>
+                  <span className="w-2.5 h-2.5 rounded-full bg-surface-container-highest"/>
+                </div>
+              </div>
+              
+              {/* Tabs */}
+              <div className="flex gap-4 px-5 pt-2.5">
+                <span className="text-xs font-bold text-primary pb-2 border-b-2 border-primary">Overview</span>
+                <span className="text-xs font-bold text-text-secondary pb-2">Enrichment</span>
+                <span className="text-xs font-bold text-text-secondary pb-2">Workflow</span>
+              </div>
+              
+              {/* Dashboard Body */}
+              <div className="flex gap-4 p-[18px_20px_22px] items-start">
+                {/* Flow Nodes */}
+                <div className="flex flex-col gap-2.5 pt-1.5">
+                  <div className="w-9 h-9 rounded-[11px] bg-secondary flex items-center justify-center text-white hover:scale-108 transition-transform cursor-default">
+                    <WebhookIcon />
+                  </div>
+                  <div className="w-9 h-9 rounded-[11px] bg-primary flex items-center justify-center text-white hover:scale-108 transition-transform cursor-default">
+                    <EnrichmentIcon />
+                  </div>
+                  <div className="w-9 h-9 rounded-[11px] bg-tertiary flex items-center justify-center text-white hover:scale-108 transition-transform cursor-default">
+                    <ScoringIcon />
+                  </div>
+                </div>
+                
+                {/* Stage Board */}
+                <div className="flex-1 grid grid-cols-3 gap-3">
+                  {/* Meeting Scheduled */}
+                  <div className="bg-surface-container border border-border-subtle rounded-xl p-2.5 min-h-[190px]">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-secondary uppercase tracking-wider mb-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary"/>
+                      Meeting Scheduled
+                    </div>
+                    <div className="space-y-2">
+                      <div className="bg-surface-container-high border border-border-subtle rounded-lg p-2 hover:border-primary transition-colors">
+                        <div className="text-[11.5px] font-bold">Sarah Lee</div>
+                        <div className="text-[10.5px] text-text-secondary">Dorsine Corp.</div>
+                      </div>
+                      <div className="bg-surface-container-high border border-border-subtle rounded-lg p-2 hover:border-primary transition-colors">
+                        <div className="text-[11.5px] font-bold">Marco Voss</div>
+                        <div className="text-[10.5px] text-text-secondary">Trylera Inc.</div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Qualified */}
+                  <div className="bg-surface-container border border-border-subtle rounded-xl p-2.5 min-h-[190px]">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-secondary uppercase tracking-wider mb-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-warning"/>
+                      Qualified
+                    </div>
+                    <div className="space-y-2">
+                      <div className="bg-surface-container-high border border-border-subtle rounded-lg p-2 hover:border-primary transition-colors">
+                        <div className="text-[11.5px] font-bold">Priya Anand</div>
+                        <div className="text-[10.5px] text-text-secondary">Bexley Ltd.</div>
+                      </div>
+                      <div className="bg-surface-container-high border border-border-subtle rounded-lg p-2 hover:border-primary transition-colors">
+                        <div className="text-[11.5px] font-bold">Owen Frost</div>
+                        <div className="text-[10.5px] text-text-secondary">Nordal Co.</div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  {/* Sequencing */}
+                  <div className="bg-surface-container border border-border-subtle rounded-xl p-2.5 min-h-[190px]">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-text-secondary uppercase tracking-wider mb-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-tertiary"/>
+                      Sequencing
+                    </div>
+                    <div className="space-y-2">
+                      <div className="bg-surface-container-high border border-border-subtle rounded-lg p-2 hover:border-primary transition-colors">
+                        <div className="text-[11.5px] font-bold">Elin Wren</div>
+                        <div className="text-[10.5px] text-text-secondary">Ashfen Group</div>
+                      </div>
+                      <div className="bg-surface-container-high border border-border-subtle rounded-lg p-2 hover:border-primary transition-colors">
+                        <div className="text-[11.5px] font-bold">David Kwan</div>
+                        <div className="text-[10.5px] text-text-secondary">Halloway Co.</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Featured Lead Card */}
+            <div className="hidden lg:block absolute top-[92px] left-[178px] w-[230px] bg-surface-container border border-border-subtle rounded-[14px] shadow-2xl p-3.5 z-5">
+              <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">
+                    SL
+                  </div>
+                  <div>
+                    <div className="text-[13px] font-bold">Sarah Lee</div>
+                    <div className="text-[10.5px] text-text-secondary">Dorsine Corp.</div>
+                  </div>
+                </div>
+                <span className="bg-surface-container-high text-primary text-[10.5px] font-extrabold px-2 py-1 rounded-full">
+                  Score 94
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-text-secondary py-1.5 border-t border-dashed border-border-subtle">
+                <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 flex-shrink-0">
+                  <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.6"/>
+                  <path d="M4 6l8 6 8-6" stroke="currentColor" strokeWidth="1.6"/>
+                </svg>
+                sarah@dorsine.com
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px] text-text-secondary py-1.5 border-t border-dashed border-border-subtle">
+                <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 flex-shrink-0">
+                  <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.7a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2z" stroke="currentColor" strokeWidth="1.6"/>
+                </svg>
+                800-355-2155
+              </div>
+            </div>
+
+            {/* Partners Float Card */}
+            <div className="hidden lg:block absolute -right-6 -bottom-8 w-[290px] bg-surface-container border border-border-subtle rounded-[14px] shadow-2xl p-4 z-6">
+              <div className="text-[12.5px] font-bold mb-3">Partners on Webhook ingestion</div>
+              <div className="flex gap-2 mb-3">
+                <div className="flex-1 h-8 border border-border-subtle rounded-lg bg-surface-container-high flex items-center justify-center text-[9.5px] font-extrabold text-text-secondary">
+                  HubSpot
+                </div>
+                <div className="flex-1 h-8 border border-border-subtle rounded-lg bg-surface-container-high flex items-center justify-center text-[9.5px] font-extrabold text-text-secondary">
+                  Salesforce
+                </div>
+                <div className="flex-1 h-8 border border-border-subtle rounded-lg bg-surface-container-high flex items-center justify-center text-[9.5px] font-extrabold text-text-secondary">
+                  make.com
+                </div>
+              </div>
+              <div className="h-14 flex items-end gap-1">
+                {[35, 55, 40, 70, 50, 85, 65, 95].map((h, i) => (
+                  <div 
+                    key={i} 
+                    className="flex-1 bg-gradient-to-t from-primary to-primary-light rounded-t opacity-85"
+                    style={{ height: `${h}%` }}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
-          <p className="text-xs text-text-secondary/60 mt-4">No credit card required • 14-day free trial</p>
         </div>
       </section>
 
-      {/* Features */}
-      <section id="features" className="py-20 px-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Everything you need to close more deals</h2>
-            <p className="text-text-secondary max-w-xl mx-auto">From lead capture to closed-won, LeadFlowX automates your entire sales pipeline.</p>
+      {/* Features Section */}
+      <section id="features" className="py-20 sm:py-[110px] px-5 sm:px-10 bg-surface-dim">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="text-center max-w-[560px] mx-auto mb-14">
+            <span className="inline-block text-[12.5px] font-bold text-primary bg-surface-container px-3 py-1.5 rounded-full mb-4">
+              Platform
+            </span>
+            <h2 className="text-3xl sm:text-[34px] font-extrabold tracking-[-0.02em]">
+              Everything you need to close more deals.
+            </h2>
+            <p className="mt-3.5 text-[15.5px] leading-[1.6] text-text-secondary">
+              From the moment a lead lands, LeadFlowX enriches, scores, and routes it — so your team spends time closing, not researching.
+            </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0.5 bg-border-subtle border border-border-subtle rounded-[18px] overflow-hidden">
             {features.map((f) => (
-              <div key={f.title} className="glass-card p-6 hover:border-primary/20 transition-all">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
-                  <span className="material-symbols-outlined text-primary">{f.icon}</span>
+              <div 
+                key={f.title} 
+                className="bg-surface-container p-8 sm:p-[34px_30px] hover:bg-surface-container-high transition-colors cursor-default group"
+              >
+                <div 
+                  className="w-11 h-11 rounded-[13px] flex items-center justify-center text-white mb-4 group-hover:scale-105 transition-transform"
+                  style={{ background: f.color }}
+                >
+                  <div className="w-5 h-5">
+                    {getFeatureIcon(f.icon)}
+                  </div>
                 </div>
-                <h3 className="text-lg font-semibold mb-2">{f.title}</h3>
-                <p className="text-sm text-text-secondary">{f.desc}</p>
+                <h3 className="text-[17px] font-bold mb-2">{f.title}</h3>
+                <p className="text-[14px] text-text-secondary leading-[1.6]">{f.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Pricing */}
-      <section id="pricing" className="py-20 px-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Simple, transparent pricing</h2>
-            <p className="text-text-secondary max-w-xl mx-auto">Start free. Upgrade when you&apos;re ready. No hidden fees.</p>
+      {/* Pricing Section */}
+      <section id="pricing" className="py-20 sm:py-[110px] px-5 sm:px-10 bg-bg-deep">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="text-center max-w-[560px] mx-auto mb-14">
+            <span className="inline-block text-[12.5px] font-bold text-primary bg-surface-container px-3 py-1.5 rounded-full mb-4">
+              Pricing
+            </span>
+            <h2 className="text-3xl sm:text-[34px] font-extrabold tracking-[-0.02em]">
+              Simple, transparent pricing.
+            </h2>
+            <p className="mt-3.5 text-[15.5px] leading-[1.6] text-text-secondary">
+              Start free, upgrade when you're ready. No hidden fees, cancel anytime.
+            </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-[980px] mx-auto items-start">
             {plans.map((plan) => (
-              <div
+              <div 
                 key={plan.name}
-                className={`glass-card p-6 flex flex-col ${plan.highlight ? 'border-primary/40 ring-1 ring-primary/20' : ''}`}
+                className={`relative bg-surface-container border rounded-[18px] p-6 transition-all ${
+                  plan.highlight 
+                    ? 'bg-gradient-to-br from-primary to-primary-light border-transparent scale-105 shadow-lg' 
+                    : 'border-border-subtle hover:border-primary'
+                }`}
               >
                 {plan.highlight && (
-                  <span className="text-xs font-bold text-primary uppercase tracking-wider mb-2">Most Popular</span>
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-surface-container text-primary text-[11px] font-extrabold px-3 py-1 rounded-full tracking-wider">
+                    Most Popular
+                  </span>
                 )}
-                <h3 className="text-xl font-bold">{plan.name}</h3>
-                <div className="mt-2 mb-1">
-                  <span className="text-4xl font-bold">{plan.price}</span>
-                  <span className="text-text-secondary text-sm">{plan.period}</span>
+                <div className={`text-[13.5px] font-bold uppercase tracking-wider ${plan.highlight ? 'text-white/80' : 'text-text-secondary'}`}>
+                  {plan.name}
                 </div>
-                <p className="text-sm text-text-secondary mb-6">{plan.description}</p>
-                <ul className="space-y-3 mb-8 flex-1">
+                <div className={`text-[38px] font-extrabold mt-2 tracking-[-0.02em] ${plan.highlight ? 'text-white' : ''}`}>
+                  {plan.price} <span className={`text-[15px] font-semibold ${plan.highlight ? 'text-white/80' : 'text-text-secondary'}`}>{plan.period}</span>
+                </div>
+                <div className="mt-5 space-y-2.5">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-2 text-sm">
-                      <span className="material-symbols-outlined text-tertiary text-lg mt-0.5">check_circle</span>
+                    <div key={f} className={`flex items-center gap-2.5 text-[13.5px] ${plan.highlight ? 'text-white/90' : 'text-text-secondary'}`}>
+                      <div className="w-4 h-4">
+                        <CheckIcon />
+                      </div>
                       {f}
-                    </li>
+                    </div>
                   ))}
-                </ul>
-                <button
-                  onClick={() => isLoggedIn ? window.location.href = plan.href : setShowSignup(true)}
-                  className={`w-full py-2.5 rounded-lg font-semibold transition-colors ${
-                    plan.highlight
-                      ? 'bg-primary text-white hover:bg-primary/90'
-                      : 'border border-border-subtle text-text-primary hover:bg-surface-container-high'
+                </div>
+                <button 
+                  onClick={() => !isLoggedIn && setShowSignup(true)}
+                  className={`w-full h-11 rounded-[10px] font-bold text-sm mt-6 transition-all hover:scale-[0.97] ${
+                    plan.highlight 
+                      ? 'bg-surface-container text-primary hover:bg-surface-container-high' 
+                      : 'bg-surface-container-high text-text-primary hover:bg-surface-container-highest'
                   }`}
                 >
                   {isLoggedIn ? 'Upgrade' : plan.cta}
@@ -222,67 +495,66 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="py-20 px-4">
-        <div className="max-w-3xl mx-auto text-center glass-card p-10 sm:p-16">
-          <h2 className="text-3xl font-bold mb-4">Ready to automate your sales pipeline?</h2>
-          <p className="text-text-secondary mb-8">Join teams using LeadFlowX to capture, enrich, and close leads faster.</p>
-          {isLoggedIn ? (
-            <Link href="/dashboard" className="inline-block px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-              Go to Dashboard
-            </Link>
-          ) : (
-            <button onClick={() => setShowSignup(true)} className="inline-block px-8 py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-              Start Your Free Trial
-            </button>
-          )}
-        </div>
-      </section>
-
       {/* Footer */}
-      <footer className="border-t border-border-subtle py-12 px-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <img src="/logo.svg" alt="LeadFlowX" className="w-6 h-6" />
-                <span className="font-bold">LeadFlowX</span>
+      <footer className="bg-surface-dim text-text-secondary py-16 px-5 sm:px-10 border-t border-border-subtle">
+        <div className="max-w-[1240px] mx-auto">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-10 pb-11 border-b border-border-subtle">
+            <div className="col-span-2 sm:col-span-1">
+              <div className="flex items-center gap-2.5 text-text-primary mb-3.5">
+                <Image src="/logo.svg" alt="LeadFlowX Logo" width={28} height={28} className="w-7 h-7" />
+                <span className="text-[17px] font-extrabold tracking-tight">LeadFlowX</span>
               </div>
-              <p className="text-xs text-text-secondary">AI-powered B2B CRM for modern sales teams.</p>
+              <p className="text-[13.5px] leading-[1.6] text-text-secondary max-w-[260px]">
+                AI-powered lead enrichment, scoring, and outreach for modern sales teams.
+              </p>
             </div>
+            
             <div>
-              <h4 className="text-sm font-semibold mb-3">Product</h4>
-              <ul className="space-y-2 text-xs text-text-secondary">
-                <li><a href="#features" className="hover:text-text-primary">Features</a></li>
-                <li><a href="#pricing" className="hover:text-text-primary">Pricing</a></li>
-                <li><a href="#" className="hover:text-text-primary">Changelog</a></li>
-              </ul>
+              <h4 className="text-text-primary text-[13.5px] font-bold mb-4 tracking-wide">Product</h4>
+              <div className="space-y-1">
+                <a href="#features" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Features</a>
+                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Demonstrations</a>
+                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Integrations</a>
+                <a href="#pricing" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Pricing</a>
+              </div>
             </div>
+            
             <div>
-              <h4 className="text-sm font-semibold mb-3">Resources</h4>
-              <ul className="space-y-2 text-xs text-text-secondary">
-                <li><Link href="/docs/getting-started" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">Documentation</Link></li>
-                <li><Link href="/docs/api-reference" target="_blank" rel="noopener noreferrer" className="hover:text-text-primary">API Reference</Link></li>
-                <li><a href="#" className="hover:text-text-primary">Blog</a></li>
-              </ul>
+              <h4 className="text-text-primary text-[13.5px] font-bold mb-4 tracking-wide">Resources</h4>
+              <div className="space-y-1">
+                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Blog</a>
+                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Guides</a>
+                <Link href="/docs/getting-started" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">API Docs</Link>
+              </div>
             </div>
+            
             <div>
-              <h4 className="text-sm font-semibold mb-3">Legal</h4>
-              <ul className="space-y-2 text-xs text-text-secondary">
-                <li><Link href="/privacy" className="hover:text-text-primary">Privacy Policy</Link></li>
-                <li><Link href="/terms" className="hover:text-text-primary">Terms of Service</Link></li>
-                <li><Link href="/cookies" className="hover:text-text-primary">Cookie Policy</Link></li>
-              </ul>
+              <h4 className="text-text-primary text-[13.5px] font-bold mb-4 tracking-wide">Legal</h4>
+              <div className="space-y-1">
+                <Link href="/privacy" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Privacy Policy</Link>
+                <Link href="/terms" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Terms of Service</Link>
+                <Link href="/cookies" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Cookies</Link>
+              </div>
             </div>
           </div>
-          <div className="border-t border-border-subtle pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p className="text-xs text-text-secondary">&copy; 2026 LeadFlowX. All rights reserved.</p>
-            <div className="flex items-center gap-4">
-              <a href="#" className="text-text-secondary hover:text-text-primary">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z"/></svg>
+          
+          <div className="flex flex-col sm:flex-row items-center justify-between pt-6 gap-4">
+            <p className="text-[12.5px] text-text-secondary">© 2025 LeadFlowX. All rights reserved.</p>
+            <div className="flex gap-3">
+              <a href={TWITTER_URL} target="_blank" rel="noopener noreferrer" className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center hover:bg-surface-container-high transition-colors">
+                <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-text-secondary">
+                  <path d="M22 5.9c-.7.3-1.5.5-2.3.6.8-.5 1.5-1.3 1.8-2.3-.8.5-1.7.8-2.6 1a4.1 4.1 0 0 0-7 3.7A11.6 11.6 0 0 1 3.4 4.6a4.1 4.1 0 0 0 1.3 5.5c-.6 0-1.3-.2-1.8-.5v.1c0 2 1.4 3.6 3.3 4a4.1 4.1 0 0 1-1.8.1c.5 1.6 2 2.8 3.8 2.8A8.2 8.2 0 0 1 2 18.4a11.6 11.6 0 0 0 6.3 1.8c7.5 0 11.7-6.3 11.7-11.7v-.5c.8-.6 1.5-1.3 2-2.1z"/>
+                </svg>
               </a>
-              <a href="#" className="text-text-secondary hover:text-text-primary">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
+              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center hover:bg-surface-container-high transition-colors">
+                <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-text-secondary">
+                  <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.44 9.8 8.21 11.39.6.11.79-.26.79-.58v-2.23c-3.34.73-4.03-1.42-4.03-1.42-.55-1.39-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.35-.6-1.76.13-3.68 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 016 0c2.29-1.55 3.3-1.23 3.3-1.23.73 1.92.27 3.33.13 3.68.77.84 1.24 1.91 1.24 3.22 0 4.61-2.8 5.63-5.48 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.19.7.8.58A12 12 0 0024 12c0-6.63-5.37-12-12-12z"/>
+                </svg>
+              </a>
+              <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer" className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center hover:bg-surface-container-high transition-colors">
+                <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-text-secondary">
+                  <path d="M19 3a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h14zM8.3 9.3H5.6V18h2.7V9.3zM7 8.1a1.6 1.6 0 100-3.1 1.6 1.6 0 000 3.1zM18.4 18v-4.8c0-2.6-1.4-3.8-3.2-3.8-1.5 0-2.1.8-2.5 1.4V9.3h-2.7s.04.7 0 8.7h2.7v-4.9c0-.3 0-.5.1-.7.2-.5.7-1.1 1.6-1.1 1.1 0 1.6.9 1.6 2.1V18h2.4z"/>
+                </svg>
               </a>
             </div>
           </div>

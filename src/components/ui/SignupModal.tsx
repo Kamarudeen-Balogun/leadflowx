@@ -124,7 +124,7 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
           </button>
         </div>
 
-        <p className="text-sm text-text-secondary mb-4">Start your 14-day free trial</p>
+        <p className="text-sm text-text-secondary mb-4">Start your 7-day free trial</p>
 
         {error && (
           <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm mb-4">

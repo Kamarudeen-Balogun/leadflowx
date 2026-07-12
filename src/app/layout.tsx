@@ -30,10 +30,12 @@ export const metadata: Metadata = {
 
 // Blocking script to prevent theme flash on initial load
 // This runs before React hydrates, ensuring correct theme immediately
+// Default to LIGHT mode - add 'light' class to override CSS :root dark defaults
 const themeScript = `
 (function() {
   try {
     const saved = localStorage.getItem('theme');
+    // Default to light mode (false) if no saved preference
     const isDark = saved ? saved === 'dark' : false;
     if (!isDark) {
       document.documentElement.classList.add('light');

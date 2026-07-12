@@ -124,7 +124,7 @@ export default function SignupPage() {
             <img src="/logo.svg" alt="LeadFlowX" className="w-12 h-12 mx-auto mb-3" />
           </Link>
           <h1 className="text-2xl font-bold text-text-primary">Create your account</h1>
-          <p className="text-sm text-text-secondary mt-1">Start your 14-day free trial</p>
+          <p className="text-sm text-text-secondary mt-1">Start your 7-day free trial</p>
         </div>
 
         {/* Form */}

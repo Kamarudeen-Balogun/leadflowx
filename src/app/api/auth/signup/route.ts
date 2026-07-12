@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
         id: orgId,
         name: company,
         plan: 'free',
-        trialEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+        trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
         maxLeads: 50,
         maxEmailAccounts: 1,
         maxSubAccounts: 0,

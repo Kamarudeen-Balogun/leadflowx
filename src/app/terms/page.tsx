@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
 export default function TermsOfServicePage() {
-  const [dark, setDark] = useState(true);
+  // Default to light mode (false) to match the rest of the platform
+  const [dark, setDark] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
-    const isDark = saved ? saved === 'dark' : true;
+    // Default to light mode (false) if no saved preference
+    const isDark = saved ? saved === 'dark' : false;
     setDark(isDark);
     document.documentElement.classList.toggle('light', !isDark);
   }, []);
@@ -104,7 +106,7 @@ export default function TermsOfServicePage() {
                 LeadFlowX offers the following pricing options:
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="text-text-primary font-medium">14-day free trial</span> — full access, no credit card required</li>
+                <li><span className="text-text-primary font-medium">7-day free trial</span> — full access, no credit card required</li>
                 <li><span className="text-text-primary font-medium">Monthly plan</span> — $29/month, billed monthly</li>
                 <li><span className="text-text-primary font-medium">Yearly plan</span> — $249/year (save $99), billed annually</li>
               </ul>
