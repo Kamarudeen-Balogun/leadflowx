@@ -8,8 +8,6 @@
   
   "framework": "nextjs",
   
-  "regions": ["iad1", "sfo1", "fra1", "sin1"],
-  
   "functions": {
     "src/app/api/**/*.ts": {
       "memory": 1024,
