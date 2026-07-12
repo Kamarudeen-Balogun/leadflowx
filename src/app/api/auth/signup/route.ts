@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (authError) {
-      console.error('[Signup] Auth error:', authError.message);
+      console.error('[Signup] Auth error occurred');
       return NextResponse.json({ error: authError.message }, { status: 400 });
     }
 
@@ -92,10 +92,10 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (orgError) {
-      console.error('[Signup] Org creation error:', orgError.message);
+      console.error('[Signup] Org creation error occurred');
       // Clean up auth user
       await adminClient.auth.admin.deleteUser(userId);
-      return NextResponse.json({ error: `Failed to create organization: ${orgError.message}` }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
     }
 
     // Create user record
@@ -113,11 +113,11 @@ export async function POST(request: NextRequest) {
       });
 
     if (userError) {
-      console.error('[Signup] User creation error:', userError.message);
+      console.error('[Signup] User creation error occurred');
       // Clean up
       await adminClient.from('organizations').delete().eq('id', org.id);
       await adminClient.auth.admin.deleteUser(userId);
-      return NextResponse.json({ error: `Failed to create user: ${userError.message}` }, { status: 500 });
+      return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
     }
 
     // Save profile settings

@@ -47,10 +47,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(results);
   } catch (error: any) {
-    console.error(`[AgentRun] Agent ${agentType} failed:`, error.message);
-    console.error(`[AgentRun] Stack:`, error.stack);
+    console.error(`[AgentRun] Agent ${agentType} failed`);
     return NextResponse.json(
-      { error: error.message, details: "Check server logs for full stack trace" },
+      { error: "Agent execution failed", details: error.message },
       { status: 500 }
     );
   }
@@ -101,11 +100,11 @@ export async function triggerAgentsForLead(leadId: string): Promise<void> {
           data: { lastRunAt: new Date(), runCount: { increment: 1 } },
         });
       } catch (err: any) {
-        console.error(`[AutoRun] Agent ${config.agentType} failed for lead ${leadId}:`, err.message);
+        console.error(`[AutoRun] Agent ${config.agentType} failed`);
       }
     }
   } catch (err: any) {
-    console.error(`[AutoRun] triggerAgentsForLead failed:`, err.message);
+    console.error(`[AutoRun] triggerAgentsForLead failed`);
   }
 }
 
@@ -152,9 +151,8 @@ async function runWebScraper(organizationId?: string) {
 
       results.push({ leadId: lead.id, name: lead.name, status: "enriched" });
     } catch (err: any) {
-      console.error(`[AgentRun] Failed to process lead ${lead.id} (${lead.name}):`, err.message);
-      console.error(`[AgentRun] Stack:`, err.stack);
-      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message, stack: err.stack });
+      console.error(`[AgentRun] Failed to process lead`);
+      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
     }
   }
 
@@ -200,9 +198,8 @@ async function runIntentScorer(organizationId?: string) {
 
       results.push({ leadId: lead.id, name: lead.name, score: scoring.score, stage: newStage });
     } catch (err: any) {
-      console.error(`[AgentRun] Failed to process lead ${lead.id} (${lead.name}):`, err.message);
-      console.error(`[AgentRun] Stack:`, err.stack);
-      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message, stack: err.stack });
+      console.error(`[AgentRun] Failed to process lead`);
+      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
     }
   }
 
@@ -246,9 +243,8 @@ async function runOutreachDrafter(organizationId?: string) {
 
       results.push({ leadId: lead.id, name: lead.name, confidence: draft.confidence });
     } catch (err: any) {
-      console.error(`[AgentRun] Failed to process lead ${lead.id} (${lead.name}):`, err.message);
-      console.error(`[AgentRun] Stack:`, err.stack);
-      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message, stack: err.stack });
+      console.error(`[AgentRun] Failed to process lead`);
+      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
     }
   }
 

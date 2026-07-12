@@ -76,7 +76,7 @@ export async function POST(request: NextRequest) {
     
     if (!authUser) {
       // User doesn't exist in Supabase Auth - create them
-      console.log('[Reset Password] User not found in Supabase Auth, creating...');
+      console.log('[Reset Password] User not found, creating...');
       const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
         email: normalizedEmail,
         password,
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Failed to create user account' }, { status: 500 });
       }
       
-      console.log('[Reset Password] User created in Supabase Auth:', newUser.user?.id);
+      console.log('[Reset Password] User created in Supabase Auth');
     } else {
       // User exists - update their password
       const { error: updateError } = await adminClient.auth.admin.updateUserById(authUser.id, {
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
       data: { used: true },
     });
 
-    console.log('[Reset Password] Password updated successfully for:', normalizedEmail);
+    console.log('[Reset Password] Password updated successfully');
 
     return NextResponse.json({ 
       success: true, 
