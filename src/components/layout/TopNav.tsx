@@ -138,21 +138,18 @@ export function TopNav() {
 
         {/* Right side actions */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="relative">
-            <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
-              aria-label="Notifications"
-            >
-              <span className="material-symbols-outlined text-xl sm:text-lg">notifications</span>
-               {unreadCount > 0 && (
-                 <span className="absolute -top-0.5 -right-0.5 sm:top-1 sm:right-1 min-w-[20px] sm:min-w-[18px] h-5 sm:h-[18px] bg-error rounded-full text-[10px] font-bold text-white flex items-center justify-center px-1.5 sm:px-1 shadow-lg shadow-error/30">
-                   {unreadCount > 99 ? "99+" : unreadCount}
-                 </span>
-               )}
-            </button>
-            <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} onRead={onNotificationsRead} />
-          </div>
+          <button
+            onClick={() => setShowNotifications(!showNotifications)}
+            className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
+            aria-label="Notifications"
+          >
+            <span className="material-symbols-outlined text-xl sm:text-lg">notifications</span>
+             {unreadCount > 0 && (
+               <span className="absolute -top-0.5 -right-0.5 sm:top-1 sm:right-1 min-w-[20px] sm:min-w-[18px] h-5 sm:h-[18px] bg-error rounded-full text-[10px] font-bold text-white flex items-center justify-center px-1.5 sm:px-1 shadow-lg shadow-error/30">
+                 {unreadCount > 99 ? "99+" : unreadCount}
+               </span>
+             )}
+          </button>
 
           <button
             data-tour="new-lead"
@@ -166,6 +163,7 @@ export function TopNav() {
       </header>
 
       <NewLeadModal isOpen={showNewLead} onClose={() => setShowNewLead(false)} onLeadCreated={handleLeadCreated} />
+      <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} onRead={onNotificationsRead} />
     </>
   );
 }

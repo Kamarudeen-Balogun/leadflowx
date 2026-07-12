@@ -225,10 +225,17 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
 
   return (
     <>
-      {/* Backdrop for mobile - only covers content area */}
-      <div className="fixed inset-0 top-14 sm:hidden z-[100]" onClick={onClose} />
-      {/* Panel - positioned below header on mobile */}
-      <div className="fixed left-0 right-0 top-14 bottom-16 sm:absolute sm:right-0 sm:top-full sm:bottom-auto sm:mt-2 sm:w-96 sm:inset-x-auto sm:h-auto bg-surface-container border border-border-subtle shadow-2xl shadow-black/40 z-[101] overflow-hidden animate-scale-in sm:rounded-lg flex flex-col">
+      {/* Backdrop for mobile - covers entire screen except header */}
+      <div 
+        className="fixed inset-0 sm:hidden z-[100]" 
+        style={{ top: '56px' }}
+        onClick={onClose} 
+      />
+      {/* Panel - positioned below header on mobile with 50% height and horizontal spacing */}
+      <div 
+        className="fixed left-2 right-2 sm:absolute sm:right-0 sm:top-full sm:bottom-auto sm:mt-2 sm:w-96 sm:inset-x-auto sm:h-auto bg-surface-container border border-border-subtle shadow-2xl shadow-black/40 z-[101] overflow-hidden animate-scale-in sm:rounded-lg rounded-lg flex flex-col max-h-[50vh] sm:max-h-80"
+        style={{ top: '60px' }}
+      >
         <div className="flex items-center justify-between p-4 border-b border-border-subtle">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold">Notifications</h3>
@@ -256,7 +263,7 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
             </button>
           </div>
         </div>
-        <div className="max-h-80 overflow-y-auto" style={{ scrollBehavior: "smooth" }}>
+        <div className="flex-1 overflow-y-auto scroll-smooth">
           {loading && notifications.length === 0 ? (
             <div className="p-8 text-center">
               <span className="material-symbols-outlined text-2xl text-text-secondary animate-spin">progress_activity</span>
