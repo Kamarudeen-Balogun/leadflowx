@@ -3,6 +3,7 @@ import { verifyCode, VerificationType } from '@/lib/verification';
 import { generateSecureToken } from '@/lib/email-service';
 import { prisma } from '@/lib/prisma';
 import { sendEmail, welcomeEmail } from '@/lib/email-service';
+import { createClient } from '@supabase/supabase-js';
 
 // In-memory store for reset tokens (in production, use Redis)
 const resetTokens = new Map<string, { email: string; expiresAt: number }>();
@@ -38,39 +39,77 @@ export async function POST(request: NextRequest) {
 
     // Handle success based on type
     if (type === 'password_reset') {
-      // Generate a secure reset token
-      const token = generateSecureToken();
-      resetTokens.set(token, {
-        email: normalizedEmail,
-        expiresAt: Date.now() + 15 * 60 * 1000, // 15 minutes
-      });
-
-      // Clean up expired tokens
-      for (const [key, value] of resetTokens.entries()) {
-        if (value.expiresAt < Date.now()) {
-          resetTokens.delete(key);
-        }
-      }
-
-      return NextResponse.json({ success: true, token });
+      // Return success with email - client will redirect to reset-password page
+      return NextResponse.json({ success: true, email: normalizedEmail });
     }
 
     if (type === 'signup') {
-      // Mark email as verified
-      await prisma.user.update({
+      // Mark email as verified in our database
+      const updatedUser = await prisma.user.update({
         where: { email: normalizedEmail },
         data: { emailVerified: true },
+        select: { id: true, name: true, email: true },
       });
 
-      // Get user info for welcome email
-      const user = await prisma.user.findUnique({
-        where: { email: normalizedEmail },
-        select: { name: true, email: true },
-      });
+      // Also update Supabase Auth to confirm email
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const serviceRoleKey = process.env.SERVICE_ROLE_KEY;
+
+      if (supabaseUrl && serviceRoleKey && updatedUser.id) {
+        const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+          },
+        });
+
+        // Confirm the user's email in Supabase Auth
+        await adminClient.auth.admin.updateUserById(updatedUser.id, {
+          email_confirm: true,
+        });
+
+        // Generate a magic link for automatic login
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+        const { data: magicLinkData, error: magicLinkError } = await adminClient.auth.admin.generateLink({
+          type: 'magiclink',
+          email: normalizedEmail,
+          options: {
+            redirectTo: `${appUrl}/auth/callback`,
+          },
+        });
+
+        if (!magicLinkError && magicLinkData?.properties?.action_link) {
+          // The magic link from Supabase contains the production URL
+          // We need to replace it with the local URL for development
+          let magicLink = magicLinkData.properties.action_link;
+          
+          // Extract just the path and hash from the magic link
+          try {
+            const magicUrl = new URL(magicLink);
+            const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+            
+            // If the magic link points to Supabase, redirect to our callback instead
+            if (magicUrl.origin === supabaseUrl) {
+              // The magic link has the tokens in the hash, keep those
+              // but redirect to our local callback
+              magicLink = `${appUrl}/auth/callback${magicUrl.hash}`;
+            }
+          } catch {
+            // If URL parsing fails, use the original link
+          }
+          
+          // Return the magic link for the client to use
+          return NextResponse.json({ 
+            success: true, 
+            verified: true,
+            magicLink,
+          });
+        }
+      }
 
       // Send welcome email
-      if (user) {
-        const emailContent = welcomeEmail(user.name || 'there');
+      if (updatedUser) {
+        const emailContent = welcomeEmail(updatedUser.name || 'there');
         await sendEmail({
           to: normalizedEmail,
           ...emailContent,

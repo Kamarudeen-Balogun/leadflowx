@@ -7,9 +7,14 @@ import { prisma } from './prisma';
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 
-const CODE_EXPIRY_MINUTES = 10;
+const CODE_EXPIRY_MINUTES = 5;
 const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
+
+// Check if rate limiting is disabled via environment variable
+function isRateLimitingEnabled(): boolean {
+  return process.env.RATE_LIMITING_ENABLED !== 'false';
+}
 
 export type VerificationType = 'signup' | 'password_reset' | 'email_change' | 'google_signup';
 
@@ -49,27 +54,29 @@ export async function createVerificationCode(
   const now = new Date();
   const expiresAt = new Date(now.getTime() + CODE_EXPIRY_MINUTES * 60 * 1000);
 
-  // Check for recent codes (rate limiting)
-  const recentCode = await prisma.verificationCode.findFirst({
-    where: {
-      email: normalizedEmail,
-      type,
-      createdAt: {
-        gt: new Date(now.getTime() - RESEND_COOLDOWN_SECONDS * 1000),
+  // Check for recent codes (rate limiting) - skip if rate limiting is disabled
+  if (isRateLimitingEnabled()) {
+    const recentCode = await prisma.verificationCode.findFirst({
+      where: {
+        email: normalizedEmail,
+        type,
+        createdAt: {
+          gt: new Date(now.getTime() - RESEND_COOLDOWN_SECONDS * 1000),
+        },
       },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+      orderBy: { createdAt: 'desc' },
+    });
 
-  if (recentCode) {
-    const cooldownRemaining = Math.ceil(
-      (RESEND_COOLDOWN_SECONDS * 1000 - (now.getTime() - recentCode.createdAt.getTime())) / 1000
-    );
-    return {
-      success: false,
-      error: `Please wait ${cooldownRemaining} seconds before requesting a new code`,
-      cooldownRemaining,
-    };
+    if (recentCode) {
+      const cooldownRemaining = Math.ceil(
+        (RESEND_COOLDOWN_SECONDS * 1000 - (now.getTime() - recentCode.createdAt.getTime())) / 1000
+      );
+      return {
+        success: false,
+        error: `Please wait ${cooldownRemaining} seconds before requesting a new code`,
+        cooldownRemaining,
+      };
+    }
   }
 
   // Invalidate existing unused codes

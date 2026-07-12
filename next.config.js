@@ -1,3 +1,5 @@
+import { withSentryConfig } from '@sentry/nextjs';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Allowed development origins
@@ -70,16 +72,6 @@ const nextConfig = {
           },
         ],
       },
-      {
-        // Cache JavaScript and CSS
-        source: '/_next/static/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=31536000, immutable',
-          },
-        ],
-      },
     ];
   },
 
@@ -117,4 +109,44 @@ const nextConfig = {
   reactStrictMode: true,
 };
 
-export default nextConfig;
+// Sentry configuration
+const sentryConfig = {
+  // For all available options, see:
+  // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
+  
+  // Suppresses source map uploading logs during build
+  silent: true,
+  
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  
+  // For setting up source maps during build
+  sourcemaps: {
+    disable: process.env.NODE_ENV === 'development',
+  },
+  
+  // Widen the circle of traced URLs
+  widenClientFileUpload: true,
+  
+  // Transpiles and bundles additional files
+  transpileClientSDK: true,
+  
+  // Routes browser requests to Sentry through a Next.js server route to avoid CORS issues
+  tunnelRoute: '/monitoring',
+  
+  // Hides source maps from generated client bundles
+  hideSourceMaps: true,
+  
+  // Webpack-specific options (updated from deprecated options)
+  webpack: {
+    // Tree-shake Sentry logger statements (replaces disableLogger)
+    treeshake: {
+      removeDebugLogging: true,
+    },
+    // Automatic Vercel Cron Monitors (replaces automaticVercelMonitors)
+    automaticVercelMonitors: true,
+  },
+};
+
+// Export with Sentry wrapper
+export default withSentryConfig(nextConfig, sentryConfig);

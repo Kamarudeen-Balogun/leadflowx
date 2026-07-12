@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 
 export default function WelcomePage() {
   const router = useRouter();
   const [dark, setDark] = useState(true);
-  const [countdown, setCountdown] = useState(5);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
@@ -16,15 +17,30 @@ export default function WelcomePage() {
     document.documentElement.classList.toggle('light', !isDark);
   }, []);
 
-  // Auto-redirect countdown
-  useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    } else {
+  const handleGoToDashboard = async () => {
+    setLoading(true);
+    
+    try {
+      // Get the current session to ensure user is logged in
+      const supabase = createClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      if (session?.user) {
+        // Set the app session cookie
+        await fetch('/api/auth/set-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: session.user.id, email: session.user.email }),
+        });
+      }
+      
       router.push('/dashboard');
+      router.refresh();
+    } catch (error) {
+      console.error('Error navigating to dashboard:', error);
+      router.push('/auth/login');
     }
-  }, [countdown, router]);
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-bg-deep px-4">
@@ -75,7 +91,7 @@ export default function WelcomePage() {
             Welcome to LeadFlowX! 🎉
           </h1>
           <p className="text-sm text-text-secondary mb-8">
-            Your email has been verified. Let start converting leads!
+            Your email has been verified. Let's start converting leads!
           </p>
 
           {/* Quick Start Card */}
@@ -119,16 +135,26 @@ export default function WelcomePage() {
           </div>
 
           {/* Go to Dashboard Button */}
-          <Link
-            href="/dashboard"
-            className="w-full py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-all flex items-center justify-center gap-2"
+          <button
+            onClick={handleGoToDashboard}
+            disabled={loading}
+            className="w-full py-3 rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <span className="material-symbols-outlined text-base">dashboard</span>
-            Go to Dashboard
-          </Link>
+            {loading ? (
+              <>
+                <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                Loading...
+              </>
+            ) : (
+              <>
+                <span className="material-symbols-outlined text-base">dashboard</span>
+                Go to Dashboard
+              </>
+            )}
+          </button>
 
           <p className="text-xs text-text-secondary/60 mt-4">
-            Redirecting in {countdown} seconds...
+            Click the button above to access your dashboard
           </p>
         </div>
       </div>

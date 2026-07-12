@@ -4,7 +4,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
-import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
+import { validatePassword } from '@/lib/password-strength';
+import { PasswordStrengthBar } from '@/components/ui/PasswordStrengthBar';
 import { Toast } from './Toast';
 import { AuthLoadingOverlay } from './AuthLoadingOverlay';
 
@@ -62,55 +63,49 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
 
     setLoading(true);
 
-    const supabase = createClient();
-
-    // Clear any existing session
-    await supabase.auth.signOut();
-
-    // Try to sign up
-    let { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name, company } },
+    // Create user via our API (uses service role to bypass Supabase email confirmation)
+    const res = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        company,
+        email,
+        password,
+      }),
     });
 
-    // If user already exists, try signing in instead
-    if (authError && (authError.message.includes('already registered') || authError.message.includes('already been registered'))) {
-      authError = null;
-      const signInResult = await supabase.auth.signInWithPassword({ email, password });
-      authError = signInResult.error;
-      authData = signInResult.data;
-    }
+    const data = await res.json().catch(() => ({}));
 
-    if (authError) {
-      setError(authError.message);
+    if (!res.ok) {
+      // If user already exists, try signing in instead
+      if (data.error?.includes('already exists')) {
+        const supabase = createClient();
+        const signInResult = await supabase.auth.signInWithPassword({ email, password });
+        if (signInResult.error) {
+          setError('An account with this email already exists. Please sign in instead.');
+          setLoading(false);
+          return;
+        }
+        if (signInResult.data.user) {
+          await fetch('/api/auth/set-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: signInResult.data.user.id, email }),
+          });
+          router.push('/dashboard');
+          router.refresh();
+          return;
+        }
+      }
+      setError(data.error || 'Failed to create account. Please try again.');
       setLoading(false);
       return;
     }
 
-    if (authData.user) {
-      const res = await fetch('/api/auth/onboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: authData.user.id, name, company, email }),
-      });
-
-      if (res.ok) {
-        // Set session cookie via server endpoint (avoids browser crypto issues)
-        await fetch('/api/auth/set-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: authData.user.id, email }),
-        });
-
-        await new Promise(resolve => setTimeout(resolve, 200));
-        router.push('/dashboard');
-        router.refresh();
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setError(errData.error || 'Failed to create account. Please try logging in instead.');
-        setLoading(false);
-      }
+    if (data.success) {
+      // Redirect to verify code page
+      router.push(`/auth/verify-code?email=${encodeURIComponent(email)}&type=signup`);
     }
   };
 

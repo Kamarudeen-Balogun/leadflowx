@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 
+// Note: Edge runtime disabled for Prisma compatibility
+// export const runtime = 'edge';
+
 // Credit costs for different actions
 const CREDIT_COSTS = {
   GET_LEADS: 1,           // View leads list

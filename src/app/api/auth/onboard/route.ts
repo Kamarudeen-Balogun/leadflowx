@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 
 export async function POST(request: NextRequest) {
@@ -10,10 +10,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
   }
 
-  const supabase = await createClient();
+  // Use service role client for admin operations (bypasses RLS)
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SERVICE_ROLE_KEY;
 
-  // Use service role key for admin operations (bypasses RLS)
-  const adminClient = createServiceClient();
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error('[Onboard] Missing Supabase configuration');
+    return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
 
   // Check if user already has an organization
   const { data: existingUser } = await adminClient
@@ -99,13 +110,4 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ success: true, organizationId: org.id });
-}
-
-// Service role client for admin operations
-function createServiceClient() {
-  const { createClient } = require('@supabase/supabase-js');
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SERVICE_ROLE_KEY!
-  );
 }

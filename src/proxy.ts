@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Validate session from signed cookie
-  const session = getSessionFromCookies({
+  const session = await getSessionFromCookies({
     get: (name) => {
       const cookie = request.cookies.get(name);
       return cookie ? { value: cookie.value } : undefined;
@@ -217,6 +217,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

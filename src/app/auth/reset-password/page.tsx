@@ -1,13 +1,16 @@
 "use client";
 
-import { createClient } from '@/lib/supabase/client';
-import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
+import { validatePassword } from '@/lib/password-strength';
+import { PasswordStrengthBar } from '@/components/ui/PasswordStrengthBar';
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const email = searchParams.get('email') || '';
+  
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -23,6 +26,13 @@ export default function ResetPasswordPage() {
     setDark(isDark);
     document.documentElement.classList.toggle('light', !isDark);
   }, []);
+
+  // Redirect if no email provided
+  useEffect(() => {
+    if (!email) {
+      router.push('/auth/forgot-password');
+    }
+  }, [email, router]);
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,17 +50,33 @@ export default function ResetPasswordPage() {
     }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.updateUser({ password });
 
-    if (error) {
-      setError(error.message);
-      setLoading(false);
-    } else {
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || 'Failed to update password');
+        setLoading(false);
+        return;
+      }
+
       setSuccess(true);
-      setTimeout(() => router.push('/auth/login'), 3000);
+      setTimeout(() => router.push('/auth/login?message=Password updated successfully'), 3000);
+    } catch (err) {
+      setError('An unexpected error occurred. Please try again.');
+      setLoading(false);
     }
   };
+
+  if (!email) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-bg-deep px-4">
@@ -78,7 +104,12 @@ export default function ResetPasswordPage() {
 
           <div className="glass-card p-6 space-y-4">
             {error && (
-              <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm">{error}</div>
+              <div className="p-3 rounded-lg bg-error/15 border border-error/30 text-error text-sm animate-shake">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-base">error</span>
+                  {error}
+                </div>
+              </div>
             )}
 
             {success ? (
@@ -135,19 +166,53 @@ export default function ResetPasswordPage() {
                   </div>
                   {confirmPassword && password !== confirmPassword && <p className="text-xs text-red-400 mt-1">Passwords do not match</p>}
                 </div>
-                <button type="submit" disabled={loading}
-                  className="w-full py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
-                  {loading ? 'Updating...' : 'Update Password'}
+                <button 
+                  type="submit" 
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {loading ? (
+                    <>
+                      <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                      Updating...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-base">lock_reset</span>
+                      Update Password
+                    </>
+                  )}
                 </button>
               </form>
             )}
           </div>
 
           <p className="text-center text-xs text-text-secondary/60 mt-6">
-            <Link href="/" className="hover:text-text-secondary">← Back to home</Link>
+            <Link href="/" className="hover:text-text-secondary transition-colors">← Back to home</Link>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+function ResetPasswordLoading() {
+  return (
+    <div className="min-h-screen flex flex-col bg-bg-deep px-4">
+      <div className="flex-1 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <span className="material-symbols-outlined text-4xl text-primary animate-spin-slow">progress_activity</span>
+          <p className="text-text-secondary">Loading...</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<ResetPasswordLoading />}>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 
 function VerifyCodeContent() {
   const router = useRouter();
@@ -126,12 +127,20 @@ function VerifyCodeContent() {
 
       // Success - redirect based on type
       if (type === 'password_reset') {
-        router.push(`/auth/reset-password?token=${data.token}`);
+        // Redirect to reset password page with email
+        router.push(`/auth/reset-password?email=${encodeURIComponent(data.email || email)}`);
       } else if (type === 'email_change') {
         router.push('/settings?emailChanged=true');
       } else {
-        // Signup - send welcome email and redirect to dashboard
-        router.push('/auth/welcome');
+        // Signup - use magic link if provided to log user in automatically
+        if (data.magicLink) {
+          // Redirect to the magic link URL which will set the session
+          // Using window.location.assign instead of modifying href directly
+          window.location.assign(data.magicLink);
+        } else {
+          // No magic link, redirect to welcome page
+          router.push('/auth/welcome');
+        }
       }
     } catch (err) {
       setError('An unexpected error occurred. Please try again.');

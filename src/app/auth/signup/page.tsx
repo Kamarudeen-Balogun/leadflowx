@@ -4,7 +4,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { PasswordStrengthBar, validatePassword } from '@/lib/password-strength';
+import { validatePassword } from '@/lib/password-strength';
+import { PasswordStrengthBar } from '@/components/ui/PasswordStrengthBar';
 import { AuthLoadingOverlay } from '@/components/ui/AuthLoadingOverlay';
 import { toggleTheme, getThemePreference } from '@/components/ui/ThemeProvider';
 
@@ -59,43 +60,29 @@ export default function SignupPage() {
 
     setLoading(true);
 
-    const supabase = createClient();
-
-    // Sign up the user
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name, company },
-      },
+    // Create user via our API (uses service role to bypass Supabase email confirmation)
+    const res = await fetch('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        company,
+        email,
+        password,
+      }),
     });
 
-    if (authError) {
-      setError(authError.message);
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      setError(data.error || 'Failed to create account. Please try again.');
       setLoading(false);
       return;
     }
 
-    if (authData.user) {
-      // Create organization and user record via API
-      const res = await fetch('/api/auth/onboard', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: authData.user.id,
-          name,
-          company,
-          email,
-        }),
-      });
-
-      if (res.ok) {
-        // Redirect to verify code page
-        router.push(`/auth/verify-code?email=${encodeURIComponent(email)}&type=signup`);
-      } else {
-        setError('Failed to create account. Please try again.');
-        setLoading(false);
-      }
+    if (data.success) {
+      // Redirect to verify code page
+      router.push(`/auth/verify-code?email=${encodeURIComponent(email)}&type=signup`);
     }
   };
 

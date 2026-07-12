@@ -16,7 +16,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get('lfx_session');
 
-  const session = verifySessionCookie(sessionCookie?.value);
+  const session = await verifySessionCookie(sessionCookie?.value);
 
   if (!session) return null;
 

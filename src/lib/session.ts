@@ -1,5 +1,3 @@
-import { createHmac } from 'crypto';
-
 const SECRET = process.env.API_SECRET || 'dev-secret-change-in-production';
 
 export interface SessionPayload {
@@ -11,30 +9,67 @@ export interface SessionPayload {
 const COOKIE_NAME = 'lfx_session';
 const SESSION_DURATION = 7 * 24 * 60 * 60 * 1000; // 7 days
 
-export function createSessionCookie(userId: string, email: string): string {
+// Convert string to Uint8Array (Edge Runtime compatible)
+function stringToUint8Array(str: string): Uint8Array {
+  return new TextEncoder().encode(str);
+}
+
+// Convert ArrayBuffer to hex string
+function bufferToHex(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+// Create HMAC-SHA256 signature using Web Crypto API (Edge Runtime compatible)
+async function createSignature(data: string): Promise<string> {
+  const keyData = stringToUint8Array(SECRET);
+  const key = await crypto.subtle.importKey(
+    'raw',
+    keyData.buffer as ArrayBuffer,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const dataBuffer = stringToUint8Array(data);
+  const signature = await crypto.subtle.sign('HMAC', key, dataBuffer.buffer as ArrayBuffer);
+  return bufferToHex(signature);
+}
+
+// Base64 encode (Edge Runtime compatible)
+function base64Encode(str: string): string {
+  return btoa(str);
+}
+
+// Base64 decode (Edge Runtime compatible)
+function base64Decode(encoded: string): string {
+  return atob(encoded);
+}
+
+export async function createSessionCookie(userId: string, email: string): Promise<string> {
   const payload: SessionPayload = {
     userId,
     email,
     exp: Date.now() + SESSION_DURATION,
   };
   const json = JSON.stringify(payload);
-  const encoded = Buffer.from(json).toString('base64');
-  const sig = createHmac('sha256', SECRET).update(encoded).digest('hex');
+  const encoded = base64Encode(json);
+  const sig = await createSignature(encoded);
   return `${encoded}.${sig}`;
 }
 
-export function verifySessionCookie(cookie: string | undefined): SessionPayload | null {
+export async function verifySessionCookie(cookie: string | undefined): Promise<SessionPayload | null> {
   if (!cookie) return null;
 
   const parts = cookie.split('.');
   if (parts.length !== 2) return null;
 
   const [encoded, sig] = parts;
-  const expectedSig = createHmac('sha256', SECRET).update(encoded).digest('hex');
+  const expectedSig = await createSignature(encoded);
   if (sig !== expectedSig) return null;
 
   try {
-    const payload: SessionPayload = JSON.parse(Buffer.from(encoded, 'base64').toString());
+    const payload: SessionPayload = JSON.parse(base64Decode(encoded));
     if (payload.exp < Date.now()) return null;
     return payload;
   } catch {
@@ -42,7 +77,7 @@ export function verifySessionCookie(cookie: string | undefined): SessionPayload 
   }
 }
 
-export function getSessionFromCookies(cookies: { get(name: string): { value: string } | undefined }): SessionPayload | null {
+export async function getSessionFromCookies(cookies: { get(name: string): { value: string } | undefined }): Promise<SessionPayload | null> {
   const cookie = cookies.get(COOKIE_NAME);
   return verifySessionCookie(cookie?.value);
 }

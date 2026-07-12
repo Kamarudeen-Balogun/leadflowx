@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Email does not match database record' }, { status: 403 });
   }
 
-  const cookieValue = createSessionCookie(userId, email);
+  const cookieValue = await createSessionCookie(userId, email);
   const response = NextResponse.json({ success: true });
 
   response.headers.set('Set-Cookie', `lfx_session=${cookieValue}; Path=/; Max-Age=604800; SameSite=Lax`);

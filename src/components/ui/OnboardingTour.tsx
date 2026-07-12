@@ -205,7 +205,10 @@ export function OnboardingTour() {
     setCurrentRoute(window.location.pathname);
     
     const handleRouteChange = () => {
-      setCurrentRoute(window.location.pathname);
+      // Use setTimeout to defer state update and avoid useInsertionEffect error
+      setTimeout(() => {
+        setCurrentRoute(window.location.pathname);
+      }, 0);
     };
     
     window.addEventListener("popstate", handleRouteChange);
