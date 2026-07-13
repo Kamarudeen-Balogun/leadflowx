@@ -19,11 +19,11 @@ const protectedPages = [
   { name: '01-dashboard', path: '/dashboard' },
   { name: '02-pipeline', path: '/pipeline' },
   { name: '03-agents', path: '/agents' },
-  { name: '04-duplicates', path: '/duplicates' },
-  { name: '05-email-setup', path: '/email-setup' },
-  { name: '06-settings', path: '/settings' },
-  { name: '07-leads', path: '/leads' },
-  { name: '08-subscription', path: '/settings/subscription' },
+  { name: '04-email-setup', path: '/email-setup' },
+  { name: '05-settings', path: '/settings' },
+  { name: '06-subscription', path: '/settings/subscription' },
+  // Leads page requires a specific lead ID - use a test lead ID
+  { name: '07-leads', path: '/leads/cmrg53u73001zpk7kitpajt6t' },
 ];
 
 // Public pages (no auth required)
@@ -214,6 +214,7 @@ async function main() {
     console.log('\n--- Public Pages (without auth) ---');
     const publicDesktopContext = await browser.newContext({
       viewport: DESKTOP_VIEWPORT,
+      colorScheme: 'light', // Force light theme for public pages
     });
     const publicDesktopPage = await publicDesktopContext.newPage();
     for (const pg of publicPages) {
@@ -244,6 +245,7 @@ async function main() {
     console.log('\n--- Public Pages (without auth) ---');
     const publicMobileContext = await browser.newContext({
       viewport: MOBILE_VIEWPORT,
+      colorScheme: 'light', // Force light theme for public pages
     });
     const publicMobilePage = await publicMobileContext.newPage();
     for (const pg of publicPages) {

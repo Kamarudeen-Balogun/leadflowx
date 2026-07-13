@@ -49,6 +49,9 @@ next-env.d.ts
 # Misc
 .vercel
 
+# Playwright auth (local only - NEVER push)
+.playwright-auth/
+
 # Graphify output
 graphify-out/
 
