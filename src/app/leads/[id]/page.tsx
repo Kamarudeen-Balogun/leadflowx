@@ -977,7 +977,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       )}
 
       {/* Profile Header */}
-      <div className={leadClosed && closedOutcome === "lost" ? "opacity-40 pointer-events-none select-none" : ""}>
+      <div className={leadClosed ? "opacity-40 pointer-events-none select-none" : ""}>
       <div className="glass-card rounded-xl p-3 sm:p-5 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-32 h-32 sm:w-64 sm:h-64 bg-primary/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
         <div className="flex items-center gap-3 sm:gap-5 relative z-10">

@@ -105,10 +105,15 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
 
         {/* Navigation icons */}
         <nav className="flex-1 py-4 px-3 space-y-1">
-          {navItems.map((item) => {
+          {navItems.map((item, index) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+            const isSettings = item.href === "/settings";
             return (
               <div key={item.href} className="relative">
+                {/* Add separator line before Settings */}
+                {isSettings && (
+                  <div className="h-px bg-border-subtle mx-1 my-2" />
+                )}
                 <Link
                   href={item.href}
                   onClick={handleNavClick}
@@ -196,29 +201,35 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
 
             {/* Navigation */}
             <nav className="flex-1 py-4 px-3 space-y-1">
-              {navItems.map((item) => {
+              {navItems.map((item, index) => {
                 const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+                const isSettings = item.href === "/settings";
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={handleNavClick}
-                    data-tour={item.tourId}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 group relative ${
-                      isActive ? "bg-primary/10 text-primary-light" : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
-                    }`}
-                  >
-                    {isActive && (
-                      <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-full" />
+                  <div key={item.href}>
+                    {/* Add separator line before Settings */}
+                    {isSettings && (
+                      <div className="h-px bg-border-subtle mx-3 my-3" />
                     )}
-                    <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
-                      {item.icon}
-                    </span>
-                    <span>{item.label}</span>
-                    {item.badge && (
-                      <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-tertiary/20 text-tertiary">{item.badge}</span>
-                    )}
-                  </Link>
+                    <Link
+                      href={item.href}
+                      onClick={handleNavClick}
+                      data-tour={item.tourId}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 group relative ${
+                        isActive ? "bg-primary/10 text-primary-light" : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
+                      }`}
+                    >
+                      {isActive && (
+                        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-full" />
+                      )}
+                      <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
+                      {item.badge && (
+                        <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-tertiary/20 text-tertiary">{item.badge}</span>
+                      )}
+                    </Link>
+                  </div>
                 );
               })}
 

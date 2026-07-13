@@ -24,6 +24,9 @@ const THROTTLED_TYPES: Record<string, number> = {
   draft_ready: 60000,        // 1 minute
   workflow: 300000,          // 5 minutes
   reminder: 3600000,         // 1 hour - don't spam reminders
+  lead_won: 0,               // No throttle - always notify for won leads
+  lead_lost: 0,              // No throttle - always notify for lost leads
+  threshold_changed: 0,      // No throttle - always notify for threshold changes
 };
 
 // Types that should only have ONE unread notification at a time

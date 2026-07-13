@@ -28,7 +28,8 @@ function AutoSaveIndicator({ autoSaving }: { autoSaving: boolean }) {
 
 interface Settings {
   name: string;
-  role: string;
+  role: string; // Platform role (admin, owner, viewer)
+  jobRole: string; // User's job title (CEO, Manager, etc.)
   email: string;
   company: string;
   autoEnrich: boolean;
@@ -97,6 +98,7 @@ const emptyForm: NewAccountForm = {
 const defaultSettings: Settings = {
   name: "",
   role: "",
+  jobRole: "",
   email: "",
   company: "",
   autoEnrich: true,
@@ -131,53 +133,29 @@ function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 
     ? [...baseTabs, { id: 'templates' as const, label: 'Templates', icon: 'format_paint' }]
     : baseTabs;
 
-  // Calculate dynamic width for each tab based on number of tabs
-  const tabCount = tabs.length;
-  const tabWidth = `${100 / tabCount}%`;
-
   return (
     <div className="mb-6">
-      <div className="relative">
-        {/* Background bar for the active tab indicator */}
-        <div className="absolute inset-0 bg-surface-container/40 rounded-2xl blur-sm opacity-50"></div>
-        
-        <div className="relative inline-flex items-center bg-surface-container/80 backdrop-blur-md rounded-2xl p-1.5 border border-border-subtle shadow-lg shadow-surface-container/20 overflow-hidden">
-          {/* Animated active tab indicator */}
-          <div 
-            className={`absolute top-1.5 bottom-1.5 rounded-xl bg-primary transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] shadow-lg shadow-primary/40 ${
-              activeTab === 'general' 
-                ? `left-1.5 w-[calc(${tabWidth}-8px)]` 
-                : activeTab === 'email'
-                  ? showTemplatesTab 
-                    ? `left-[calc(${tabWidth}+4px)] w-[calc(${tabWidth}-8px)]`
-                    : `left-[calc(${tabWidth}+4px)] w-[calc(${tabWidth}-8px)]`
-                  : showTemplatesTab
-                    ? `left-[calc(${tabWidth}*2+6px)] w-[calc(${tabWidth}-8px)]`
-                    : 'left-[calc(100%-100%)] w-0'
-            }`}
-          />
-          
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => onTabChange(tab.id as 'general' | 'email' | 'templates')}
-                data-tour={'tourId' in tab ? tab.tourId : undefined}
-                className={`relative flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl text-xs sm:text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] z-10 flex-1 min-w-0 ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/50'
-                }`}
-              >
-                <span className={`material-symbols-outlined text-base sm:text-lg transition-colors duration-300 ${isActive ? 'text-white/90' : 'text-current'}`}>
-                  {tab.icon}
-                </span>
-                <span className="truncate max-w-[80px] sm:max-w-none">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+      <div className="flex gap-2 p-1 bg-surface-container/60 rounded-xl border border-border-subtle">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => onTabChange(tab.id as 'general' | 'email' | 'templates')}
+              data-tour={'tourId' in tab ? tab.tourId : undefined}
+              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 flex-1 ${
+                isActive
+                  ? 'bg-primary text-white shadow-md'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/50'
+              }`}
+            >
+              <span className="material-symbols-outlined text-base">
+                {tab.icon}
+              </span>
+              <span className="hidden sm:inline">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -920,6 +898,7 @@ function SettingsContent() {
   const [activeTab, setActiveTab] = useState<'general' | 'email' | 'templates'>('general');
   const [userRole, setUserRole] = useState<string>('owner');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [loadingSettings, setLoadingSettings] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; variant: "success" | "info"; icon: string } | null>(null);
   const [showHelpPanel, setShowHelpPanel] = useState(false);
@@ -1058,9 +1037,11 @@ function SettingsContent() {
     fetch("/api/settings")
       .then((res) => (res.ok ? res.json() : {}))
       .then((data: Record<string, any>) => {
+        setLoadingSettings(false);
         setSettings({
           name: data.name ?? "",
           role: data.role ?? "",
+          jobRole: data.jobRole ?? "",
           email: data.email ?? "",
           company: data.company ?? "",
           autoEnrich: data.autoEnrich ?? defaultSettings.autoEnrich,
@@ -1584,9 +1565,32 @@ function SettingsContent() {
           <>
             {/* Profile Section */}
             <GlassCard>
+              {loadingSettings ? (
+                <>
+                  <div className="flex items-center gap-2 mb-4">
+                    <div className="w-5 h-5 rounded bg-surface-container-highest animate-pulse" />
+                    <div className="w-20 h-5 rounded bg-surface-container-highest animate-pulse" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="space-y-2">
+                        <div className="w-16 h-3 rounded bg-surface-container-highest animate-pulse" />
+                        <div className="w-full h-10 rounded-lg bg-surface-container-highest animate-pulse" />
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-lg">person</span>
                 Profile
+                {userRole === 'admin' && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-primary/15 text-primary border border-primary/30">
+                    <span className="material-symbols-outlined text-xs">admin_panel_settings</span>
+                    Admin
+                  </span>
+                )}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1594,12 +1598,13 @@ function SettingsContent() {
                   <input type="text" value={settings.name} onChange={(e) => update('name', e.target.value)} className={inputClass} />
                 </div>
                 <div>
-                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Role</label>
-                  <input type="text" value={settings.role} onChange={(e) => update('role', e.target.value)} className={inputClass} />
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Job Role</label>
+                  <input type="text" value={settings.jobRole} onChange={(e) => update('jobRole', e.target.value)} placeholder="e.g., CEO, Manager" className={inputClass} />
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary font-medium mb-1.5">Email</label>
-                  <input type="email" value={settings.email} onChange={(e) => update('email', e.target.value)} className={inputClass} />
+                  <input type="email" value={settings.email} disabled className={`${inputClass} opacity-60 cursor-not-allowed`} />
+                  <p className="text-[10px] text-text-secondary mt-1">Email cannot be changed</p>
                 </div>
                 <div>
                   <label className="block text-xs text-text-secondary font-medium mb-1.5">Company</label>
@@ -1617,6 +1622,8 @@ function SettingsContent() {
                   Change Password
                 </button>
               </div>
+                </>
+              )}
             </GlassCard>
 
             {/* Password Change Modal */}

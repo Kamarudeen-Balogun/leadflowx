@@ -52,7 +52,8 @@ model User {
   id             String   @id @default(cuid())
   email          String   @unique
   name           String?
-  role           String   @default("owner") // owner, admin, viewer
+  role           String   @default("owner") // owner, admin, viewer - platform role
+  jobRole        String?  // Job title (CEO, Manager, etc.)
   emailVerified  Boolean  @default(false)
   avatarUrl      String?
   lastLoginAt    DateTime?

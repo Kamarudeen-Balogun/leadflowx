@@ -6,6 +6,10 @@ import { ToastProvider } from "@/components/ui/ToastProvider";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   themeColor: "#3B82F6",
 };
 

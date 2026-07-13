@@ -295,58 +295,102 @@ export function OnboardingTour() {
 
     const tryFind = (attemptCount = 0) => {
       const el = document.querySelector(`[data-tour="${step.target}"]`);
+      
       if (el) {
+        // Force a reflow to ensure we have accurate dimensions
+        el.getBoundingClientRect();
         const rect = el.getBoundingClientRect();
-        setTargetRect(rect);
-      } else if (attemptCount < 10) {
-        setTimeout(() => tryFind(attemptCount + 1), 300 + attemptCount * 200);
-      } else if (step.skipIfNotFound) {
-        // Skip this step
-        setSkippedSteps(prev => new Set(prev).add(currentStep));
-        // Move to next step
-        const nextIndex = currentStep + 1;
-        if (nextIndex < visibleSteps.length) {
-          setCurrentStep(nextIndex);
+        
+        // Validate the rect has meaningful dimensions
+        if (rect.width > 0 && rect.height > 0 && rect.top !== 0) {
+          setTargetRect(rect);
+        } else if (attemptCount < 15) {
+          // Element exists but not yet rendered properly - retry
+          setTimeout(() => tryFind(attemptCount + 1), 150);
         } else {
-          handleDismiss(step.pageKey);
+          // Fallback: use the element anyway with a small delay
+          setTimeout(() => {
+            const rect2 = el.getBoundingClientRect();
+            if (rect2.width > 0 && rect2.height > 0) {
+              setTargetRect(rect2);
+            }
+          }, 200);
+        }
+      } else if (attemptCount < 15) {
+        // Element not found yet - retry with increasing delay
+        setTimeout(() => tryFind(attemptCount + 1), 200 + attemptCount * 100);
+      } else {
+        // Element not found after all attempts
+        if (step.skipIfNotFound) {
+          setSkippedSteps(prev => new Set(prev).add(currentStep));
+          const nextIndex = currentStep + 1;
+          if (nextIndex < visibleSteps.length) {
+            setCurrentStep(nextIndex);
+          } else {
+            handleDismiss(step.pageKey);
+          }
+        } else {
+          // For nav items, don't skip - just keep trying
+          setTimeout(() => tryFind(0), 500);
         }
       }
     };
     tryFind();
   }, [currentStep, visibleSteps, handleDismiss]);
 
+  // Track if we're currently finding a target to prevent flicker
+  const findingRef = useRef(false);
+
   // Find target when step changes
   useEffect(() => {
-    if (showTour) {
-      findTarget();
+    if (showTour && visibleSteps.length > 0 && !findingRef.current) {
+      findingRef.current = true;
+      // Small delay to let the DOM settle
+      const timer = setTimeout(() => {
+        findTarget();
+        findingRef.current = false;
+      }, 150);
+      return () => {
+        clearTimeout(timer);
+        findingRef.current = false;
+      };
     }
-  }, [showTour, currentStep, findTarget]);
+  }, [showTour, currentStep, visibleSteps, findTarget]);
 
-  // Recalculate on resize
+  // Recalculate on resize with debounce
   useEffect(() => {
+    let resizeTimer: NodeJS.Timeout;
     const handleResize = () => {
-      if (showTour) findTarget();
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (showTour) findTarget();
+      }, 150);
     };
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    return () => {
+      clearTimeout(resizeTimer);
+      window.removeEventListener("resize", handleResize);
+    };
   }, [showTour, findTarget]);
 
-  // Scroll target into view
+  // Scroll target into view - only once per step change
   useEffect(() => {
-    if (showTour && targetRect) {
+    if (showTour) {
       const step = visibleSteps[currentStep];
       if (!step) return;
 
       const el = document.querySelector(`[data-tour="${step.target}"]`);
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        setTimeout(() => {
-          const newRect = el.getBoundingClientRect();
-          setTargetRect(newRect);
-        }, 300);
+        // Only scroll if element is not in viewport
+        const rect = el.getBoundingClientRect();
+        const isInViewport = rect.top >= 0 && rect.bottom <= window.innerHeight;
+        
+        if (!isInViewport) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
       }
     }
-  }, [showTour, currentStep, targetRect, visibleSteps]);
+  }, [showTour, currentStep, visibleSteps]);
 
   const handleNext = useCallback(() => {
     // Skip already skipped steps
@@ -378,43 +422,29 @@ export function OnboardingTour() {
     const tooltipWidth = isMobile ? Math.min(280, window.innerWidth - 32) : 320;
     const tooltipHeight = 180; // Approximate height
     
-    // Get effective position based on device
-    const position = isMobile 
-      ? (step.mobilePosition || step.desktopPosition || "bottom")
-      : (step.desktopPosition || "right");
-    
     let x = 0;
     let y = 0;
 
     if (isMobile) {
       // ── MOBILE: Bottom nav is at the bottom ────────────────────────────────
-      switch (position) {
-        case "top":
-          // Tooltip above the target
-          x = rect.left + rect.width / 2 - tooltipWidth / 2;
-          y = rect.top - TOOLTIP_PADDING - tooltipHeight;
-          break;
-        case "bottom":
-          // Tooltip below the target, but above bottom nav
-          if (step.isNavItem) {
-            // Nav items are in bottom nav - show tooltip above
+      if (step.isNavItem) {
+        // Nav items are in bottom nav - always show tooltip ABOVE the nav bar
+        x = rect.left + rect.width / 2 - tooltipWidth / 2;
+        y = rect.top - TOOLTIP_PADDING - tooltipHeight;
+      } else {
+        // Regular element - use configured position or default to bottom
+        const position = step.mobilePosition || step.desktopPosition || "bottom";
+        switch (position) {
+          case "top":
             x = rect.left + rect.width / 2 - tooltipWidth / 2;
             y = rect.top - TOOLTIP_PADDING - tooltipHeight;
-          } else {
-            // Regular element - show below
+            break;
+          case "bottom":
+          default:
             x = rect.left + rect.width / 2 - tooltipWidth / 2;
             y = rect.bottom + TOOLTIP_PADDING;
-          }
-          break;
-        case "left":
-          x = rect.left - TOOLTIP_PADDING - tooltipWidth;
-          y = rect.top + rect.height / 2 - tooltipHeight / 2;
-          break;
-        case "right":
-        default:
-          x = rect.right + TOOLTIP_PADDING;
-          y = rect.top + rect.height / 2 - tooltipHeight / 2;
-          break;
+            break;
+        }
       }
       
       // Clamp to viewport (accounting for bottom nav)
@@ -423,36 +453,41 @@ export function OnboardingTour() {
       
     } else {
       // ── DESKTOP: Sidebar is on the left ────────────────────────────────────
-      switch (position) {
-        case "top":
-          x = rect.left + rect.width / 2 - tooltipWidth / 2;
-          y = rect.top - TOOLTIP_PADDING - tooltipHeight;
-          break;
-        case "bottom":
-          x = rect.left + rect.width / 2 - tooltipWidth / 2;
-          y = rect.bottom + TOOLTIP_PADDING;
-          break;
-        case "left":
-          // Show to the left of the target (but sidebar is on left, so this is rare)
-          x = rect.left - TOOLTIP_PADDING - tooltipWidth;
-          y = rect.top + rect.height / 2 - tooltipHeight / 2;
-          break;
-        case "right":
-        default:
-          if (step.isNavItem) {
-            // Nav items are in sidebar on the left - show tooltip to the right
+      if (step.isNavItem) {
+        // Nav items are in sidebar on the left - show tooltip to the RIGHT of sidebar
+        // Position tooltip centered vertically relative to the nav item
+        x = SIDEBAR_WIDTH + TOOLTIP_PADDING;
+        y = rect.top + rect.height / 2 - tooltipHeight / 2;
+        
+        // Ensure y is within viewport
+        y = Math.max(16, Math.min(y, window.innerHeight - tooltipHeight - 16));
+      } else {
+        // Regular element - use configured position
+        const position = step.desktopPosition || "bottom";
+        switch (position) {
+          case "top":
+            x = rect.left + rect.width / 2 - tooltipWidth / 2;
+            y = rect.top - TOOLTIP_PADDING - tooltipHeight;
+            break;
+          case "bottom":
+            x = rect.left + rect.width / 2 - tooltipWidth / 2;
+            y = rect.bottom + TOOLTIP_PADDING;
+            break;
+          case "left":
+            x = rect.left - TOOLTIP_PADDING - tooltipWidth;
+            y = rect.top + rect.height / 2 - tooltipHeight / 2;
+            break;
+          case "right":
+          default:
             x = rect.right + TOOLTIP_PADDING;
             y = rect.top + rect.height / 2 - tooltipHeight / 2;
-          } else {
-            x = rect.right + TOOLTIP_PADDING;
-            y = rect.top + rect.height / 2 - tooltipHeight / 2;
-          }
-          break;
+            break;
+        }
+        
+        // Clamp to viewport
+        x = Math.max(16, Math.min(x, window.innerWidth - tooltipWidth - 16));
+        y = Math.max(16, Math.min(y, window.innerHeight - tooltipHeight - 16));
       }
-      
-      // Clamp to viewport
-      x = Math.max(16, Math.min(x, window.innerWidth - tooltipWidth - 16));
-      y = Math.max(16, Math.min(y, window.innerHeight - tooltipHeight - 16));
     }
 
     return { x, y, width: tooltipWidth };
@@ -460,37 +495,59 @@ export function OnboardingTour() {
 
   // Calculate arrow position
   const calculateArrowPosition = useCallback((step: TourStep, rect: DOMRect) => {
-    const position = isMobile 
-      ? (step.mobilePosition || step.desktopPosition || "bottom")
-      : (step.desktopPosition || "right");
-
     let x = 0;
     let y = 0;
 
-    switch (position) {
-      case "top":
+    if (isMobile) {
+      // ── MOBILE: Bottom nav is at the bottom ────────────────────────────────
+      if (step.isNavItem) {
+        // Arrow points DOWN to the bottom nav item (tooltip is above)
         x = rect.left + rect.width / 2;
-        y = rect.top - TOOLTIP_PADDING / 2;
-        break;
-      case "bottom":
-        if (isMobile && step.isNavItem) {
-          // Arrow points up to the bottom nav item
-          x = rect.left + rect.width / 2;
-          y = rect.top - TOOLTIP_PADDING / 2;
-        } else {
-          x = rect.left + rect.width / 2;
-          y = rect.bottom + TOOLTIP_PADDING / 2;
+        y = rect.top; // Point to the top edge of the nav item
+      } else {
+        // Regular element
+        const position = step.mobilePosition || step.desktopPosition || "bottom";
+        switch (position) {
+          case "top":
+            x = rect.left + rect.width / 2;
+            y = rect.top - TOOLTIP_PADDING / 2;
+            break;
+          case "bottom":
+          default:
+            x = rect.left + rect.width / 2;
+            y = rect.bottom + TOOLTIP_PADDING / 2;
+            break;
         }
-        break;
-      case "left":
-        x = rect.left - TOOLTIP_PADDING / 2;
+      }
+    } else {
+      // ── DESKTOP: Sidebar is on the left ────────────────────────────────────
+      if (step.isNavItem) {
+        // Arrow points LEFT to the sidebar nav item (tooltip is to the right)
+        x = rect.right; // Point to the right edge of the nav item
         y = rect.top + rect.height / 2;
-        break;
-      case "right":
-      default:
-        x = rect.right + TOOLTIP_PADDING / 2;
-        y = rect.top + rect.height / 2;
-        break;
+      } else {
+        // Regular element
+        const position = step.desktopPosition || "bottom";
+        switch (position) {
+          case "top":
+            x = rect.left + rect.width / 2;
+            y = rect.top - TOOLTIP_PADDING / 2;
+            break;
+          case "bottom":
+            x = rect.left + rect.width / 2;
+            y = rect.bottom + TOOLTIP_PADDING / 2;
+            break;
+          case "left":
+            x = rect.left - TOOLTIP_PADDING / 2;
+            y = rect.top + rect.height / 2;
+            break;
+          case "right":
+          default:
+            x = rect.right + TOOLTIP_PADDING / 2;
+            y = rect.top + rect.height / 2;
+            break;
+        }
+      }
     }
 
     return { x, y };

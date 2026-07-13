@@ -30,6 +30,7 @@ export async function GET(request: NextRequest) {
           organizationId: organization.id,
           organizationName: organization.name || "",
           userRole: "admin",
+          userJobRole: "System",
           userEmail: "system@leadflowx.app",
           userName: "System",
         };
@@ -81,6 +82,7 @@ export async function POST(request: NextRequest) {
           organizationId: organization.id,
           organizationName: organization.name || "",
           userRole: "admin",
+          userJobRole: "System",
           userEmail: "system@leadflowx.app",
           userName: "System",
         };
@@ -136,6 +138,7 @@ export async function PUT(request: NextRequest) {
           organizationId: organization.id,
           organizationName: organization.name || "",
           userRole: "admin",
+          userJobRole: "System",
           userEmail: "system@leadflowx.app",
           userName: "System",
         };
@@ -192,6 +195,7 @@ export async function DELETE(request: NextRequest) {
           organizationId: organization.id,
           organizationName: organization.name || "",
           userRole: "admin",
+          userJobRole: "System",
           userEmail: "system@leadflowx.app",
           userName: "System",
         };

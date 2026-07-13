@@ -8,7 +8,11 @@ const nextConfig = {
   // Enable experimental features for better performance
   experimental: {
     // Enable optimized package imports
-    optimizePackageImports: ['@supabase/supabase-js', '@supabase/ssr', 'lucide-react'],
+    optimizePackageImports: ['@supabase/supabase-js', '@supabase/ssr', 'lucide-react', 'recharts'],
+    // Enable turbo mode for faster builds
+    turbo: {
+      resolveExtensions: ['.tsx', '.ts', '.jsx', '.js', '.json'],
+    },
   },
 
   // Image optimization
@@ -65,6 +69,16 @@ const nextConfig = {
       {
         // Cache static assets - use regex without capturing groups
         source: '/:all*(ico|png|jpg|jpeg|gif|svg|webp|avif|woff|woff2|ttf|eot)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        // Cache Next.js static chunks
+        source: '/_next/static/:path*',
         headers: [
           {
             key: 'Cache-Control',

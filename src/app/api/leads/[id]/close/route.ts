@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await getAuthContext();
@@ -33,6 +34,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       data: JSON.stringify({ outcome, earnings }),
       leadId: id,
     },
+  });
+
+  // Create notification for lead closure
+  await createNotification({
+    type: outcome === "won" ? "lead_won" : "lead_lost",
+    title: outcome === "won" ? "🎉 Lead Won!" : "Lead Lost",
+    message: outcome === "won"
+      ? `${lead.name} was closed as WON${earnings ? ` ($${earnings})` : ''}`
+      : `${lead.name} was closed as lost`,
+    leadId: id,
+    data: { outcome, earnings: earnings || 0 },
+    organizationId: auth.organizationId,
+    sendTelegram: true,
   });
 
   return NextResponse.json({ status: stage, leadId: id, earnings: updated.earnings });

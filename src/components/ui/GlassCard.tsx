@@ -12,5 +12,5 @@ export function GlassCard({ children, className = "", variant = "default", onCli
     variant === "ai"
       ? "ai-insight-card"
       : "glass-card";
-  return <div className={`${base} p-5 ${className}`} onClick={onClick}>{children}</div>;
+  return <div className={`${base} p-3 sm:p-5 ${className}`} onClick={onClick}>{children}</div>;
 }

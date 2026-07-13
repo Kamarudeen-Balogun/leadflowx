@@ -79,10 +79,7 @@ export function Toast({ message, icon = "check_circle", variant = "success", onC
       }}
     >
       <div 
-        className={`flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 border rounded-xl shadow-2xl shadow-black/30 ${colors[variant]} backdrop-blur-xl min-w-[280px] sm:min-w-[320px] max-w-[90vw] sm:max-w-[450px]`}
-        style={{ 
-          backgroundColor: 'rgba(23, 31, 51, 0.95)',
-        }}
+        className={`flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 border rounded-xl shadow-2xl shadow-black/30 ${colors[variant]} backdrop-blur-xl min-w-[280px] sm:min-w-[320px] max-w-[90vw] sm:max-w-[450px] bg-surface-card`}
       >
         <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${iconBgColors[variant]}`}>
           <span className={`material-symbols-outlined text-xl ${iconColors[variant]}`}>{icon}</span>

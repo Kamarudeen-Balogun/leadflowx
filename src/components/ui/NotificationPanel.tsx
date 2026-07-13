@@ -233,7 +233,7 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
       />
       {/* Panel - positioned below header on mobile with 50% height and horizontal spacing */}
       <div 
-        className="fixed left-2 right-2 sm:absolute sm:right-0 sm:top-full sm:bottom-auto sm:mt-2 sm:w-96 sm:inset-x-auto sm:h-auto bg-surface-container border border-border-subtle shadow-2xl shadow-black/40 z-[101] overflow-hidden animate-scale-in sm:rounded-lg rounded-lg flex flex-col max-h-[50vh] sm:max-h-80"
+        className="fixed left-2 right-2 sm:absolute sm:right-2 sm:top-full sm:bottom-auto sm:mt-2 sm:w-96 sm:inset-x-auto sm:h-auto bg-surface-container border border-border-subtle shadow-2xl shadow-black/40 z-[101] overflow-hidden animate-scale-in sm:rounded-lg rounded-lg flex flex-col max-h-[50vh] sm:max-h-80"
         style={{ top: '60px' }}
       >
         <div className="flex items-center justify-between p-4 border-b border-border-subtle">

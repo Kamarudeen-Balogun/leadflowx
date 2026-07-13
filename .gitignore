@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Graphify output
 graphify-out/
+
+# Prototype (design reference only)
+prototype/

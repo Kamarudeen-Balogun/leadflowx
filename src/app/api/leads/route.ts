@@ -159,6 +159,7 @@ export async function GET(request: NextRequest) {
     orderBy: { createdAt: "desc" },
   });
 
+  // No caching - leads need to be real-time
   return NextResponse.json(leads.map(serializeLead));
 }
 

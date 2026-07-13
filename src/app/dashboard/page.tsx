@@ -2,9 +2,22 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ShimmerStat } from "@/components/ui/ShimmerCard";
+
+// Dynamic import with loading placeholder for the heavy chart component
+const AdvancedChart = dynamic(
+  () => import("@/components/ui/AdvancedChart").then((mod) => mod.AdvancedChart),
+  { 
+    loading: () => (
+      <div className="h-48 flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+      </div>
+    ),
+    ssr: false 
+  }
+);
 
 interface Lead {
   id: string;
@@ -33,152 +46,56 @@ function formatStage(stage: string): string {
   return stage.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function getStageColor(stage: string): "green" | "blue" | "purple" | "gray" {
-  switch (stage) {
-    case "READY_FOR_HUMAN": return "green";
-    case "HIGH_INTENT": return "blue";
-    case "AI_QUALIFYING": return "purple";
-    default: return "gray";
-  }
-}
 
-// Build chart data from real leads — group by day
-function buildChartData(leads: Lead[]) {
-  const now = new Date();
-  const days: { day: string; leads: number; enriched: number }[] = [];
+// All possible lead sources from the schema
+const ALL_SOURCES = [
+  "WEB_FORM",
+  "CAMPAIGN",
+  "LINKEDIN",
+  "REFERRAL",
+  "CONFERENCE",
+  "COLD_OUTREACH",
+  "WEBHOOK",
+  "MAKE_COM",
+  "API",
+  "FACEBOOK_ADS",
+  "INSTAGRAM_ADS",
+  "GOOGLE_ADS",
+  "LINKEDIN_ADS",
+  "CHAT_WIDGET",
+  "EMAIL_INBOUND",
+  "LINKEDIN_ORGANIC",
+  "TWITTER",
+  "TWITTER_ORGANIC",
+  "OTHER",
+];
 
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
+// Calculate source percentages - includes ALL sources, even those with 0 leads
+function calculateSourceStats(leads: Lead[]) {
+  const sourceCounts: Record<string, number> = {};
+  
+  // Initialize all sources with 0
+  ALL_SOURCES.forEach((source) => {
+    sourceCounts[formatSource(source)] = 0;
+  });
+  
+  // Count leads for each source
+  leads.forEach((lead) => {
+    const source = formatSource(lead.source);
+    sourceCounts[source] = (sourceCounts[source] || 0) + 1;
+  });
 
-    const dayLeads = leads.filter((l) => {
-      const created = new Date(l.createdAt);
-      return created >= dayStart && created < dayEnd;
-    });
+  const total = leads.length || 1;
+  const sources = Object.entries(sourceCounts).map(([name, count]) => ({
+    name,
+    percentage: Math.round((count / total) * 100),
+    count,
+  }));
 
-    days.push({
-      day: label,
-      leads: dayLeads.length,
-      enriched: dayLeads.filter((l) => l.aiContextSummary).length,
-    });
-  }
+  // Sort by percentage descending (highest first, 0% at bottom)
+  sources.sort((a, b) => b.percentage - a.percentage);
 
-  return days;
-}
-
-function InteractiveChart({ leads }: { leads: Lead[] }) {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const chartData = buildChartData(leads);
-
-  const w = 800, h = 220;
-  const xStep = w / Math.max(chartData.length - 1, 1);
-  const maxVal = Math.max(...chartData.map((d) => Math.max(d.leads, d.enriched)), 1);
-
-  const toY = (val: number) => h - 10 - (val / maxVal) * (h - 30);
-  const toX = (i: number) => i * xStep;
-
-  const leadsPath = chartData.map((d, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(d.leads)}`).join(" ");
-  const enrichedPath = chartData.map((d, i) => `${i === 0 ? "M" : "L"}${toX(i)},${toY(d.enriched)}`).join(" ");
-  const leadsArea = `${leadsPath} L${w},${h - 10} L0,${h - 10} Z`;
-  const enrichedArea = `${enrichedPath} L${w},${h - 10} L0,${h - 10} Z`;
-
-  const totalLeads = chartData.reduce((s, d) => s + d.leads, 0);
-  const totalEnriched = chartData.reduce((s, d) => s + d.enriched, 0);
-
-  return (
-    <div className="relative">
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        className="w-full h-56"
-        preserveAspectRatio="none"
-        onMouseLeave={() => setHoveredIndex(null)}
-      >
-        <defs>
-          <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="purpleGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#8B5CF6" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#8B5CF6" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {/* Grid */}
-        {[0, 1, 2, 3, 4].map((i) => (
-          <line key={i} x1="0" y1={i * 50 + 10} x2={w} y2={i * 50 + 10} stroke="var(--color-border-subtle)" strokeWidth="1" />
-        ))}
-        {/* Areas */}
-        <path d={leadsArea} fill="url(#blueGrad)" />
-        <path d={enrichedArea} fill="url(#purpleGrad)" />
-        {/* Lines */}
-        <path d={leadsPath} fill="none" stroke="#3B82F6" strokeWidth="2.5" style={{ filter: "drop-shadow(0 0 4px rgba(59,130,246,0.4))" }} />
-        <path d={enrichedPath} fill="none" stroke="#8B5CF6" strokeWidth="2" style={{ filter: "drop-shadow(0 0 4px rgba(139,92,246,0.4))" }} />
-        {/* Data points */}
-        {chartData.map((d, i) => (
-          <g key={`p${i}`}>
-            <circle cx={toX(i)} cy={toY(d.leads)} r={hoveredIndex === i ? 5 : 3} fill="#3B82F6"
-              style={{ filter: "drop-shadow(0 0 3px rgba(59,130,246,0.6))", transition: "r 0.15s" }} />
-            <circle cx={toX(i)} cy={toY(d.enriched)} r={hoveredIndex === i ? 5 : 3} fill="#8B5CF6"
-              style={{ filter: "drop-shadow(0 0 3px rgba(139,92,246,0.6))", transition: "r 0.15s" }} />
-          </g>
-        ))}
-        {/* Hover zones */}
-        {chartData.map((_, i) => (
-          <rect
-            key={`h${i}`}
-            x={toX(i) - xStep / 2}
-            y={0}
-            width={xStep}
-            height={h}
-            fill="transparent"
-            onMouseEnter={() => setHoveredIndex(i)}
-            className="cursor-crosshair"
-          />
-        ))}
-        {/* Hover line */}
-        {hoveredIndex !== null && (
-          <line x1={toX(hoveredIndex)} y1={0} x2={toX(hoveredIndex)} y2={h - 10}
-            stroke="rgba(255,255,255,0.15)" strokeWidth="1" strokeDasharray="4 4" />
-        )}
-      </svg>
-      {/* Tooltip */}
-      {hoveredIndex !== null && (
-        <div
-          className="absolute pointer-events-none glass-overlay px-3 py-2 text-xs z-10 animate-scale-in"
-          style={{
-            left: `${(hoveredIndex / Math.max(chartData.length - 1, 1)) * 100}%`,
-            top: "8px",
-            transform: "translateX(-50%)",
-          }}
-        >
-          <p className="font-semibold mb-1">{chartData[hoveredIndex].day}</p>
-          <div className="flex items-center gap-1.5 text-primary-light">
-            <span className="w-2 h-0.5 bg-primary rounded-full inline-block" />
-            Leads: <strong>{chartData[hoveredIndex].leads}</strong>
-          </div>
-          <div className="flex items-center gap-1.5 text-secondary-light">
-            <span className="w-2 h-0.5 bg-secondary rounded-full inline-block" />
-            Enriched: <strong>{chartData[hoveredIndex].enriched}</strong>
-          </div>
-        </div>
-      )}
-      {/* X-axis labels */}
-      <div className="flex justify-between text-label-sm text-text-secondary px-1 mt-1">
-        {chartData.filter((_, i) => i % 2 === 0).map((d) => (
-          <span key={d.day}>{d.day}</span>
-        ))}
-      </div>
-      {/* Summary */}
-      <div className="flex gap-6 mt-3 pt-3 border-t border-border-subtle text-xs text-text-secondary">
-        <span>Last 14 days: <strong className="text-text-primary">{totalLeads}</strong> leads</span>
-        <span>Enriched: <strong className="text-text-primary">{totalEnriched}</strong></span>
-      </div>
-    </div>
-  );
+  return sources;
 }
 
 export default function DashboardPage() {
@@ -187,6 +104,7 @@ export default function DashboardPage() {
   const [targets, setTargets] = useState({
     highIntentTarget: 10,
     enrichmentRateTarget: 80,
+    highIntentThreshold: 80,
   });
 
   useEffect(() => {
@@ -207,6 +125,7 @@ export default function DashboardPage() {
           setTargets({
             highIntentTarget: parseInt(settingsData.highIntentTarget) || 10,
             enrichmentRateTarget: parseInt(settingsData.enrichmentRateTarget) || 80,
+            highIntentThreshold: parseInt(settingsData.highIntentThreshold) || 80,
           });
         }
       } catch (err) {
@@ -218,69 +137,84 @@ export default function DashboardPage() {
     fetchData();
   }, []);
 
-  const activeLeads = leads.length;
-  const enrichedCount = leads.filter((l) => l.aiContextSummary).length;
-  const enrichmentRate = activeLeads > 0 ? Math.round((enrichedCount / activeLeads) * 100) : 0;
-  const highIntent = leads.filter((l) => l.intentScore >= 80).length;
-  const aiQualifying = leads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length;
-  const inbound = leads.filter((l) => l.pipelineStage === "INBOUND").length;
-
-  // Calculate trends (compare last 7 days vs previous 7 days)
+  // Calculate trends based on 7-day period for KPI cards
+  // We compare: Current 7 days vs Previous 7 days (7-14 days ago)
+  const kpiTimeframe = 7;
   const now = new Date();
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  const currentPeriodStart = new Date(now.getTime() - kpiTimeframe * 24 * 60 * 60 * 1000);
+  const previousPeriodStart = new Date(now.getTime() - kpiTimeframe * 2 * 24 * 60 * 60 * 1000);
 
-  const recentLeads = leads.filter((l) => new Date(l.createdAt) >= sevenDaysAgo);
-  const previousLeads = leads.filter((l) => {
+  // Leads in current period (last 7 days)
+  const currentPeriodLeads = leads.filter((l) => new Date(l.createdAt) >= currentPeriodStart);
+  
+  // Leads in previous period (7-14 days ago) - this is what we compare against
+  const previousPeriodLeads = leads.filter((l) => {
     const created = new Date(l.createdAt);
-    return created >= fourteenDaysAgo && created < sevenDaysAgo;
+    return created >= previousPeriodStart && created < currentPeriodStart;
   });
 
-  const leadTrend = previousLeads.length > 0
-    ? Math.round(((recentLeads.length - previousLeads.length) / previousLeads.length) * 100)
-    : 0;
+  // Get the threshold from settings
+  const threshold = targets.highIntentThreshold;
 
-  const recentEnriched = recentLeads.filter((l) => l.aiContextSummary).length;
-  const previousEnriched = previousLeads.filter((l) => l.aiContextSummary).length;
-  const enrichmentTrend = previousEnriched > 0
-    ? Math.round(((recentEnriched - previousEnriched) / previousEnriched) * 100)
-    : (recentEnriched > 0 ? 100 : 0);
+  // DISPLAY VALUES: Show counts from CURRENT PERIOD (last 7 days)
+  // This makes the trend meaningful - the number and trend are from the same time period
+  const currentPeriodTotal = currentPeriodLeads.length;
+  const currentPeriodHighIntent = currentPeriodLeads.filter((l) => l.intentScore >= threshold).length;
+  const currentPeriodAIQualifying = currentPeriodLeads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length;
+  const currentPeriodQualified = currentPeriodLeads.filter((l) => l.pipelineStage === "READY_FOR_HUMAN").length;
 
-  const recentHighIntent = recentLeads.filter((l) => l.intentScore >= 80).length;
-  const previousHighIntent = previousLeads.filter((l) => l.intentScore >= 80).length;
-  const highIntentTrend = previousHighIntent > 0
-    ? Math.round(((recentHighIntent - previousHighIntent) / previousHighIntent) * 100)
-    : (recentHighIntent > 0 ? 100 : 0);
+  // PREVIOUS PERIOD VALUES: For trend comparison
+  const previousPeriodTotal = previousPeriodLeads.length;
+  const previousPeriodHighIntent = previousPeriodLeads.filter((l) => l.intentScore >= threshold).length;
+  const previousPeriodAIQualifying = previousPeriodLeads.filter((l) => l.pipelineStage === "AI_QUALIFYING").length;
+  const previousPeriodQualified = previousPeriodLeads.filter((l) => l.pipelineStage === "READY_FOR_HUMAN").length;
+
+  // TREND CALCULATIONS: Percentage change from previous period to current period
+  // Formula: ((current - previous) / previous) * 100
+  // If previous is 0, we show +100% if current > 0, or 0% if current is also 0
+  
+  const calculateTrend = (current: number, previous: number): number => {
+    if (previous === 0) {
+      // No leads in previous period
+      return current > 0 ? 100 : 0; // +100% if we have leads now, 0% if still no leads
+    }
+    // Normal calculation
+    return Math.round(((current - previous) / previous) * 100);
+  };
+
+  const leadTrend = calculateTrend(currentPeriodTotal, previousPeriodTotal);
+  const aiQualifyingTrend = calculateTrend(currentPeriodAIQualifying, previousPeriodAIQualifying);
+  const highIntentTrend = calculateTrend(currentPeriodHighIntent, previousPeriodHighIntent);
+  const qualifiedTrend = calculateTrend(currentPeriodQualified, previousPeriodQualified);
 
   const kpis = [
     {
       label: "Total Leads",
-      value: activeLeads.toLocaleString(),
-      sub: `${inbound} inbound · ${aiQualifying} processing`,
+      value: currentPeriodTotal.toLocaleString(),
       trend: leadTrend,
-      icon: "group",
-      iconBg: "bg-primary/15 text-primary-light",
-      aiGlow: false,
+      icon: "people",
+      iconBg: "bg-primary",
     },
     {
-      label: "AI Enrichment Rate",
-      value: `${enrichmentRate}%`,
-      sub: `${enrichedCount} of ${activeLeads} leads enriched`,
-      trend: enrichmentTrend,
+      label: "AI Processing",
+      value: currentPeriodAIQualifying.toLocaleString(),
+      trend: aiQualifyingTrend,
       icon: "auto_awesome",
-      iconBg: "bg-secondary/15 text-secondary-light",
-      aiGlow: true,
+      iconBg: "bg-secondary",
     },
     {
-      label: "High-Intent Prospects",
-      value: highIntent.toLocaleString(),
-      sub: highIntent > 0 ? "Ready for outreach" : "No high-intent leads yet",
+      label: "Qualified Leads",
+      value: currentPeriodQualified.toLocaleString(),
+      trend: qualifiedTrend,
+      icon: "check_circle",
+      iconBg: "bg-tertiary",
+    },
+    {
+      label: "High-Intent",
+      value: currentPeriodHighIntent.toLocaleString(),
       trend: highIntentTrend,
       icon: "trending_up",
-      iconBg: "bg-tertiary/15 text-tertiary-light",
-      aiGlow: false,
-      target: targets.highIntentTarget,
-      progress: Math.min((highIntent / targets.highIntentTarget) * 100, 100),
+      iconBg: "bg-secondary",
     },
   ];
 
@@ -310,50 +244,44 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-4 sm:space-y-6 pb-16 sm:pb-0 animate-fade-in">
+    <div className="w-full space-y-3 sm:space-y-6 pb-20 sm:pb-0 animate-fade-in px-1 sm:px-0">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">Command Dashboard</h1>
-          <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Autonomous lead intelligence overview</p>
+          <h1 className="text-base sm:text-headline-xl font-bold tracking-tight">Command Dashboard</h1>
+          <p className="text-text-secondary text-[11px] sm:text-sm mt-0.5 sm:mt-1">Autonomous lead intelligence overview</p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-text-secondary">
-          <span className="w-2 h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
+        <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-text-secondary">
+          <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
           LIVE
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6">
+      {/* KPI Cards - Compact mobile grid */}
+      <div className="grid grid-cols-2 gap-2 sm:gap-4">
         {kpis.map((kpi) => (
-          <GlassCard key={kpi.label} className={`${kpi.aiGlow ? "glow-border" : ""} hover:border-primary/20 transition-all duration-200 p-3 sm:p-5`}>
-            <div className="flex items-start justify-between">
-              <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center ${kpi.iconBg}`}>
-                <span className="material-symbols-outlined text-lg sm:text-xl">{kpi.icon}</span>
-              </div>
-              {kpi.trend !== undefined && (
-                <span className={`text-[10px] sm:text-xs font-semibold flex items-center gap-0.5 ${kpi.trend >= 0 ? 'text-tertiary' : 'text-red-400'}`}>
-                  <span className="material-symbols-outlined text-xs sm:text-sm">{kpi.trend >= 0 ? 'trending_up' : 'trending_down'}</span>
-                  {Math.abs(kpi.trend)}%
-                </span>
-              )}
+          <GlassCard 
+            key={kpi.label} 
+            className="flex items-center gap-2 sm:gap-3 p-2.5 sm:p-4 hover:border-primary/20 transition-all duration-200"
+          >
+            <div className={`w-7 h-7 sm:w-10 sm:h-10 rounded-md flex items-center justify-center text-white shrink-0 ${kpi.iconBg}`}>
+              <span className="material-symbols-outlined text-sm sm:text-xl">{kpi.icon}</span>
             </div>
-            <p className="text-text-secondary text-[10px] sm:text-xs uppercase tracking-wider font-semibold mt-2 sm:mt-4">{kpi.label}</p>
-            <p className="text-xl sm:text-metric font-bold tracking-tight mt-0.5 sm:mt-1">{kpi.value}</p>
-            <p className="text-[10px] sm:text-xs text-text-secondary mt-1 sm:mt-2">{kpi.sub}</p>
-            {kpi.target && (
-              <div className="mt-2 sm:mt-3">
-                <div className="flex justify-between text-[10px] sm:text-xs text-text-secondary mb-1">
-                  <span>Target: {kpi.target}</span>
-                  <span>{Math.round(kpi.progress)}%</span>
-                </div>
-                <div className="h-1 sm:h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-tertiary to-tertiary-light rounded-full transition-all duration-700"
-                    style={{ width: `${kpi.progress}%` }}
-                  />
-                </div>
-              </div>
-            )}
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <p className="text-lg sm:text-2xl font-extrabold tracking-tight leading-tight truncate">{kpi.value}</p>
+              <p className="text-text-secondary text-[9px] sm:text-xs uppercase tracking-wider font-semibold mt-0.5 truncate">{kpi.label}</p>
+            </div>
+            <div className={`hidden sm:flex items-center gap-0.5 text-xs font-semibold ${
+              kpi.trend > 0 
+                ? 'text-tertiary' 
+                : kpi.trend < 0 
+                  ? 'text-error' 
+                  : 'text-text-secondary'
+            }`}>
+              <span className="material-symbols-outlined text-sm">
+                {kpi.trend > 0 ? 'trending_up' : kpi.trend < 0 ? 'trending_down' : 'trending_flat'}
+              </span>
+              {kpi.trend > 0 ? `+${kpi.trend}%` : kpi.trend < 0 ? `${kpi.trend}%` : '—'}
+            </div>
           </GlassCard>
         ))}
       </div>
@@ -368,66 +296,114 @@ export default function DashboardPage() {
 
       {leads.length > 0 && (
         <>
-        {/* Leads Over Time Chart */}
-        <GlassCard>
-          <div className="flex items-center justify-between mb-4 sm:mb-6">
-            <div>
-              <h2 className="text-base sm:text-headline-md font-semibold">Leads Over Time</h2>
-              <p className="text-text-secondary text-[10px] sm:text-xs mt-0.5">Last 14 days</p>
+        {/* Charts Row - Lead Flow + Lead Sources */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-6">
+          {/* Lead Flow Chart */}
+          <GlassCard className="lg:col-span-2 overflow-hidden">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-sm sm:text-headline-md font-semibold">Lead Flow</h2>
             </div>
-            <div className="hidden sm:flex items-center gap-4 text-xs">
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-0.5 bg-primary rounded-full" />
-                <span className="text-text-secondary">Leads Created</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <div className="w-3 h-0.5 bg-secondary rounded-full" />
-                <span className="text-text-secondary">AI Enriched</span>
-              </div>
+            <AdvancedChart leads={leads} highIntentThreshold={targets.highIntentThreshold} />
+          </GlassCard>
+
+          {/* Lead Sources Card */}
+          <GlassCard className="overflow-hidden flex flex-col">
+            <h2 className="text-sm sm:text-headline-md font-semibold mb-2 sm:mb-4 shrink-0">Lead Sources</h2>
+            <div className="flex flex-col gap-1.5 sm:gap-2 flex-1 min-h-0 overflow-y-auto pr-1" style={{ maxHeight: '180px' }}>
+              {calculateSourceStats(leads).slice(0, 8).map((source, i) => {
+                const colors = [
+                  "bg-primary",
+                  "bg-secondary", 
+                  "bg-tertiary",
+                  "bg-warning",
+                  "bg-error",
+                  "bg-primary-light",
+                  "bg-secondary-light",
+                  "bg-tertiary-light",
+                ];
+                const colorClass = colors[i % colors.length];
+                return (
+                  <div key={source.name} className="flex items-center justify-between py-0.5 sm:py-1 shrink-0">
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                      <div className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 ${colorClass}`} />
+                      <span className="text-xs sm:text-sm text-text-secondary truncate">{source.name}</span>
+                    </div>
+                    <span className={`text-xs sm:text-sm font-semibold shrink-0 ml-2 ${source.percentage > 0 ? 'text-text-primary' : 'text-text-tertiary'}`}>
+                      {source.percentage}%
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          </div>
-          <InteractiveChart leads={leads} />
-        </GlassCard>
+          </GlassCard>
+        </div>
 
         {/* Recent Leads Table */}
-        <GlassCard>
-          <h2 className="text-base sm:text-headline-md font-semibold mb-3 sm:mb-4">Recent Leads</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm">
+        <div className="card overflow-hidden">
+          <div className="card-header">
+            <h3 className="card-title text-sm sm:text-base">Recent Leads</h3>
+            <Link href="/pipeline" className="btn btn-ghost btn-sm text-xs sm:text-sm">View All</Link>
+          </div>
+          <div className="table-container overflow-x-auto -mx-2 sm:mx-0">
+            <table className="table w-full">
               <thead>
-                <tr className="border-b border-border-subtle">
-                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Lead</th>
-                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap hidden sm:table-cell">Company</th>
-                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Source</th>
-                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Stage</th>
-                  <th className="text-left py-2 sm:py-3 px-1 sm:px-2 text-[10px] sm:text-xs uppercase tracking-wider text-text-secondary font-semibold whitespace-nowrap">Score</th>
+                <tr>
+                  <th className="text-[10px] sm:text-xs">Name</th>
+                  <th className="text-[10px] sm:text-xs hidden sm:table-cell">Company</th>
+                  <th className="text-[10px] sm:text-xs">Score</th>
+                  <th className="text-[10px] sm:text-xs">Status</th>
+                  <th className="text-[10px] sm:text-xs hidden sm:table-cell">Source</th>
+                  <th className="text-[10px] sm:text-xs">Created</th>
                 </tr>
               </thead>
               <tbody>
                 {tableLeads.map((lead) => (
-                  <tr key={lead.id} className="border-b border-border-subtle/50 hover:bg-surface-container-high/30 transition-colors">
-                    <td className="py-2 sm:py-3 px-1 sm:px-2">
-                      <Link href={`/leads/${lead.id}`} className="flex items-center gap-2 sm:gap-3 hover:text-primary transition-colors group">
-                        <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-[10px] sm:text-xs font-semibold group-hover:bg-primary/15 group-hover:text-primary-light transition-colors shrink-0">
+                  <tr 
+                    key={lead.id} 
+                    onClick={() => window.location.href = `/leads/${lead.id}`}
+                    className="cursor-pointer"
+                  >
+                    <td>
+                      <div className="lead-name-cell">
+                        <div className="avatar avatar-sm w-6 h-6 sm:w-7 sm:h-7 text-[9px] sm:text-[10px]">
                           {lead.name.split(" ").map((n) => n[0]).join("").slice(0, 2)}
                         </div>
-                        <span className="font-medium truncate max-w-[80px] sm:max-w-none">{lead.name}</span>
-                      </Link>
+                        <span className="text-xs sm:text-sm truncate max-w-[80px] sm:max-w-none">{lead.name}</span>
+                      </div>
                     </td>
-                    <td className="py-2 sm:py-3 px-1 sm:px-2 text-text-secondary hidden sm:table-cell">{lead.company || "—"}</td>
-                    <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={formatSource(lead.source).substring(0, 3)} color="purple" /></td>
-                    <td className="py-2 sm:py-3 px-1 sm:px-2"><StatusBadge label={lead.pipelineStage === "CLOSED_WON" ? "Won" : lead.pipelineStage === "CLOSED_LOST" ? "Lost" : "Active"} color={getStageColor(lead.pipelineStage)} /></td>
-                    <td className="py-2 sm:py-3 px-1 sm:px-2">
-                      <span className={`font-semibold ${lead.intentScore >= 80 ? "text-tertiary-light" : lead.intentScore >= 50 ? "text-primary-light" : "text-text-secondary"}`}>
+                    <td className="hidden sm:table-cell text-xs sm:text-sm">{lead.company || "—"}</td>
+                    <td>
+                      <span className={`badge text-[10px] sm:text-xs ${lead.intentScore >= 80 ? 'badge-tertiary' : lead.intentScore >= 50 ? 'badge-warning' : 'badge-error'}`}>
                         {lead.intentScore}
                       </span>
+                    </td>
+                    <td>
+                      <span className={`badge text-[10px] sm:text-xs ${
+                        lead.pipelineStage === "READY_FOR_HUMAN" ? "badge-tertiary" : 
+                        lead.pipelineStage === "HIGH_INTENT" ? "badge-primary" :
+                        lead.pipelineStage === "AI_QUALIFYING" ? "badge-warning" :
+                        lead.pipelineStage === "CLOSED_WON" ? "badge-tertiary" :
+                        lead.pipelineStage === "CLOSED_LOST" ? "badge-error" :
+                        "badge-secondary"
+                      }`}>
+                        {lead.pipelineStage === "READY_FOR_HUMAN" ? "Qualified" : 
+                         lead.pipelineStage === "HIGH_INTENT" ? "High Intent" :
+                         lead.pipelineStage === "AI_QUALIFYING" ? "AI Processing" :
+                         lead.pipelineStage === "CLOSED_WON" ? "Won" :
+                         lead.pipelineStage === "CLOSED_LOST" ? "Lost" :
+                         lead.pipelineStage === "INBOUND" ? "New" : formatStage(lead.pipelineStage)}
+                      </span>
+                    </td>
+                    <td className="hidden sm:table-cell text-xs sm:text-sm">{formatSource(lead.source)}</td>
+                    <td className="text-xs sm:text-sm">
+                      {new Date(lead.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </GlassCard>
+        </div>
         </>
       )}
     </div>

@@ -10,6 +10,7 @@ export interface AuthContext {
   userRole: string;
   userEmail: string;
   userName: string;
+  userJobRole: string | null;
 }
 
 export async function getAuthContext(): Promise<AuthContext | null> {
@@ -29,6 +30,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       organizationId: true,
       role: true,
       name: true,
+      jobRole: true,
       organization: {
         select: {
           id: true,
@@ -72,6 +74,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     userRole: user.role,
     userEmail: user.email,
     userName: user.name || '',
+    userJobRole: user.jobRole,
   };
 }
 
