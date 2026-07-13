@@ -118,26 +118,18 @@ async function performLogin(browser) {
   console.log('   Opening browser for manual login...');
   console.log('   Please log in to your account, then press Enter in this terminal.\n');
   
-  // Create context without fixed viewport - will use browser default
+  // Create context with a proper viewport for the login page
   const context = await browser.newContext({
-    viewport: null, // Let browser use default size
+    viewport: { width: 1280, height: 800 },
   });
   
   const page = await context.newPage();
   
-  // Maximize the browser window
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  
+  // Navigate to login page
   await page.goto(`${BASE_URL}/auth/login`);
   
   // Wait for page to be fully loaded
   await page.waitForLoadState('networkidle');
-  
-  // Ensure the page is scrolled to top and centered
-  await page.evaluate(() => {
-    window.scrollTo(0, 0);
-    document.body.style.overflow = 'auto';
-  });
   
   // Wait for user to press Enter
   await new Promise(resolve => {
