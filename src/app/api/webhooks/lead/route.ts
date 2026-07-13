@@ -11,6 +11,22 @@ import {
   getSourceLabel,
   type LeadSourceId,
 } from "@/lib/source-normalizer";
+import {
+  sanitizeEmail,
+  sanitizeName,
+  sanitizePhone,
+  sanitizeTitle,
+  sanitizeLocation,
+  sanitizeLinkedIn,
+  sanitizeUrl,
+  sanitizeBio,
+  sanitizeNotes,
+  sanitizeIndustry,
+  sanitizeCompanySize,
+  sanitizeInterests,
+  sanitizeSource,
+  checkRateLimit,
+} from "@/lib/sanitize";
 
 export async function POST(request: NextRequest) {
   const rawBody = await request.json();
@@ -20,6 +36,16 @@ export async function POST(request: NextRequest) {
   // Make.com scenarios pass source explicitly per scenario type.
   const sourceId = (rawBody.source || "WEB_FORM").toUpperCase().replace(/\s+/g, "_");
   const rawPayload = { ...rawBody };
+
+  // ── Rate limiting by source ──────────────────────────────────────────────
+  const rateLimitKey = `webhook_${sourceId}`;
+  const rateLimit = checkRateLimit(rateLimitKey, 100, 60000); // 100 requests per minute per source
+  if (!rateLimit.allowed) {
+    return NextResponse.json({
+      error: "Rate limit exceeded. Please try again later.",
+      retryAfter: Math.ceil((rateLimit.resetTime - Date.now()) / 1000),
+    }, { status: 429 });
+  }
 
   // ── Normalize: map source-specific fields → canonical LeadFlowX format ───
   const normalized = normalizeLeadData(rawPayload, sourceId);
@@ -31,10 +57,35 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const {
-    name, email, company, phone, title, linkedin, location,
-    companyWebsite, bio, notes, industry, companySize, interests, campaignId,
-  } = normalized;
+  // ── Sanitize all input fields to prevent injection attacks ───────────────
+  const name = sanitizeName(normalized.name || '');
+  const email = sanitizeEmail(normalized.email || '');
+  const company = sanitizeName(normalized.company || '');
+  const phone = normalized.phone ? sanitizePhone(normalized.phone) : null;
+  const title = normalized.title ? sanitizeTitle(normalized.title) : null;
+  const linkedin = normalized.linkedin ? sanitizeLinkedIn(normalized.linkedin) : null;
+  const location = normalized.location ? sanitizeLocation(normalized.location) : null;
+  const companyWebsite = normalized.companyWebsite ? sanitizeUrl(normalized.companyWebsite) : null;
+  const bio = normalized.bio ? sanitizeBio(normalized.bio) : null;
+  const notes = normalized.notes ? sanitizeNotes(normalized.notes) : null;
+  const industry = normalized.industry ? sanitizeIndustry(normalized.industry) : null;
+  const companySize = normalized.companySize ? sanitizeCompanySize(normalized.companySize) : null;
+  const interests = normalized.interests ? sanitizeInterests(normalized.interests) : null;
+  const campaignId = normalized.campaignId ? String(normalized.campaignId).replace(/[^a-zA-Z0-9-]/g, '') : null;
+
+  // ── Validate required fields after sanitization ───────────────────────────
+  if (!email) {
+    return NextResponse.json(
+      { error: "Invalid email address after validation", source: sourceId },
+      { status: 400 },
+    );
+  }
+  if (!name) {
+    return NextResponse.json(
+      { error: "Invalid name after validation", source: sourceId },
+      { status: 400 },
+    );
+  }
 
   // ── Check for existing lead by email (strict dedup) ──────────────────────
   const existing = await prisma.lead.findFirst({ where: { email } });

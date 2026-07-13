@@ -27,6 +27,9 @@ const THROTTLED_TYPES: Record<string, number> = {
   lead_won: 0,               // No throttle - always notify for won leads
   lead_lost: 0,              // No throttle - always notify for lost leads
   threshold_changed: 0,      // No throttle - always notify for threshold changes
+  lead_imported: 0,          // No throttle - always notify for imports
+  duplicate_detected: 60000, // 1 minute - don't spam for duplicates
+  import_warning: 60000,     // 1 minute - don't spam for warnings
 };
 
 // Types that should only have ONE unread notification at a time
@@ -142,7 +145,7 @@ export async function createNotification(input: CreateNotificationInput) {
             title,
             message,
             leadId: leadId || undefined,
-          }).catch((err) => console.error("[Notifications] Telegram error:", err));
+          }, organizationId).catch((err) => console.error("[Notifications] Telegram error:", err));
         }
         return recent; // Return existing notification
       }
@@ -166,7 +169,7 @@ export async function createNotification(input: CreateNotificationInput) {
       title,
       message,
       leadId: leadId || undefined,
-    }).catch((err) => console.error("[Notifications] Telegram error:", err));
+    }, organizationId).catch((err) => console.error("[Notifications] Telegram error:", err));
   }
 
   return notification;

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
 import { DuplicatesModal } from "@/components/ui/DuplicatesModal";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import { useData } from "@/providers/DataProvider";
 
 function truncate(text: string, words: number): string {
   const w = text.split(/\s+/);
@@ -19,9 +20,9 @@ interface Lead {
   id: string;
   name: string;
   email: string;
-  company: string;
+  company?: string;
   source: string;
-  pipelineStage: PipelineStage;
+  pipelineStage: string;
   intentScore: number;
   aiContextSummary?: string;
   aiProcessing: boolean;
@@ -41,20 +42,82 @@ function getInitials(name: string): string {
   return name.split(" ").map((p) => p[0]).join("").toUpperCase().slice(0, 2);
 }
 
-function StageModal({ stage, leads, onClose }: { stage: typeof columns[0]; leads: Lead[]; onClose: () => void }) {
+function StageModal({ stage, leads, onClose, onRefresh }: { stage: typeof columns[0]; leads: Lead[]; onClose: () => void; onRefresh: () => void }) {
   const [search, setSearch] = useState("");
   const [engagingLead, setEngagingLead] = useState<Lead | null>(null);
+  const [deleteLeadId, setDeleteLeadId] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" } | null>(null);
 
   const filtered = leads.filter(
     (l) =>
       l.name.toLowerCase().includes(search.toLowerCase()) ||
-      l.company.toLowerCase().includes(search.toLowerCase()) ||
+      (l.company?.toLowerCase() || "").includes(search.toLowerCase()) ||
       l.email.toLowerCase().includes(search.toLowerCase())
   );
+
+  const handleDeleteLead = async () => {
+    if (!deleteLeadId) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(`/api/leads/${deleteLeadId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete");
+      setToast({ message: "Lead deleted", icon: "delete", variant: "success" });
+      setShowDeleteConfirm(false);
+      setDeleteLeadId(null);
+      onRefresh();
+    } catch {
+      setToast({ message: "Failed to delete lead", icon: "error", variant: "info" });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
+      
+      {/* Delete Confirmation Modal */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => !isDeleting && setShowDeleteConfirm(false)} />
+          <div className="relative glass-card w-full max-w-sm p-5 mx-4 border-border-subtle shadow-2xl animate-scale-in">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-red-500/15 flex items-center justify-center shrink-0 text-red-400">
+                <span className="material-symbols-outlined">delete</span>
+              </div>
+              <div className="flex-1">
+                <h3 className="font-semibold text-sm mb-1">Delete Lead</h3>
+                <p className="text-xs text-text-secondary">Are you sure you want to delete this lead? This action cannot be undone.</p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <Button variant="secondary" size="sm" onClick={() => setShowDeleteConfirm(false)} disabled={isDeleting}>Cancel</Button>
+              <button
+                type="button"
+                onClick={handleDeleteLead}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-1.5 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer px-3 py-1.5 text-xs bg-red-500 text-white hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? (
+                  <>
+                    <div className="w-3 h-3 border border-white/50 border-t-white rounded-full animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined text-sm">delete_forever</span>
+                    Delete
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
       <div className="relative bg-surface-container w-full sm:max-w-lg sm:rounded-xl rounded-t-xl border border-border-subtle shadow-2xl flex flex-col max-h-[85vh] animate-slide-up">
         {/* Header */}
         <div className={`border-t-2 ${stage.color} p-4 pb-3 rounded-t-xl`}>
@@ -85,36 +148,58 @@ function StageModal({ stage, leads, onClose }: { stage: typeof columns[0]; leads
         </div>
 
         {/* Lead list */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2 sm:space-y-3">
           {filtered.length === 0 ? (
             <p className="text-center text-sm text-text-secondary py-8">
               {search ? "No leads match your search" : "No leads in this stage"}
             </p>
           ) : (
             filtered.map((lead) => (
-              <Link
+              <div
                 key={lead.id}
-                href={`/leads/${lead.id}`}
-                className="block glass-card p-3 hover:bg-surface-container-high/50 transition-all"
+                className="glass-card p-2.5 sm:p-3 transition-all group relative cursor-pointer hover:border-primary/30 hover:bg-primary/5 hover:shadow-md hover:shadow-primary/10 active:scale-[0.98]"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-xs font-semibold shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface-container-highest flex items-center justify-center text-text-secondary text-[10px] sm:text-xs font-semibold shrink-0">
                     {getInitials(lead.name)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate">{lead.name}</p>
-                    <p className="text-xs text-text-secondary truncate">{lead.company}</p>
+                    <p className="text-xs sm:text-sm font-semibold truncate">{lead.name}</p>
+                    <p className="text-[10px] sm:text-xs text-text-secondary truncate">{lead.company}</p>
                   </div>
                   {lead.intentScore > 0 && (
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary-light shrink-0">
+                    <span className="text-[10px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-tertiary/15 text-tertiary-light shrink-0">
                       {lead.intentScore}
                     </span>
                   )}
+                  {/* Action buttons - always visible */}
+                  <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                    <Link
+                      href={`/leads/${lead.id}`}
+                      className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors text-[10px] sm:text-xs font-medium"
+                      title="View lead details"
+                    >
+                      <span className="material-symbols-outlined text-xs sm:text-sm">visibility</span>
+                      <span className="hidden sm:inline">View</span>
+                    </Link>
+                    <button
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setDeleteLeadId(lead.id);
+                        setShowDeleteConfirm(true);
+                      }}
+                      className="p-1 sm:p-1.5 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition-colors"
+                      title="Delete lead"
+                    >
+                      <span className="material-symbols-outlined text-xs sm:text-sm">delete</span>
+                    </button>
+                  </div>
                 </div>
                 {lead.aiContextSummary && (
-                  <p className="text-xs text-secondary-light/80 mt-2 line-clamp-2">{truncate(lead.aiContextSummary, 12)}</p>
+                  <p className="text-[10px] sm:text-xs text-secondary-light/80 mt-1.5 sm:mt-2 line-clamp-2 pl-10 sm:pl-11">{truncate(lead.aiContextSummary, 12)}</p>
                 )}
-              </Link>
+              </div>
             ))
           )}
         </div>
@@ -209,8 +294,9 @@ function PipelineContent() {
   const searchParams = useSearchParams();
   const showDuplicatesParam = searchParams.get("showDuplicates");
   
-  const [leads, setLeads] = useState<Lead[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Use global DataProvider
+  const { leads, loading, refreshLeads, removeLead } = useData();
+  
   const [openStage, setOpenStage] = useState<PipelineStage | null>(null);
   const [closedView, setClosedView] = useState<"won" | "lost" | null>(null);
   const [showDuplicates, setShowDuplicates] = useState(false);
@@ -226,20 +312,6 @@ function PipelineContent() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
-
-  const fetchLeads = useCallback(async () => {
-    try {
-      const res = await fetch("/api/leads");
-      if (!res.ok) throw new Error(`Failed: ${res.status}`);
-      setLeads(await res.json());
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { fetchLeads(); }, [fetchLeads]);
 
   useEffect(() => {
     if (showDuplicates) {
@@ -348,6 +420,7 @@ function PipelineContent() {
           stage={columns.find((c) => c.stage === openStage)!}
           leads={leads.filter((l) => l.pipelineStage === openStage)}
           onClose={() => setOpenStage(null)}
+          onRefresh={() => refreshLeads(true)}
         />
       )}
 
@@ -386,7 +459,7 @@ function PipelineContent() {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ pipelineStage: "INBOUND" }),
-            }).then(() => fetchLeads());
+            }).then(() => refreshLeads(true));
           }}
         />
       )}
@@ -444,6 +517,9 @@ function ClosedLeadsModal({
   onReopen: (leadId: string) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [reopeningId, setReopeningId] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" } | null>(null);
+  
   const filtered = leads.filter(
     (l) =>
       l.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -452,10 +528,23 @@ function ClosedLeadsModal({
   );
 
   const isWon = type === "won";
+  
+  const handleReopen = async (leadId: string) => {
+    setReopeningId(leadId);
+    try {
+      await onReopen(leadId);
+      setToast({ message: "Lead reopened successfully", icon: "check_circle", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to reopen lead", icon: "error", variant: "info" });
+    } finally {
+      setReopeningId(null);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
       <div className="relative bg-surface-container w-full sm:max-w-lg sm:rounded-xl rounded-t-xl border border-border-subtle shadow-2xl flex flex-col max-h-[85vh] animate-slide-up">
         {/* Header */}
         <div className={`p-4 pb-3 rounded-t-xl border-b border-border-subtle ${isWon ? "border-t-2 border-t-emerald-400" : "border-t-2 border-t-red-400"}`}>
@@ -513,12 +602,23 @@ function ClosedLeadsModal({
                 <button
                   onClick={(e) => {
                     e.preventDefault();
-                    onReopen(lead.id);
+                    handleReopen(lead.id);
                   }}
-                  className="shrink-0 ml-2 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-primary/15 text-primary-light border border-primary/30 hover:bg-primary/25 transition-colors opacity-0 group-hover:opacity-100"
+                  disabled={reopeningId === lead.id}
+                  className="shrink-0 ml-2 px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-primary/15 text-primary-light border border-primary/30 hover:bg-primary/25 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
                   title="Move back to pipeline"
                 >
-                  Reopen
+                  {reopeningId === lead.id ? (
+                    <>
+                      <div className="w-3 h-3 border border-primary-light/50 border-t-primary-light rounded-full animate-spin" />
+                      <span>Opening...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-xs">reopen</span>
+                      <span>Reopen</span>
+                    </>
+                  )}
                 </button>
               </Link>
             ))

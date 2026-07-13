@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import { createNotification } from "@/lib/notifications";
 
 export async function GET(
   _request: NextRequest,
@@ -98,6 +99,27 @@ export async function PUT(
         leadId: id,
       },
     });
+
+    // Create notification if pipeline stage changed to WON or LOST
+    if (updateData.pipelineStage && updateData.pipelineStage !== existing.pipelineStage) {
+      if (updateData.pipelineStage === "WON") {
+        await createNotification({
+          type: "lead_won",
+          title: "🎉 Lead Won!",
+          message: `${lead.name} from ${lead.company || "Unknown Company"} has been marked as WON.`,
+          leadId: id,
+          organizationId: auth.organizationId,
+        });
+      } else if (updateData.pipelineStage === "LOST") {
+        await createNotification({
+          type: "lead_lost",
+          title: "Lead Lost",
+          message: `${lead.name} from ${lead.company || "Unknown Company"} has been marked as LOST.`,
+          leadId: id,
+          organizationId: auth.organizationId,
+        });
+      }
+    }
 
     return NextResponse.json(serializeLead(lead));
   } catch (error: any) {

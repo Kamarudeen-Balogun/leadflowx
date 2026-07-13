@@ -4,6 +4,7 @@ import { AppChrome } from "@/components/layout/AppChrome";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
+import { DataProvider } from "@/providers/DataProvider";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -78,9 +79,11 @@ export default function RootLayout({
         <LoadingScreen />
         <ThemeProvider />
         <ToastProvider>
-          <AppChrome>
-            {children}
-          </AppChrome>
+          <DataProvider>
+            <AppChrome>
+              {children}
+            </AppChrome>
+          </DataProvider>
         </ToastProvider>
       </body>
     </html>

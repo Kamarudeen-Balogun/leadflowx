@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import {
+  sanitizeEmail,
+  sanitizeName,
+  sanitizePhone,
+  sanitizeTitle,
+  sanitizeLocation,
+  sanitizeLinkedIn,
+  sanitizeSource,
+  sanitizeString,
+  checkRateLimit,
+} from "@/lib/sanitize";
 
 // Credit costs for different actions
 const CREDIT_COSTS = {
@@ -127,19 +138,31 @@ export async function GET(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Rate limiting
+  const rateLimitKey = `leads_get_${auth.organizationId}`;
+  const rateLimit = checkRateLimit(rateLimitKey, 100, 60000); // 100 requests per minute
+  if (!rateLimit.allowed) {
+    return NextResponse.json({
+      error: "Rate limit exceeded. Please try again later.",
+      retryAfter: Math.ceil((rateLimit.resetTime - Date.now()) / 1000),
+    }, { status: 429 });
+  }
+
   const { searchParams } = new URL(request.url);
-  const stage = searchParams.get("stage");
-  const search = searchParams.get("search");
-  const limit = parseInt(searchParams.get("limit") || "50");
+  const stage = searchParams.get("stage") ? sanitizeString(searchParams.get("stage")!) : null;
+  const search = searchParams.get("search") ? sanitizeString(searchParams.get("search")!) : null;
+  const limit = Math.min(parseInt(searchParams.get("limit") || "50"), 100); // Cap at 100
 
   const where: any = { organizationId: auth.organizationId };
 
-  if (stage) where.pipelineStage = stage.toUpperCase();
+  if (stage) where.pipelineStage = stage.toUpperCase().replace(/[^A-Z_]/g, '');
   if (search) {
+    // Sanitize search input to prevent injection
+    const sanitizedSearch = search.replace(/[^\w\s@.-]/g, '');
     where.OR = [
-      { name: { contains: search, mode: "insensitive" } },
-      { email: { contains: search, mode: "insensitive" } },
-      { company: { contains: search, mode: "insensitive" } },
+      { name: { contains: sanitizedSearch, mode: "insensitive" } },
+      { email: { contains: sanitizedSearch, mode: "insensitive" } },
+      { company: { contains: sanitizedSearch, mode: "insensitive" } },
     ];
   }
 
@@ -167,11 +190,40 @@ export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Rate limiting
+  const rateLimitKey = `leads_post_${auth.organizationId}`;
+  const rateLimit = checkRateLimit(rateLimitKey, 50, 60000); // 50 creates per minute
+  if (!rateLimit.allowed) {
+    return NextResponse.json({
+      error: "Rate limit exceeded. Please try again later.",
+      retryAfter: Math.ceil((rateLimit.resetTime - Date.now()) / 1000),
+    }, { status: 429 });
+  }
+
   const body = await request.json();
+
+  // ── Sanitize all input fields ─────────────────────────────────────────────
+  const name = sanitizeName(body.name || '');
+  const email = sanitizeEmail(body.email || '');
+  const phone = body.phone ? sanitizePhone(body.phone) : null;
+  const title = body.title ? sanitizeTitle(body.title) : null;
+  const company = body.company ? sanitizeName(body.company) : null;
+  const location = body.location ? sanitizeLocation(body.location) : null;
+  const linkedin = body.linkedin ? sanitizeLinkedIn(body.linkedin) : null;
+  const source = sanitizeSource(body.source || 'WEB_FORM');
+  const pipelineStage = sanitizeString(body.pipelineStage || 'INBOUND').toUpperCase().replace(/[^A-Z_]/g, '') || 'INBOUND';
+
+  // ── Validate required fields ───────────────────────────────────────────────
+  if (!email) {
+    return NextResponse.json({ error: "Valid email is required" }, { status: 400 });
+  }
+  if (!name) {
+    return NextResponse.json({ error: "Valid name is required" }, { status: 400 });
+  }
 
   // Consume credits for creating a lead
   try {
-    const result = await consumeCredits(auth.organizationId, 'CREATE_LEAD', `Created lead: ${body.name || body.email}`);
+    const result = await consumeCredits(auth.organizationId, 'CREATE_LEAD', `Created lead: ${name || email}`);
     if (!result.success) {
       console.warn('Credit consumption failed:', result.message);
     }
@@ -181,15 +233,15 @@ export async function POST(request: NextRequest) {
 
   const lead = await prisma.lead.create({
     data: {
-      name: body.name,
-      email: body.email,
-      phone: body.phone,
-      title: body.title,
-      company: body.company,
-      location: body.location,
-      linkedin: body.linkedin,
-      source: body.source || "WEB_FORM",
-      pipelineStage: body.pipelineStage || "INBOUND",
+      name,
+      email,
+      phone,
+      title,
+      company,
+      location,
+      linkedin,
+      source: source as any,
+      pipelineStage: pipelineStage as any,
       organizationId: auth.organizationId,
     },
   });
