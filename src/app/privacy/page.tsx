@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
 export default function PrivacyPolicyPage() {
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
-    const isDark = saved ? saved === 'dark' : true;
+    const isDark = saved ? saved === 'dark' : false; // Default to light theme
     setDark(isDark);
     document.documentElement.classList.toggle('light', !isDark);
   }, []);

@@ -51,6 +51,37 @@ async function dismissOnboardingTour(page) {
 }
 
 /**
+ * Set light theme for consistent screenshots
+ */
+async function setLightTheme(page) {
+  await page.evaluate(() => {
+    localStorage.setItem('theme', 'light');
+    document.documentElement.classList.add('light');
+  });
+}
+
+/**
+ * Hide tooltips and hover states for cleaner screenshots
+ */
+async function hideTooltipsAndHoverStates(page) {
+  await page.evaluate(() => {
+    // Hide all tooltips
+    const tooltips = document.querySelectorAll('[role="tooltip"], .tooltip, [data-tooltip]');
+    tooltips.forEach(el => el.remove());
+    
+    // Remove hover states by adding a style
+    const style = document.createElement('style');
+    style.id = 'screenshot-no-hover';
+    style.textContent = `
+      *:hover { transform: none !important; box-shadow: none !important; }
+      [role="tooltip"], .tooltip, [data-tooltip] { display: none !important; }
+      .MuiTooltip-popper, [data-radix-tooltip], [data-state="delayed-open"] { display: none !important; }
+    `;
+    document.head.appendChild(style);
+  });
+}
+
+/**
  * Wait for page to be fully loaded and stable
  */
 async function waitForPageReady(page, timeout = 10000) {
@@ -74,8 +105,14 @@ async function captureScreenshot(page, pageInfo, viewportType, outputDir, fullPa
     // Navigate to the page first
     await page.goto(`${BASE_URL}${pageInfo.path}`);
     
+    // Set light theme for consistent screenshots
+    await setLightTheme(page);
+    
     // Dismiss onboarding tour before capturing
     await dismissOnboardingTour(page);
+    
+    // Hide tooltips and hover states
+    await hideTooltipsAndHoverStates(page);
     
     // Wait for page to be ready
     await waitForPageReady(page);
