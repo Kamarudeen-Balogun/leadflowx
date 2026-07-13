@@ -118,6 +118,13 @@ async function runWebScraper(organizationId?: string) {
 
   for (const lead of leads) {
     try {
+      // Create ProcessQueue entry for tracking
+      await prisma.processQueue.upsert({
+        where: { leadId: lead.id },
+        create: { leadId: lead.id, status: "processing" },
+        update: { status: "processing", startedAt: new Date(), attempts: { increment: 1 } },
+      });
+
       await prisma.agentAction.create({
         data: { agentType: "WEB_SCRAPER", action: "ENRICHMENT", status: "RUNNING", leadId: lead.id },
       });
@@ -140,6 +147,12 @@ async function runWebScraper(organizationId?: string) {
         },
       });
 
+      // Update ProcessQueue to done
+      await prisma.processQueue.update({
+        where: { leadId: lead.id },
+        data: { status: "done", completedAt: new Date() },
+      });
+
       await prisma.agentAction.update({
         where: { id: (await prisma.agentAction.findFirst({ where: { leadId: lead.id, agentType: "WEB_SCRAPER", status: "RUNNING" } }))!.id },
         data: { status: "COMPLETED", output: JSON.stringify(enrichment), completedAt: new Date() },
@@ -152,6 +165,11 @@ async function runWebScraper(organizationId?: string) {
       results.push({ leadId: lead.id, name: lead.name, status: "enriched" });
     } catch (err: any) {
       console.error(`[AgentRun] Failed to process lead`);
+      // Update ProcessQueue to failed
+      await prisma.processQueue.update({
+        where: { leadId: lead.id },
+        data: { status: "failed", lastError: err.message },
+      }).catch(() => {});
       results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
     }
   }
@@ -169,6 +187,13 @@ async function runIntentScorer(organizationId?: string) {
 
   for (const lead of leads) {
     try {
+      // Create ProcessQueue entry for tracking
+      await prisma.processQueue.upsert({
+        where: { leadId: lead.id },
+        create: { leadId: lead.id, status: "processing" },
+        update: { status: "processing", startedAt: new Date(), attempts: { increment: 1 } },
+      });
+
       const scoring = await scoreIntent({
         name: lead.name,
         company: lead.company || "Unknown",
@@ -185,6 +210,12 @@ async function runIntentScorer(organizationId?: string) {
         data: { intentScore: scoring.score, pipelineStage: newStage },
       });
 
+      // Update ProcessQueue to done
+      await prisma.processQueue.update({
+        where: { leadId: lead.id },
+        data: { status: "done", completedAt: new Date() },
+      });
+
       await prisma.agentAction.create({
         data: {
           agentType: "INTENT_SCORER", action: "INTENT_SCORING", status: "COMPLETED",
@@ -199,6 +230,11 @@ async function runIntentScorer(organizationId?: string) {
       results.push({ leadId: lead.id, name: lead.name, score: scoring.score, stage: newStage });
     } catch (err: any) {
       console.error(`[AgentRun] Failed to process lead`);
+      // Update ProcessQueue to failed
+      await prisma.processQueue.update({
+        where: { leadId: lead.id },
+        data: { status: "failed", lastError: err.message },
+      }).catch(() => {});
       results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
     }
   }
@@ -217,6 +253,13 @@ async function runOutreachDrafter(organizationId?: string) {
 
   for (const lead of leads) {
     try {
+      // Create ProcessQueue entry for tracking
+      await prisma.processQueue.upsert({
+        where: { leadId: lead.id },
+        create: { leadId: lead.id, status: "processing" },
+        update: { status: "processing", startedAt: new Date(), attempts: { increment: 1 } },
+      });
+
       const draft = await draftOutreach({
         name: lead.name,
         company: lead.company || "Unknown",
@@ -228,6 +271,12 @@ async function runOutreachDrafter(organizationId?: string) {
       await prisma.lead.update({
         where: { id: lead.id },
         data: { outreachSubject: draft.subject, outreachBody: draft.body, outreachConfidence: draft.confidence },
+      });
+
+      // Update ProcessQueue to done
+      await prisma.processQueue.update({
+        where: { leadId: lead.id },
+        data: { status: "done", completedAt: new Date() },
       });
 
       await prisma.agentAction.create({
@@ -244,6 +293,11 @@ async function runOutreachDrafter(organizationId?: string) {
       results.push({ leadId: lead.id, name: lead.name, confidence: draft.confidence });
     } catch (err: any) {
       console.error(`[AgentRun] Failed to process lead`);
+      // Update ProcessQueue to failed
+      await prisma.processQueue.update({
+        where: { leadId: lead.id },
+        data: { status: "failed", lastError: err.message },
+      }).catch(() => {});
       results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
     }
   }

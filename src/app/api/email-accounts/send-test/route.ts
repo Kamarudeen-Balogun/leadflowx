@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
       const result = await sendViaGmailApi(
         account.id,
         toEmail,
-        "LeadFlowX — Test Email",
+        "LeadFlowX - Test Email",
         html,
         account.email,
       );

@@ -23,6 +23,7 @@ const protectedPages = [
   { name: '05-email-setup', path: '/email-setup' },
   { name: '06-settings', path: '/settings' },
   { name: '07-leads', path: '/leads' },
+  { name: '08-subscription', path: '/settings/subscription' },
 ];
 
 // Public pages (no auth required)
@@ -34,6 +35,20 @@ const publicPages = [
   { name: 'terms', path: '/terms' },
   { name: 'cookies', path: '/cookies' },
 ];
+
+/**
+ * Dismiss onboarding tour by setting localStorage
+ */
+async function dismissOnboardingTour(page) {
+  await page.evaluate(() => {
+    // Set all tour seen flags to prevent onboarding overlay
+    localStorage.setItem('leadflowx-tour-seen', 'true');
+    localStorage.setItem('agents-tour-seen', 'true');
+    localStorage.setItem('workflows-tour-seen', 'true');
+    localStorage.setItem('settings-tour-seen', 'true');
+    localStorage.setItem('subscription-tour-seen', 'true');
+  });
+}
 
 /**
  * Wait for page to be fully loaded and stable
@@ -56,7 +71,13 @@ async function captureScreenshot(page, pageInfo, viewportType, outputDir, fullPa
   console.log(`  Capturing: ${pageInfo.name} (${pageInfo.path}) [${suffix}]`);
   
   try {
+    // Navigate to the page first
     await page.goto(`${BASE_URL}${pageInfo.path}`);
+    
+    // Dismiss onboarding tour before capturing
+    await dismissOnboardingTour(page);
+    
+    // Wait for page to be ready
     await waitForPageReady(page);
     
     const screenshotPath = path.join(outputDir, `${pageInfo.name}-${suffix}.png`);
@@ -197,22 +218,27 @@ async function main() {
     console.log('🖥️  DESKTOP VIEW (1920x1080)');
     console.log('='.repeat(60));
 
+    // Public pages - use unauthenticated context for login/signup pages
+    console.log('\n--- Public Pages (without auth) ---');
+    const publicDesktopContext = await browser.newContext({
+      viewport: DESKTOP_VIEWPORT,
+    });
+    const publicDesktopPage = await publicDesktopContext.newPage();
+    for (const pg of publicPages) {
+      await captureScreenshot(publicDesktopPage, pg, 'desktop', OUTPUT_DIR, true);
+    }
+    await publicDesktopContext.close();
+
+    // Protected pages - use authenticated context
+    console.log('\n--- Protected Pages (with auth) ---');
     const desktopContext = await browser.newContext({
       viewport: DESKTOP_VIEWPORT,
       storageState: fs.existsSync(AUTH_FILE) ? AUTH_FILE : undefined,
     });
     const desktopPage = await desktopContext.newPage();
-
-    console.log('\n--- Public Pages ---');
-    for (const pg of publicPages) {
-      await captureScreenshot(desktopPage, pg, 'desktop', OUTPUT_DIR, true);
-    }
-
-    console.log('\n--- Protected Pages (with auth) ---');
     for (const pg of protectedPages) {
       await captureScreenshot(desktopPage, pg, 'desktop', OUTPUT_DIR, true);
     }
-
     await desktopContext.close();
 
     // =====================
@@ -222,22 +248,27 @@ async function main() {
     console.log('📱 MOBILE VIEW (375x812 - iPhone X)');
     console.log('='.repeat(60));
 
+    // Public pages - use unauthenticated context for login/signup pages
+    console.log('\n--- Public Pages (without auth) ---');
+    const publicMobileContext = await browser.newContext({
+      viewport: MOBILE_VIEWPORT,
+    });
+    const publicMobilePage = await publicMobileContext.newPage();
+    for (const pg of publicPages) {
+      await captureScreenshot(publicMobilePage, pg, 'mobile', OUTPUT_DIR, true);
+    }
+    await publicMobileContext.close();
+
+    // Protected pages - use authenticated context
+    console.log('\n--- Protected Pages (with auth) ---');
     const mobileContext = await browser.newContext({
       viewport: MOBILE_VIEWPORT,
       storageState: fs.existsSync(AUTH_FILE) ? AUTH_FILE : undefined,
     });
     const mobilePage = await mobileContext.newPage();
-
-    console.log('\n--- Public Pages ---');
-    for (const pg of publicPages) {
-      await captureScreenshot(mobilePage, pg, 'mobile', OUTPUT_DIR, true);
-    }
-
-    console.log('\n--- Protected Pages (with auth) ---');
     for (const pg of protectedPages) {
       await captureScreenshot(mobilePage, pg, 'mobile', OUTPUT_DIR, true);
     }
-
     await mobileContext.close();
 
   } catch (error) {
