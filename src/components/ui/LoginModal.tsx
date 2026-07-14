@@ -27,12 +27,12 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
 
   const handleGoogleLogin = async () => {
     try {
-      const res = await fetch('/api/auth/gmail/connect');
+      const res = await fetch('/api/auth/google/signin');
       if (!res.ok) throw new Error('Failed to get auth URL');
       const data = await res.json();
       window.location.assign(data.authUrl);
     } catch (err: any) {
-      setShowToast({ message: err.message || 'Failed to connect with Google', variant: "info", icon: "error" });
+      setShowToast({ message: err.message || 'Failed to sign in with Google', variant: "info", icon: "error" });
     }
   };
 

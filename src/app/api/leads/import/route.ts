@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
+import { triggerEnrichment } from "@/lib/make-webhooks";
 import {
   sanitizeEmail,
   sanitizeName,
@@ -725,6 +727,7 @@ export async function POST(request: NextRequest) {
             interests: leadData.interests || null,
             source: source as any,
             pipelineStage: 'INBOUND',
+            aiProcessing: true, // Mark as processing for AI queue
             organizationId: auth.organizationId,
           },
         });
@@ -734,6 +737,16 @@ export async function POST(request: NextRequest) {
           data: {
             type: "LEAD_CREATED",
             title: `Lead imported: ${lead.name}`,
+            leadId: lead.id,
+          },
+        });
+
+        // Create AgentAction for tracking
+        await prisma.agentAction.create({
+          data: {
+            agentType: "WEB_SCRAPER",
+            action: "ENRICHMENT_TRIGGERED",
+            status: "PENDING",
             leadId: lead.id,
           },
         });
@@ -830,6 +843,53 @@ export async function POST(request: NextRequest) {
         },
         sendTelegram: false,
       });
+    }
+
+    // ── AI Processing Queue Integration ─────────────────────────────────────────
+    // Enqueue newly created leads for AI processing (enrichment, scoring, outreach)
+    if (created.length > 0) {
+      // Enqueue each new lead for AI processing
+      for (const lead of created) {
+        try {
+          await enqueueLead(lead.id, 5); // Default priority for imported leads
+        } catch (enqueueError) {
+          console.error(`[Import] Failed to enqueue lead ${lead.id}:`, enqueueError);
+        }
+      }
+
+      // Trigger queue processing if auto-process is enabled
+      getAutoProcess().then((autoOn) => {
+        if (autoOn) {
+          processQueue(auth.organizationId).catch((err) =>
+            console.error(`[Import] Auto-process failed:`, err.message),
+          );
+        }
+      }).catch(() => {});
+
+      // Trigger Make.com enrichment for each new lead (external fallback)
+      for (const lead of created) {
+        triggerEnrichment({
+          leadId: lead.id,
+          name: lead.name,
+          company: lead.company || undefined,
+          email: lead.email,
+          title: lead.title || undefined,
+          linkedin: lead.linkedin || undefined,
+        }).catch((err) =>
+          console.error(`[Import] Make.com enrichment trigger failed for ${lead.id}:`, err),
+        );
+      }
+    }
+
+    // Re-enqueue updated leads in case new data triggers re-processing
+    if (updated.length > 0) {
+      for (const u of updated) {
+        try {
+          await enqueueLead(u.id, 5);
+        } catch (enqueueError) {
+          console.error(`[Import] Failed to re-enqueue updated lead ${u.id}:`, enqueueError);
+        }
+      }
     }
 
     return NextResponse.json({

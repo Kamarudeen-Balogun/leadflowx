@@ -90,16 +90,13 @@ export default function SignupPage() {
     setError('');
     setGoogleLoading(true);
     
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-
-    if (error) {
-      setError(error.message);
+    try {
+      const res = await fetch('/api/auth/google/signin?mode=signup');
+      if (!res.ok) throw new Error('Failed to get auth URL');
+      const data = await res.json();
+      window.location.assign(data.authUrl);
+    } catch (err: any) {
+      setError(err.message || 'Failed to sign up with Google');
       setGoogleLoading(false);
     }
   };
