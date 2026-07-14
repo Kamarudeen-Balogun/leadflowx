@@ -13,6 +13,140 @@ import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
 import { toggleTheme } from "@/components/ui/ThemeProvider";
 
+// ── Interactive Slider Component with Tooltip ────────────────────────────────────
+
+function InteractiveSlider({
+  label,
+  description,
+  value,
+  min,
+  max,
+  onChange,
+  color = "secondary",
+  suffix = "",
+}: {
+  label: string;
+  description: string;
+  value: number;
+  min: number;
+  max: number;
+  onChange: (value: number) => void;
+  color?: "secondary" | "tertiary" | "primary";
+  suffix?: string;
+}) {
+  const [hoverValue, setHoverValue] = useState<number | null>(null);
+  const [hoverPosition, setHoverPosition] = useState<number>(0);
+  const [sliderRefState, setSliderRefState] = useState<HTMLDivElement | null>(null);
+
+  const colorClasses = {
+    secondary: "accent-secondary text-secondary-light",
+    tertiary: "accent-tertiary text-tertiary",
+    primary: "accent-primary text-primary",
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!sliderRefState) return;
+    const rect = sliderRefState.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const percentage = Math.max(0, Math.min(1, x / rect.width));
+    const calculatedValue = Math.round(min + percentage * (max - min));
+    setHoverValue(calculatedValue);
+    setHoverPosition(x);
+  };
+
+  const handleMouseLeave = () => {
+    setHoverValue(null);
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!sliderRefState) return;
+    const rect = sliderRefState.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const percentage = Math.max(0, Math.min(1, x / rect.width));
+    const calculatedValue = Math.round(min + percentage * (max - min));
+    onChange(calculatedValue);
+  };
+
+  // Calculate tick marks
+  const tickCount = 5;
+  const ticks = [];
+  for (let i = 0; i <= tickCount; i++) {
+    const tickValue = Math.round(min + (i / tickCount) * (max - min));
+    ticks.push(tickValue);
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <div>
+          <p className="text-sm font-medium">{label}</p>
+          <p className="text-xs text-text-secondary">{description}</p>
+        </div>
+        <span className={`text-sm font-bold ${colorClasses[color]}`}>{value}{suffix}</span>
+      </div>
+      <div 
+        ref={setSliderRefState}
+        className="relative"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        onClick={handleClick}
+      >
+        {/* Hover tooltip */}
+        {hoverValue !== null && (
+          <div 
+            className="absolute -top-8 transform -translate-x-1/2 pointer-events-none z-10"
+            style={{ left: `${hoverPosition}px` }}
+          >
+            <div className="px-2 py-1 rounded bg-surface-container-high border border-border-subtle shadow-lg">
+              <span className={`text-xs font-bold ${colorClasses[color]}`}>{hoverValue}{suffix}</span>
+            </div>
+          </div>
+        )}
+        
+        {/* Slider track background with click area */}
+        <div className="relative h-6 flex items-center cursor-pointer">
+          {/* Track background */}
+          <div className="absolute inset-x-0 h-1.5 bg-surface-container-highest rounded-full" />
+          
+          {/* Filled track */}
+          <div 
+            className="absolute left-0 h-1.5 bg-current rounded-full transition-all"
+            style={{ 
+              width: `${((value - min) / (max - min)) * 100}%`,
+              color: color === 'secondary' ? 'var(--color-secondary)' : color === 'tertiary' ? 'var(--color-tertiary)' : 'var(--color-primary)'
+            }}
+          />
+          
+          {/* Thumb */}
+          <div 
+            className="absolute w-4 h-4 bg-white rounded-full shadow-md border-2 transition-all cursor-grab active:cursor-grabbing"
+            style={{ 
+              left: `calc(${((value - min) / (max - min)) * 100}% - 8px)`,
+              borderColor: color === 'secondary' ? 'var(--color-secondary)' : color === 'tertiary' ? 'var(--color-tertiary)' : 'var(--color-primary)'
+            }}
+          />
+        </div>
+        
+        {/* Tick marks */}
+        <div className="flex justify-between mt-1 px-0.5">
+          {ticks.map((tick, i) => (
+            <button
+              key={i}
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange(tick);
+              }}
+              className={`text-[10px] transition-colors hover:font-bold ${tick === value ? 'font-bold' : 'text-text-secondary/60'}`}
+            >
+              {tick}{suffix}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Auto Save Indicator Component ────────────────────────────────────────────
 
 function AutoSaveIndicator({ autoSaving }: { autoSaving: boolean }) {
@@ -1863,58 +1997,35 @@ function SettingsContent() {
                  <span className="material-symbols-outlined text-tertiary text-lg">flag</span>
                  KPI Targets
                </h2>
-               <div className="space-y-4">
-                 <div>
-                   <div className="flex items-center justify-between mb-2">
-                     <div>
-                       <p className="text-sm font-medium">Intent Score Threshold</p>
-                       <p className="text-xs text-text-secondary">Minimum score to flag as high-intent</p>
-                     </div>
-                     <span className="text-sm font-bold text-secondary-light">{settings.intentThreshold}</span>
-                   </div>
-                   <input
-                     type="range"
-                     min={50}
-                     max={95}
-                     value={settings.intentThreshold}
-                     onChange={(e) => update("intentThreshold", Number(e.target.value))}
-                     className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
-                   />
-                 </div>
-                 <div>
-                   <div className="flex items-center justify-between mb-2">
-                     <div>
-                       <p className="text-sm font-medium">High-Intent Leads Target</p>
-                       <p className="text-xs text-text-secondary">Goal for high-intent prospects in your pipeline</p>
-                     </div>
-                     <span className="text-sm font-bold text-tertiary">{settings.highIntentTarget}</span>
-                   </div>
-                   <input
-                     type="range"
-                     min={1}
-                     max={100}
-                     value={settings.highIntentTarget}
-                     onChange={(e) => update("highIntentTarget", Number(e.target.value))}
-                     className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-tertiary"
-                   />
-                 </div>
-                 <div>
-                   <div className="flex items-center justify-between mb-2">
-                     <div>
-                       <p className="text-sm font-medium">Enrichment Rate Target</p>
-                       <p className="text-xs text-text-secondary">Goal percentage for AI-enriched leads</p>
-                     </div>
-                     <span className="text-sm font-bold text-secondary-light">{settings.enrichmentRateTarget}%</span>
-                   </div>
-                   <input
-                     type="range"
-                     min={50}
-                     max={100}
-                     value={settings.enrichmentRateTarget}
-                     onChange={(e) => update("enrichmentRateTarget", Number(e.target.value))}
-                     className="w-full h-1.5 bg-surface-container-highest rounded-full appearance-none cursor-pointer accent-secondary"
-                   />
-                 </div>
+               <div className="space-y-6">
+                 <InteractiveSlider
+                   label="Intent Score Threshold"
+                   description="Minimum score to flag as high-intent"
+                   value={settings.intentThreshold}
+                   min={50}
+                   max={95}
+                   onChange={(v) => update("intentThreshold", v)}
+                   color="secondary"
+                 />
+                 <InteractiveSlider
+                   label="High-Intent Leads Target"
+                   description="Goal for high-intent prospects in your pipeline"
+                   value={settings.highIntentTarget}
+                   min={1}
+                   max={100}
+                   onChange={(v) => update("highIntentTarget", v)}
+                   color="tertiary"
+                 />
+                 <InteractiveSlider
+                   label="Enrichment Rate Target"
+                   description="Goal percentage for AI-enriched leads"
+                   value={settings.enrichmentRateTarget}
+                   min={50}
+                   max={100}
+                   onChange={(v) => update("enrichmentRateTarget", v)}
+                   color="secondary"
+                   suffix="%"
+                 />
                </div>
              </GlassCard>
 
