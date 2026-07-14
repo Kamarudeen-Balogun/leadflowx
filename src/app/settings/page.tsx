@@ -127,19 +127,13 @@ function InteractiveSlider({
           />
         </div>
         
-        {/* Tick marks */}
+        {/* Visual tick marks (no numbers) */}
         <div className="flex justify-between mt-1 px-0.5">
-          {ticks.map((tick, i) => (
-            <button
+          {ticks.map((_, i) => (
+            <div
               key={i}
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange(tick);
-              }}
-              className={`text-[10px] transition-colors hover:font-bold ${tick === value ? 'font-bold' : 'text-text-secondary/60'}`}
-            >
-              {tick}{suffix}
-            </button>
+              className="w-0.5 h-1 bg-surface-container-highest rounded-full"
+            />
           ))}
         </div>
       </div>
