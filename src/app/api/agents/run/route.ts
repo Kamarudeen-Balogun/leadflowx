@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
+import { processQueue, getQueueStatus } from "@/lib/queue-processor";
 import { PipelineStage } from "@prisma/client";
 
 const VALID_AGENT_TYPES = ["WEB_SCRAPER", "INTENT_SCORER", "OUTREACH_DRAFTER"];
@@ -109,6 +110,38 @@ export async function triggerAgentsForLead(leadId: string): Promise<void> {
 }
 
 async function runWebScraper(organizationId?: string) {
+  // Use the queue processor to handle leads from ProcessQueue
+  // This ensures consistency with CSV import and other lead sources
+  const queueResult = await processQueue(organizationId);
+  
+  // Get queue status for reporting
+  const queueStatus = await getQueueStatus(organizationId);
+  
+  // Handle case where queue was already processing
+  if ('skipped' in queueResult) {
+    return { 
+      agent: "WEB_SCRAPER", 
+      processed: 0,
+      succeeded: 0,
+      failed: 0,
+      skipped: true,
+      reason: queueResult.reason,
+      queueStatus,
+    };
+  }
+  
+  return { 
+    agent: "WEB_SCRAPER", 
+    processed: queueResult.processed,
+    succeeded: queueResult.succeeded,
+    failed: queueResult.failed,
+    queueStatus,
+  };
+}
+
+// Legacy function kept for reference - now unused but kept for potential future use
+async function _legacyRunWebScraper(organizationId?: string) {
+  // Fallback: Check for leads with aiProcessing flag (legacy behavior)
   const leads = await prisma.lead.findMany({
     where: { aiProcessing: true, aiContextSummary: null, ...(organizationId ? { organizationId } : {}) },
     take: 5,

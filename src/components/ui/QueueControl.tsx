@@ -140,20 +140,20 @@ export function QueueControl() {
       {/* Auto-process toggle */}
       <div className="flex items-center justify-between p-3 rounded-xl bg-surface-container/50 border border-border-subtle/50">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-base text-text-secondary">
+          <span className={`material-symbols-outlined text-base ${status?.autoProcess ? "text-tertiary" : "text-text-secondary"}`}>
             {status?.autoProcess ? "bolt" : "bolt"}
           </span>
           <div>
             <p className="text-xs font-medium">Auto-Process</p>
-            <p className="text-[11px] text-text-secondary">
-              {status?.autoProcess ? "Leads processed instantly on arrival" : "Manual — click Process Now to run"}
+            <p className={`text-[11px] ${status?.autoProcess ? "text-tertiary font-medium" : "text-text-secondary"}`}>
+              {status?.autoProcess ? "ON — Leads processed instantly" : "OFF — Click Process Now to run"}
             </p>
           </div>
         </div>
         <button
           onClick={toggleAutoProcess}
           className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer ${
-            status?.autoProcess ? "bg-primary" : "bg-surface-container-highest"
+            status?.autoProcess ? "bg-tertiary" : "bg-surface-container-highest"
           }`}
         >
           <span

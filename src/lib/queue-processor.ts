@@ -11,10 +11,21 @@ let processing = false;
 export async function enqueueLead(leadId: string, priority = 0) {
   const existing = await prisma.processQueue.findUnique({ where: { leadId } });
   if (existing) {
-    if (existing.status === "done" || existing.status === "processing") return existing;
+    // Allow re-enqueuing leads that were previously processed (done)
+    // This is important for leads that were deleted and re-added, or need re-processing
+    if (existing.status === "processing") return existing;
+    
+    // Reset status to pending for done/failed entries to allow re-processing
     await prisma.processQueue.update({
       where: { id: existing.id },
-      data: { status: "pending", priority: Math.max(existing.priority, priority) },
+      data: { 
+        status: "pending", 
+        priority: Math.max(existing.priority, priority),
+        attempts: 0,
+        lastError: null,
+        completedAt: null,
+        startedAt: null,
+      },
     });
     return existing;
   }

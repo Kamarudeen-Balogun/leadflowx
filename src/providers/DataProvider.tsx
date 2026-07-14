@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { clientDataCache, CLIENT_CACHE_KEYS } from "@/lib/client-cache";
 
 interface Lead {
@@ -72,14 +73,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         CLIENT_CACHE_KEYS.LEADS,
         async () => {
           const res = await fetch("/api/leads");
+          // Handle authentication failures - don't cache empty results
+          if (res.status === 401) {
+            // Session is invalid, clear cache and throw
+            clientDataCache.clear();
+            throw new Error("UNAUTHORIZED");
+          }
           if (!res.ok) throw new Error("Failed to fetch leads");
           return res.json();
         },
         { ttl: 30000, forceRefresh: force }
       );
-      setLeads(data);
-    } catch (err) {
+      // Only update state if we got valid data
+      if (data && Array.isArray(data)) {
+        setLeads(data);
+      }
+    } catch (err: any) {
       console.error("Failed to fetch leads:", err);
+      // Don't clear leads on auth failure - keep existing data
+      // The user will be redirected by the auth system
     } finally {
       setLeadsLoading(false);
     }
@@ -96,18 +108,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         CLIENT_CACHE_KEYS.SETTINGS,
         async () => {
           const res = await fetch("/api/settings");
+          // Handle authentication failures
+          if (res.status === 401) {
+            clientDataCache.clear();
+            throw new Error("UNAUTHORIZED");
+          }
           if (!res.ok) return {};
           return res.json();
         },
         { ttl: 60000, forceRefresh: force }
       );
-      setSettings({
-        highIntentTarget: parseInt(data.highIntentTarget || "") || 10,
-        enrichmentRateTarget: parseInt(data.enrichmentRateTarget || "") || 80,
-        highIntentThreshold: parseInt(data.highIntentThreshold || "") || 80,
-      });
-    } catch (err) {
+      // Only update settings if we got valid data
+      if (data && typeof data === 'object') {
+        setSettings({
+          highIntentTarget: parseInt(data.highIntentTarget || "") || 10,
+          enrichmentRateTarget: parseInt(data.enrichmentRateTarget || "") || 80,
+          highIntentThreshold: parseInt(data.highIntentThreshold || "") || 80,
+        });
+      }
+    } catch (err: any) {
       console.error("Failed to fetch settings:", err);
+      // Don't clear settings on auth failure - keep existing data
     } finally {
       setSettingsLoading(false);
     }
