@@ -111,14 +111,39 @@ export async function POST(request: NextRequest) {
 
     // Handle plain /start command (no token)
     if (text === "/start") {
-      await sendTelegramMessage(
-        `👋 <b>Welcome to LeadFlowX Bot!</b>\n\n` +
-        `To connect your account, please:\n` +
-        `1. Go to ${APP_URL}/settings\n` +
-        `2. Click "Connect Telegram"\n` +
-        `3. Open the link in Telegram\n\n` +
-        `This ensures only authorized users can receive notifications.`
-      );
+      // Check if this chat is already connected to a user
+      const existingUser = await prisma.user.findFirst({
+        where: { telegramChatId: chatId },
+      });
+
+      if (existingUser) {
+        // Already connected - show status
+        const connectedAt = existingUser.telegramConnectedAt 
+          ? new Date(existingUser.telegramConnectedAt).toLocaleDateString() 
+          : "Unknown";
+        await sendTelegramMessage(
+          `✅ <b>You're Already Connected!</b>\n\n` +
+          `Your Telegram is linked to: ${existingUser.name || existingUser.email}\n` +
+          `Connected since: ${connectedAt}\n\n` +
+          `You'll receive notifications about your leads here.\n\n` +
+          `<b>Commands:</b>\n` +
+          `/status — Check connection status\n` +
+          `/help — Show available commands\n` +
+          `/disconnect — Unlink your account`
+        );
+      } else {
+        // Not connected - provide chat ID and instructions
+        await sendTelegramMessage(
+          `👋 <b>Welcome to LeadFlowX!</b>\n\n` +
+          `Your Chat ID is: <code>${chatId}</code>\n\n` +
+          `<b>To connect your account:</b>\n` +
+          `1. Go to ${APP_URL}/settings\n` +
+          `2. Find the Telegram section\n` +
+          `3. Enter your Chat ID: <code>${chatId}</code>\n` +
+          `4. Or click "Connect Telegram" for automatic setup\n\n` +
+          `💡 <b>Tip:</b> Copy your Chat ID above and use it on the settings page to receive notifications.`
+        );
+      }
       return NextResponse.json({ ok: true });
     }
 

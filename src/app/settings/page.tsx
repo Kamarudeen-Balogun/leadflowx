@@ -2062,136 +2062,211 @@ function SettingsContent() {
               </div>
             </GlassCard>
 
-            {/* Telegram */}
-            <GlassCard>
-              <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
-                <span className="material-symbols-outlined text-[#2AABEE] text-lg">send</span>
-                Telegram Notifications
-              </h2>
-              {botHandle ? (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-4 rounded-lg bg-[#2AABEE]/10 border border-[#2AABEE]/20">
-                    <div className="w-12 h-12 rounded-full bg-[#2AABEE]/20 flex items-center justify-center flex-shrink-0">
-                      <span className="material-symbols-outlined text-[#2AABEE] text-2xl">smart_toy</span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-text-primary">Bot Connected</p>
-                      <p className="text-xs text-text-secondary">Your bot @{botHandle} is ready to send notifications</p>
-                    </div>
-                    <a
-                      href={`https://t.me/${botHandle.replace(/^@/, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#2AABEE] text-white text-sm font-medium hover:bg-[#229ED9] transition-colors flex-shrink-0"
-                    >
-                      <span className="material-symbols-outlined text-sm">chat</span>
-                      <span>Open Bot</span>
-                    </a>
-                  </div>
+             {/* Telegram */}
+             <GlassCard>
+               <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
+                 <span className="material-symbols-outlined text-[#2AABEE] text-lg">send</span>
+                 Telegram Notifications
+               </h2>
+               
+               {/* Connection Status */}
+               {checkingTelegramStatus ? (
+                 <div className="flex items-center justify-center py-8">
+                   <span className="material-symbols-outlined animate-spin text-[#2AABEE] text-2xl">progress_activity</span>
+                 </div>
+               ) : telegramConnected ? (
+                 <div className="space-y-4">
+                   <div className="flex items-center gap-3 p-4 rounded-lg bg-success/10 border border-success/20">
+                     <div className="w-12 h-12 rounded-full bg-success/20 flex items-center justify-center flex-shrink-0">
+                       <span className="material-symbols-outlined text-success text-2xl">check_circle</span>
+                     </div>
+                     <div className="flex-1 min-w-0">
+                       <p className="text-sm font-semibold text-text-primary">Connected to Telegram</p>
+                       <p className="text-xs text-text-secondary">
+                         {telegramUsername ? `@${telegramUsername}` : 'Your Telegram account'}
+                         {telegramConnectedAt && ` • Connected ${new Date(telegramConnectedAt).toLocaleDateString()}`}
+                       </p>
+                     </div>
+                     <div className="flex items-center gap-2 flex-shrink-0">
+                       <Button
+                         variant="secondary"
+                         size="sm"
+                         onClick={checkTelegramStatus}
+                         title="Verify connection"
+                       >
+                         <span className="material-symbols-outlined text-sm">sync</span>
+                       </Button>
+                       <Button
+                         variant="secondary"
+                         size="sm"
+                         onClick={handleDisconnectTelegram}
+                         className="text-red-400 hover:text-red-300"
+                         title="Disconnect"
+                       >
+                         <span className="material-symbols-outlined text-sm">link_off</span>
+                       </Button>
+                     </div>
+                   </div>
 
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium text-text-primary">Connected Users</p>
-                      <span className="text-xs font-medium px-2 py-1 rounded-full bg-surface-container/50 text-text-secondary">
-                        {telegramChatIds.length} active
-                      </span>
-                    </div>
-                    {telegramChatIds.length > 0 ? (
-                      <div className="space-y-2">
-                        {telegramChatIds.map((chatId) => (
-                          <div key={chatId} className="flex items-center justify-between p-3 rounded-lg border border-border-subtle bg-surface-container/30">
-                            <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-[#2AABEE]/10 flex items-center justify-center flex-shrink-0">
-                                <span className="material-symbols-outlined text-[#2AABEE] text-sm">person</span>
-                              </div>
-                              <div>
-                                <p className="text-sm font-medium text-text-primary">{chatId}</p>
-                                <p className="text-xs text-text-secondary">Telegram User</p>
-                              </div>
-                            </div>
-                            <Button variant="secondary" size="sm" onClick={() => handleRemoveChatId(chatId)} className="text-red-400 hover:text-red-300">
-                              <span className="material-symbols-outlined text-sm">remove_circle</span>
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="p-4 text-center rounded-lg border border-border-subtle bg-surface-container/30">
-                        <span className="material-symbols-outlined text-3xl text-text-secondary/40 mb-2">person_off</span>
-                        <p className="text-xs text-text-secondary">No users connected yet</p>
-                        <p className="text-[10px] text-text-secondary/60 mt-1">Users will be added when they start the bot</p>
-                      </div>
-                    )}
-                  </div>
+                   <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
+                     <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
+                       <span className="material-symbols-outlined text-xs">info</span>
+                       What you'll receive
+                     </h4>
+                     <ul className="space-y-1 text-xs text-text-secondary">
+                       <li className="flex items-center gap-2">
+                         <span className="material-symbols-outlined text-success text-sm">check</span>
+                         New leads captured
+                       </li>
+                       <li className="flex items-center gap-2">
+                         <span className="material-symbols-outlined text-success text-sm">check</span>
+                         High-intent lead alerts
+                       </li>
+                       <li className="flex items-center gap-2">
+                         <span className="material-symbols-outlined text-success text-sm">check</span>
+                         Email replies detected
+                       </li>
+                       <li className="flex items-center gap-2">
+                         <span className="material-symbols-outlined text-success text-sm">check</span>
+                         Sequence completions
+                       </li>
+                     </ul>
+                   </div>
 
-                  <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
-                    <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
-                      <span className="material-symbols-outlined text-xs">info</span>
-                      Bot Commands
-                    </h4>
-                    <div className="space-y-2 text-xs text-text-secondary">
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/start</span>
-                        <span>Start the bot and connect your account</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/help</span>
-                        <span>Show this help message</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/status</span>
-                        <span>Check your notification status</span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <span className="font-mono bg-surface-container-high px-1.5 py-0.5 rounded text-[#2AABEE]">/disconnect</span>
-                        <span>Disconnect from the bot</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-3 p-4 rounded-lg bg-[#2AABEE]/10 border border-[#2AABEE]/20">
-                    <div className="w-12 h-12 rounded-full bg-[#2AABEE]/20 flex items-center justify-center flex-shrink-0">
-                      <span className="material-symbols-outlined text-[#2AABEE] text-2xl">smart_toy</span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-text-primary">Telegram Notifications</p>
-                      <p className="text-xs text-text-secondary mt-1">Connect your bot to receive real-time notifications about leads and replies</p>
-                    </div>
-                  </div>
+                   <a
+                     href={`https://t.me/${botHandle?.replace(/^@/, '') || 'leadflowx_bot'}`}
+                     target="_blank"
+                     rel="noopener noreferrer"
+                     className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#2AABEE] text-white text-sm font-medium hover:bg-[#229ED9] transition-colors"
+                   >
+                     <span className="material-symbols-outlined text-sm">chat</span>
+                     <span>Open Bot in Telegram</span>
+                   </a>
+                 </div>
+               ) : telegramPending ? (
+                 <div className="space-y-4">
+                   <div className="flex items-center gap-3 p-4 rounded-lg bg-warning/10 border border-warning/20">
+                     <div className="w-12 h-12 rounded-full bg-warning/20 flex items-center justify-center flex-shrink-0">
+                       <span className="material-symbols-outlined text-warning text-2xl animate-pulse">sync</span>
+                     </div>
+                     <div className="flex-1 min-w-0">
+                       <p className="text-sm font-semibold text-text-primary">Waiting for Connection</p>
+                       <p className="text-xs text-text-secondary">Open Telegram and start the bot to complete setup</p>
+                     </div>
+                   </div>
+                   
+                   <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
+                     <h4 className="text-sm font-semibold text-text-primary mb-2">Steps to connect:</h4>
+                     <ol className="space-y-2 text-xs text-text-secondary list-decimal list-inside">
+                       <li>Click "Open Telegram" below</li>
+                       <li>Send <code className="bg-surface-container-high px-1 rounded text-[#2AABEE]">/start</code> in the chat</li>
+                       <li>Your connection will be confirmed automatically</li>
+                     </ol>
+                   </div>
 
-                  <Button
-                    onClick={handleConnectTelegram}
-                    disabled={connectingTelegram}
-                    className="w-full bg-[#2AABEE] hover:bg-[#229ED9] text-white shadow-lg shadow-[#2AABEE]/25"
-                  >
-                    {connectingTelegram ? (
-                      <>
-                        <span className="material-symbols-outlined text-sm animate-spin mr-2">progress_activity</span>
-                        Connecting to Telegram...
-                      </>
-                    ) : (
-                      <>
-                        <span className="material-symbols-outlined text-sm mr-2">smart_toy</span>
-                        Connect Telegram Bot
-                      </>
-                    )}
-                  </Button>
+                   <div className="flex gap-2">
+                     <Button
+                       variant="secondary"
+                       size="sm"
+                       onClick={checkTelegramStatus}
+                       className="flex-1"
+                     >
+                       <span className="material-symbols-outlined text-sm mr-1">sync</span>
+                       Check Status
+                     </Button>
+                     <Button
+                       variant="secondary"
+                       size="sm"
+                       onClick={handleDisconnectTelegram}
+                       className="text-red-400 hover:text-red-300"
+                     >
+                       Cancel
+                     </Button>
+                   </div>
+                 </div>
+               ) : (
+                 <div className="space-y-4">
+                   {/* Not connected state */}
+                   <div className="flex items-center gap-3 p-4 rounded-lg bg-[#2AABEE]/10 border border-[#2AABEE]/20">
+                     <div className="w-12 h-12 rounded-full bg-[#2AABEE]/20 flex items-center justify-center flex-shrink-0">
+                       <span className="material-symbols-outlined text-[#2AABEE] text-2xl">smart_toy</span>
+                     </div>
+                     <div>
+                       <p className="text-sm font-semibold text-text-primary">Get Instant Notifications</p>
+                       <p className="text-xs text-text-secondary mt-1">Receive alerts about leads and replies directly on Telegram</p>
+                     </div>
+                   </div>
 
-                  <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
-                    <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
-                      <span className="material-symbols-outlined text-xs">info</span>
-                      How it works
-                    </h4>
-                    <ol className="space-y-2 text-xs text-text-secondary list-decimal list-inside">
-                      <li>Click Connect Telegram Bot below</li>
-                      <li>Open the bot in Telegram</li>
-                      <li>Send <code className="bg-surface-container-high px-1 rounded text-[#2AABEE]">/start</code> to connect</li>
-                      <li>Start receiving notifications about leads and replies</li>
-                    </ol>
-                  </div>
-                </div>
+                   <Button
+                     onClick={handleConnectTelegram}
+                     disabled={connectingTelegram}
+                     className="w-full bg-[#2AABEE] hover:bg-[#229ED9] text-white shadow-lg shadow-[#2AABEE]/25"
+                   >
+                     {connectingTelegram ? (
+                       <>
+                         <span className="material-symbols-outlined text-sm animate-spin mr-2">progress_activity</span>
+                         Connecting...
+                       </>
+                     ) : (
+                       <>
+                         <span className="material-symbols-outlined text-sm mr-2">smart_toy</span>
+                         Connect Telegram
+                       </>
+                     )}
+                   </Button>
+
+                   {/* Manual Chat ID option */}
+                   <div className="relative">
+                     <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center">
+                       <div className="w-full border-t border-border-subtle"></div>
+                     </div>
+                     <div className="relative flex justify-center">
+                       <span className="px-3 bg-surface-container text-xs text-text-secondary">or enter manually</span>
+                     </div>
+                   </div>
+
+                   <div className="space-y-2">
+                     <p className="text-xs text-text-secondary">
+                       Already started the bot? Enter your Chat ID below:
+                     </p>
+                     <div className="flex gap-2">
+                       <input
+                         type="text"
+                         value={newChatId}
+                         onChange={(e) => setNewChatId(e.target.value)}
+                         placeholder="Your Telegram Chat ID"
+                         className={`${inputClass} flex-1`}
+                       />
+                       <Button
+                         size="sm"
+                         onClick={handleAddChatId}
+                         disabled={addingChatId || !newChatId.trim()}
+                       >
+                         {addingChatId ? (
+                           <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                         ) : (
+                           <span className="material-symbols-outlined text-sm">add</span>
+                         )}
+                       </Button>
+                     </div>
+                     <p className="text-[10px] text-text-secondary/60">
+                       💡 Send <code className="bg-surface-container-high px-1 rounded">/start</code> to the bot to get your Chat ID
+                     </p>
+                   </div>
+
+                   <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
+                     <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
+                       <span className="material-symbols-outlined text-xs">info</span>
+                       How to connect
+                     </h4>
+                     <ol className="space-y-2 text-xs text-text-secondary list-decimal list-inside">
+                       <li>Click "Connect Telegram" above, or</li>
+                       <li>Open Telegram and search for the bot</li>
+                       <li>Send <code className="bg-surface-container-high px-1 rounded text-[#2AABEE]">/start</code> to get your Chat ID</li>
+                       <li>Enter the Chat ID in the field above</li>
+                     </ol>
+                   </div>
+                 </div>
               )}
             </GlassCard>
           </>
