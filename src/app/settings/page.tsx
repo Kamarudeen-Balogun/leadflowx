@@ -251,16 +251,15 @@ const defaultSettings: Settings = {
 
 // ── Tab Switcher ─────────────────────────────────────────────────────────────
 
-function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 'general' | 'email' | 'templates' | 'automation' | 'audit'; onTabChange: (tab: 'general' | 'email' | 'templates' | 'automation' | 'audit') => void; showTemplatesTab: boolean }) {
+function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 'general' | 'email' | 'templates' | 'automation'; onTabChange: (tab: 'general' | 'email' | 'templates' | 'automation') => void; showTemplatesTab: boolean }) {
   const baseTabs = [
     { id: 'general' as const, label: 'General', icon: 'settings' },
     { id: 'email' as const, label: 'Email', icon: 'mail', tourId: 'settings-email-tab' },
     { id: 'automation' as const, label: 'Automation', icon: 'smart_toy' },
-    { id: 'audit' as const, label: 'Audit Log', icon: 'history' },
   ] as const;
 
   const tabs = showTemplatesTab 
-    ? [...baseTabs.slice(0, 3), { id: 'templates' as const, label: 'Templates', icon: 'format_paint' }, baseTabs[3]]
+    ? [...baseTabs, { id: 'templates' as const, label: 'Templates', icon: 'format_paint' }]
     : baseTabs;
 
   return (
@@ -271,7 +270,7 @@ function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 
           return (
             <button
               key={tab.id}
-              onClick={() => onTabChange(tab.id as 'general' | 'email' | 'templates' | 'automation' | 'audit')}
+              onClick={() => onTabChange(tab.id)}
               data-tour={'tourId' in tab ? tab.tourId : undefined}
               className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 flex-1 ${
                 isActive
@@ -1025,7 +1024,7 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'general' | 'email' | 'templates' | 'automation' | 'audit'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'email' | 'templates' | 'automation'>('general');
   const [userRole, setUserRole] = useState<string>('owner');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [loadingSettings, setLoadingSettings] = useState(true);
@@ -2064,6 +2063,38 @@ function SettingsContent() {
               </div>
             </GlassCard>
 
+             {/* Audit Log */}
+             <Link href="/settings/audit-log">
+               <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all cursor-pointer">
+                 <div className="flex items-center gap-3 min-w-0 flex-1">
+                   <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-secondary/10 flex items-center justify-center">
+                     <span className="material-symbols-outlined text-secondary">history</span>
+                   </div>
+                   <div className="min-w-0 flex-1">
+                     <p className="text-sm font-semibold truncate">Audit Log</p>
+                     <p className="text-xs text-text-secondary truncate">Track all actions and changes in your workspace</p>
+                   </div>
+                 </div>
+                 <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+               </GlassCard>
+             </Link>
+
+             {/* Approval Queue */}
+             <Link href="/settings/automation">
+               <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all cursor-pointer">
+                 <div className="flex items-center gap-3 min-w-0 flex-1">
+                   <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-tertiary/10 flex items-center justify-center">
+                     <span className="material-symbols-outlined text-tertiary">approval</span>
+                   </div>
+                   <div className="min-w-0 flex-1">
+                     <p className="text-sm font-semibold truncate">Approval Queue</p>
+                     <p className="text-xs text-text-secondary truncate">Review and manage pending approval requests</p>
+                   </div>
+                 </div>
+                 <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+               </GlassCard>
+             </Link>
+
              {/* Telegram */}
              <GlassCard>
                <h2 className="text-base font-semibold mb-4 flex items-center gap-2">
@@ -2556,36 +2587,6 @@ function SettingsContent() {
         {/* Templates Tab */}
         {activeTab === 'templates' && (
           <EmailTemplatesManager showToast={showToast} />
-        )}
-
-        {/* Audit Log Tab */}
-        {activeTab === 'audit' && (
-          <GlassCard>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-semibold flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-lg">history</span>
-                  Audit Log
-                </h2>
-                <p className="text-xs text-text-secondary mt-1">Track all actions and changes in your workspace.</p>
-              </div>
-            </div>
-            
-            <Link href="/settings/audit-log">
-              <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20 hover:border-primary/40 transition-colors cursor-pointer">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-primary">manage_search</span>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-text-primary">View Full Audit Log</p>
-                    <p className="text-xs text-text-secondary">See all activities with filtering and search</p>
-                  </div>
-                </div>
-                <span className="material-symbols-outlined text-text-secondary">chevron_right</span>
-              </div>
-            </Link>
-          </GlassCard>
         )}
       </div>
 
