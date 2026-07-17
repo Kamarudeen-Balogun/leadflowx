@@ -11,13 +11,13 @@ export async function GET(request: NextRequest) {
 
   // Handle OAuth error
   if (error) {
-    const redirectUrl = new URL("/settings", request.url);
+    const redirectUrl = new URL("/settings/connected-accounts", request.url);
     redirectUrl.searchParams.set("twitter_error", error);
     return NextResponse.redirect(redirectUrl);
   }
 
   if (!code) {
-    const redirectUrl = new URL("/settings", request.url);
+    const redirectUrl = new URL("/settings/connected-accounts", request.url);
     redirectUrl.searchParams.set("twitter_error", "No code received");
     return NextResponse.redirect(redirectUrl);
   }
@@ -34,14 +34,14 @@ export async function GET(request: NextRequest) {
       const decodedState = JSON.parse(atob(state || ""));
       stateData = decodedState;
     } catch {
-      const redirectUrl = new URL("/settings", request.url);
+      const redirectUrl = new URL("/settings/connected-accounts", request.url);
       redirectUrl.searchParams.set("twitter_error", "Invalid state");
       return NextResponse.redirect(redirectUrl);
     }
   }
 
   if (!stateData?.organizationId) {
-    const redirectUrl = new URL("/settings", request.url);
+    const redirectUrl = new URL("/settings/connected-accounts", request.url);
     redirectUrl.searchParams.set("twitter_error", "Missing organization ID");
     return NextResponse.redirect(redirectUrl);
   }
@@ -98,13 +98,13 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Redirect back to settings with success
-    const redirectUrl = new URL("/settings", request.url);
+    // Redirect back to connected accounts with success
+    const redirectUrl = new URL("/settings/connected-accounts", request.url);
     redirectUrl.searchParams.set("twitter_connected", "true");
     return NextResponse.redirect(redirectUrl);
   } catch (err: any) {
     console.error("Twitter OAuth callback error:", err);
-    const redirectUrl = new URL("/settings", request.url);
+    const redirectUrl = new URL("/settings/connected-accounts", request.url);
     redirectUrl.searchParams.set("twitter_error", err.message || "Unknown error");
     return NextResponse.redirect(redirectUrl);
   }

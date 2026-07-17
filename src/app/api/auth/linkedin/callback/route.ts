@@ -13,11 +13,11 @@ export async function GET(request: NextRequest) {
   const redirectUri = getRedirectUri(request.nextUrl.origin);
 
   if (error) {
-    return NextResponse.redirect(new URL(`/settings?linkedin_error=${encodeURIComponent(error)}`, request.url));
+    return NextResponse.redirect(new URL(`/settings/connected-accounts?linkedin_error=${encodeURIComponent(error)}`, request.url));
   }
 
   if (!code || !organizationId) {
-    return NextResponse.redirect(new URL('/settings?linkedin_error=missing_params', request.url));
+    return NextResponse.redirect(new URL('/settings/connected-accounts?linkedin_error=missing_params', request.url));
   }
 
   try {
@@ -63,12 +63,12 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Redirect back to settings with success
-    return NextResponse.redirect(new URL('/settings?linkedin_connected=true', request.url));
+    // Redirect back to connected accounts with success
+    return NextResponse.redirect(new URL('/settings/connected-accounts?linkedin_connected=true', request.url));
   } catch (error: any) {
     console.error('LinkedIn OAuth callback error:', error);
     return NextResponse.redirect(
-      new URL(`/settings?linkedin_error=${encodeURIComponent(error.message)}`, request.url)
+      new URL(`/settings/connected-accounts?linkedin_error=${encodeURIComponent(error.message)}`, request.url)
     );
   }
 }
