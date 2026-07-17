@@ -192,21 +192,21 @@ export default function AutomationSettingsPage() {
         <p className="text-text-secondary text-sm mt-1">Configure how LeadFlowX handles automated actions and human reviews.</p>
       </div>
 
-      {/* Status Messages */}
-      {error && (
-        <div className="bg-error/10 border border-error/30 rounded-lg p-4 flex items-center gap-3">
-          <span className="material-symbols-outlined text-error">warning</span>
-          <span className="text-error text-sm">{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto text-error hover:text-error/80">
-            <span className="material-symbols-outlined">close</span>
-          </button>
+      {/* Floating Toast Notifications */}
+      {success && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-success/90 text-white shadow-lg shadow-success/25 animate-fade-in">
+          <span className="material-symbols-outlined">check_circle</span>
+          <span className="text-sm font-medium">{success}</span>
         </div>
       )}
 
-      {success && (
-        <div className="bg-success/10 border border-success/30 rounded-lg p-4 flex items-center gap-3">
-          <span className="material-symbols-outlined text-success">check_circle</span>
-          <span className="text-success text-sm">{success}</span>
+      {error && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-error/90 text-white shadow-lg shadow-error/25 animate-fade-in">
+          <span className="material-symbols-outlined">warning</span>
+          <span className="text-sm font-medium">{error}</span>
+          <button onClick={() => setError(null)} className="ml-2 hover:opacity-80">
+            <span className="material-symbols-outlined text-sm">close</span>
+          </button>
         </div>
       )}
 
