@@ -105,23 +105,23 @@ function InteractiveSlider({
         
         {/* Slider track background with click area */}
         <div className="relative h-6 flex items-center cursor-pointer">
-          {/* Track background */}
-          <div className="absolute inset-x-0 h-1.5 bg-surface-container-highest rounded-full" />
+          {/* Track background - visible gray track */}
+          <div className="absolute inset-x-0 h-2 bg-surface-container-high rounded-full border border-border-subtle" />
           
           {/* Filled track */}
           <div 
-            className="absolute left-0 h-1.5 bg-current rounded-full transition-all"
+            className="absolute left-0 h-2 rounded-full transition-all"
             style={{ 
               width: `${((value - min) / (max - min)) * 100}%`,
-              color: color === 'secondary' ? 'var(--color-secondary)' : color === 'tertiary' ? 'var(--color-tertiary)' : 'var(--color-primary)'
+              backgroundColor: color === 'secondary' ? 'var(--color-secondary)' : color === 'tertiary' ? 'var(--color-tertiary)' : 'var(--color-primary)'
             }}
           />
           
           {/* Thumb */}
           <div 
-            className="absolute w-4 h-4 bg-white rounded-full shadow-md border-2 transition-all cursor-grab active:cursor-grabbing"
+            className="absolute w-5 h-5 bg-white rounded-full shadow-lg border-2 transition-all cursor-grab active:cursor-grabbing hover:scale-110"
             style={{ 
-              left: `calc(${((value - min) / (max - min)) * 100}% - 8px)`,
+              left: `calc(${((value - min) / (max - min)) * 100}% - 10px)`,
               borderColor: color === 'secondary' ? 'var(--color-secondary)' : color === 'tertiary' ? 'var(--color-tertiary)' : 'var(--color-primary)'
             }}
           />
