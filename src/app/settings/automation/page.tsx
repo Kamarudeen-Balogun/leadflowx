@@ -54,7 +54,7 @@ function Toggle({
   )
 }
 
-// Slider component for numeric settings
+// Slider component for numeric settings with visual track
 function Slider({
   label,
   description,
@@ -63,7 +63,8 @@ function Slider({
   max,
   step,
   onChange,
-  unit = ''
+  unit = '',
+  color = 'primary'
 }: {
   label: string
   description: string
@@ -73,23 +74,55 @@ function Slider({
   step: number
   onChange: (value: number) => void
   unit?: string
+  color?: 'primary' | 'secondary' | 'tertiary'
 }) {
+  const percentage = ((value - min) / (max - min)) * 100
+  const colorVar = color === 'secondary' ? 'var(--color-secondary)' : color === 'tertiary' ? 'var(--color-tertiary)' : 'var(--color-primary)'
+  
   return (
     <div className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle">
       <div className="flex items-center justify-between mb-2">
-        <h4 className="font-medium text-text-primary">{label}</h4>
-        <span className="text-primary font-medium">{value}{unit}</span>
+        <div>
+          <h4 className="font-medium text-text-primary">{label}</h4>
+          <p className="text-sm text-text-secondary">{description}</p>
+        </div>
+        <span className={`text-lg font-bold ${color === 'secondary' ? 'text-secondary' : color === 'tertiary' ? 'text-tertiary' : 'text-primary'}`}>{value}{unit}</span>
       </div>
-      <p className="text-sm text-text-secondary mb-3">{description}</p>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(parseInt(e.target.value))}
-        className="w-full h-2 bg-surface-container-highest rounded-lg appearance-none cursor-pointer accent-primary"
-      />
+      
+      {/* Visual slider track */}
+      <div 
+        className="relative h-6 flex items-center cursor-pointer"
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          const x = e.clientX - rect.left
+          const percentage = Math.max(0, Math.min(1, x / rect.width))
+          const calculatedValue = Math.round(min + percentage * (max - min))
+          const steppedValue = Math.round(calculatedValue / step) * step
+          onChange(Math.max(min, Math.min(max, steppedValue)))
+        }}
+      >
+        {/* Track background - visible gray track */}
+        <div className="absolute inset-x-0 h-2 bg-surface-container-high rounded-full border border-border-subtle" />
+        
+        {/* Filled track */}
+        <div 
+          className="absolute left-0 h-2 rounded-full transition-all"
+          style={{ 
+            width: `${percentage}%`,
+            backgroundColor: colorVar
+          }}
+        />
+        
+        {/* Thumb */}
+        <div 
+          className="absolute w-5 h-5 bg-white rounded-full shadow-lg border-2 transition-all cursor-grab active:cursor-grabbing hover:scale-110"
+          style={{ 
+            left: `calc(${percentage}% - 10px)`,
+            borderColor: colorVar
+          }}
+        />
+      </div>
+      
       <div className="flex justify-between text-xs text-text-secondary mt-1">
         <span>{min}{unit}</span>
         <span>{max}{unit}</span>

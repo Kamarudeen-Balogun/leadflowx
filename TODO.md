@@ -130,8 +130,8 @@
 
 #### 1.1 Database Schema Updates
 - [x] Add `ApprovalRequest` model for human review workflow
-- [ ] Add `OrganizationSettings` model for manual/automatic toggle
-- [ ] Add `BusinessProfile` model for business type selection
+- [x] Add `OrganizationSettings` model for manual/automatic toggle
+- [x] Add `BusinessProfile` model for business type selection
 
 #### 1.2 Human Review System (Core Feature)
 - [x] Create `/lib/approvals.ts` - Approval workflow logic
@@ -145,13 +145,13 @@
 #### 1.3 Organization Settings Page
 - [x] Create `/app/settings/automation/page.tsx` - Manual/Automatic toggle UI
 - [x] Create `/app/api/settings/automation/route.ts` - Settings CRUD
-- [ ] Add visual toggle switches for each automation type
-- [ ] Add threshold sliders (e.g., "Auto-send if score >= X")
+- [x] Add visual toggle switches for each automation type
+- [x] Add threshold sliders (e.g., "Auto-send if score >= X")
 
 #### 1.4 Audit Logging (Lightweight)
-- [ ] Create `/lib/audit.ts` - Simple audit log helper
-- [ ] Log key actions: lead created, email sent, stage changed, deal closed
-- [ ] Create `/app/settings/audit-log/page.tsx` - View audit logs
+- [x] Create `/lib/audit.ts` - Simple audit log helper
+- [x] Log key actions: lead created, email sent, stage changed, deal closed
+- [x] Create `/app/settings/audit-log/page.tsx` - View audit logs
 
 ---
 
