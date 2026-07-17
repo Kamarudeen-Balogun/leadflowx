@@ -1691,7 +1691,9 @@ function SettingsContent() {
         {/* General Tab */}
         {activeTab === 'general' && (
           <>
-            {/* Account Section */}
+            {/* ─────────────────────────────────────────────────────────────────
+                ACCOUNT SECTION
+                ───────────────────────────────────────────────────────────────── */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 px-1">
                 <span className="material-symbols-outlined text-primary text-lg">person</span>
@@ -1879,118 +1881,42 @@ function SettingsContent() {
                  <p className="text-sm text-text-secondary">No webhook configured. Save settings to generate one.</p>
                )}
              </GlassCard>
+            </div>
 
-              {/* LinkedIn Connection - Coming Soon */}
-              <GlassCard className="opacity-75">
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-base font-semibold flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
-                    LinkedIn Connection
-                  </h2>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-warning/15 text-warning border border-warning/30">
-                    <span className="material-symbols-outlined text-xs">schedule</span>
-                    Coming Soon
-                  </span>
-                </div>
-                <p className="text-xs text-text-secondary mb-4">
-                  Connect your LinkedIn account to automatically enrich leads with professional data and track their activity.
-                </p>
-                <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#0077B5]/10 flex items-center justify-center flex-shrink-0">
-                      <span className="material-symbols-outlined text-[#0077B5] text-lg">business_center</span>
+            {/* ─────────────────────────────────────────────────────────────────
+                INTEGRATIONS SECTION
+                ───────────────────────────────────────────────────────────────── */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 px-1">
+                <span className="material-symbols-outlined text-tertiary text-lg">link</span>
+                <h2 className="text-sm font-semibold text-text-primary">Integrations</h2>
+              </div>
+
+              {/* Connected Accounts */}
+              <Link href="/settings/connected-accounts">
+                <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all cursor-pointer">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-tertiary/10 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-tertiary">hub</span>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-text-secondary">LinkedIn Integration</p>
-                      <p className="text-xs text-text-secondary/60">Feature coming in a future update</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate">Connected Accounts</p>
+                      <p className="text-xs text-text-secondary truncate">Manage LinkedIn, Twitter/X, Telegram and more</p>
                     </div>
                   </div>
-                  <Button
-                    size="sm"
-                    disabled
-                    className="bg-[#0077B5]/50 text-white/70 cursor-not-allowed"
-                  >
-                    <span className="material-symbols-outlined text-sm">schedule</span>
-                    <span className="hidden sm:inline ml-1">Coming Soon</span>
-                  </Button>
-                </div>
-              </GlassCard>
+                  <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+                </GlassCard>
+              </Link>
+            </div>
 
-              {/* Twitter/X Connection */}
-              <GlassCard>
-                <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-base font-semibold flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
-                    Twitter/X Connection
-                  </h2>
-                  {twitterAccount ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-success/15 text-success border border-success/30">
-                      <span className="material-symbols-outlined text-xs">check_circle</span>
-                      Connected
-                    </span>
-                   ) : (
-                     <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-surface-container/50 text-text-secondary">
-                       <span className="material-symbols-outlined text-xs">add_circle</span>
-                       Not Connected
-                     </span>
-                   )}
-                </div>
-                <p className="text-xs text-text-secondary mb-4">
-                  Connect your Twitter/X account to enable Twitter automation in workflows.
-                </p>
-
-                {twitterAccount ? (
-                  <div className="flex items-center justify-between p-4 rounded-lg border border-success/30 bg-success/5">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
-                        <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-text-primary">@{twitterAccount.username || 'Twitter Account'}</p>
-                        <p className="text-xs text-text-secondary">Twitter/X Integration</p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handleDisconnectTwitter()}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-text-secondary hover:text-error hover:bg-error/10 transition-colors"
-                      title="Disconnect Twitter"
-                      aria-label="Disconnect Twitter account"
-                    >
-                      <span className="material-symbols-outlined text-lg">link_off</span>
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between p-4 rounded-lg border border-border-subtle bg-surface-container/30">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[#1DA1F2]/10 flex items-center justify-center flex-shrink-0">
-                        <span className="material-symbols-outlined text-[#1DA1F2] text-lg">public</span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-text-primary">Connect Twitter/X</p>
-                        <p className="text-xs text-text-secondary">Enable Twitter automation</p>
-                      </div>
-                    </div>
-                    <Button
-                      size="sm"
-                      onClick={handleConnectTwitter}
-                      disabled={connectingTwitter}
-                      className="bg-[#1DA1F2] hover:bg-[#1DA1F2]/90 text-white"
-                    >
-                      {connectingTwitter ? (
-                        <>
-                          <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
-                          <span className="hidden sm:inline ml-1">Connecting...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="material-symbols-outlined text-sm">link</span>
-                          <span className="hidden sm:inline ml-1">Connect</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </GlassCard>
+            {/* ─────────────────────────────────────────────────────────────────
+                PREFERENCES SECTION
+                ───────────────────────────────────────────────────────────────── */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 px-1">
+                <span className="material-symbols-outlined text-secondary text-lg">tune</span>
+                <h2 className="text-sm font-semibold text-text-primary">Preferences</h2>
+              </div>
 
              {/* KPI Targets */}
              <GlassCard>
