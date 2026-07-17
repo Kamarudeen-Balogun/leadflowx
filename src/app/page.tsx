@@ -443,9 +443,9 @@ export default function LandingPage() {
             <h2 className="text-3xl sm:text-[34px] font-extrabold tracking-[-0.02em]">
               Simple, transparent pricing.
             </h2>
-            <p className="mt-3.5 text-[15.5px] leading-[1.6] text-text-secondary">
-              Start free, upgrade when you're ready. No hidden fees, cancel anytime.
-            </p>
+              <p className="mt-3.5 text-[15.5px] leading-[1.6] text-text-secondary">
+                Start free, upgrade when you're ready. No hidden fees, cancel anytime.
+              </p>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-[980px] mx-auto items-start">
@@ -513,18 +513,17 @@ export default function LandingPage() {
               <h4 className="text-text-primary text-[13.5px] font-bold mb-4 tracking-wide">Product</h4>
               <div className="space-y-1">
                 <a href="#features" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Features</a>
-                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Demonstrations</a>
-                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Integrations</a>
+                <Link href="/how-it-works" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">How It Works</Link>
                 <a href="#pricing" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Pricing</a>
               </div>
             </div>
             
             <div>
-              <h4 className="text-text-primary text-[13.5px] font-bold mb-4 tracking-wide">Resources</h4>
+              <h4 className="text-text-primary text-[13.5px] font-bold mb-4 tracking-wide">Company</h4>
               <div className="space-y-1">
+                <Link href="/about" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">About</Link>
+                <Link href="/docs/getting-started" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Documentation</Link>
                 <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Blog</a>
-                <a href="#" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">Guides</a>
-                <Link href="/docs/getting-started" className="block text-[13.5px] py-1.5 hover:text-text-primary transition-colors">API Docs</Link>
               </div>
             </div>
             

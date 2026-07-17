@@ -11,7 +11,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
-import { toggleTheme } from "@/components/ui/ThemeProvider";
+import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
 
 // ── Interactive Slider Component with Tooltip ────────────────────────────────────
 
@@ -1088,6 +1088,14 @@ function SettingsContent() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
 
+  // Theme state - read from localStorage directly
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  // Initialize theme from localStorage on mount
+  useEffect(() => {
+    setIsDarkMode(getThemePreference());
+  }, []);
+
   const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container";
 
   // Fetch email accounts
@@ -1988,8 +1996,8 @@ function SettingsContent() {
                     <p className="text-xs text-text-secondary">Toggle between dark and light theme</p>
                   </div>
                 </div>
-                <Toggle enabled={settings.darkMode !== 'false'} onChange={(v) => {
-                  update('darkMode', String(v));
+                <Toggle enabled={isDarkMode} onChange={(v) => {
+                  setIsDarkMode(v);
                   toggleTheme(v);
                 }} />
               </div>

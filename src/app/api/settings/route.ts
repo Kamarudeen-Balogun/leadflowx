@@ -157,6 +157,8 @@ export async function PUT(request: NextRequest) {
     'leadStaleDays', 'maxRetries', 'retryDelay', 'enrichmentPriority', 'scoringModel',
     'emailProvider', 'smtpHost', 'smtpPort', 'smtpUser', 'imapHost', 'imapPort',
     'imapUser', 'telegramBotToken', 'telegramChatId', 'slackWebhookUrl',
+    'intentThreshold', 'highIntentTarget', 'enrichmentRateTarget', 'darkMode',
+    'notifyEmailReply', 'notifyPositiveReply', 'notifyNegativeReply', 'notifySequenceComplete', 'notifyDailyDigest',
   ];
 
   for (const [key, value] of Object.entries(otherSettings)) {
