@@ -251,11 +251,10 @@ const defaultSettings: Settings = {
 
 // ── Tab Switcher ─────────────────────────────────────────────────────────────
 
-function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 'general' | 'email' | 'templates' | 'automation'; onTabChange: (tab: 'general' | 'email' | 'templates' | 'automation') => void; showTemplatesTab: boolean }) {
+function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 'general' | 'email' | 'templates'; onTabChange: (tab: 'general' | 'email' | 'templates') => void; showTemplatesTab: boolean }) {
   const baseTabs = [
     { id: 'general' as const, label: 'General', icon: 'settings' },
     { id: 'email' as const, label: 'Email', icon: 'mail', tourId: 'settings-email-tab' },
-    { id: 'automation' as const, label: 'Automation', icon: 'smart_toy' },
   ] as const;
 
   const tabs = showTemplatesTab 
@@ -1024,7 +1023,7 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'general' | 'email' | 'templates' | 'automation'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'email' | 'templates'>('general');
   const [userRole, setUserRole] = useState<string>('owner');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [loadingSettings, setLoadingSettings] = useState(true);
@@ -2978,71 +2977,6 @@ function SettingsContent() {
               </div>
             </GlassCard>
           </>
-        )}
-
-        {/* Automation Tab */}
-        {activeTab === 'automation' && (
-          <GlassCard>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-base font-semibold flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary text-lg">smart_toy</span>
-                  AI Automation & Human Review
-                </h2>
-                <p className="text-xs text-text-secondary mt-1">Configure how LeadFlowX handles automated actions and approvals.</p>
-              </div>
-            </div>
-            
-            <div className="space-y-4">
-              {/* Quick Settings Summary */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="material-symbols-outlined text-secondary text-lg">auto_awesome</span>
-                    <span className="text-sm font-medium">Auto-Enrich</span>
-                  </div>
-                  <p className="text-xs text-text-secondary">Automatically enrich new leads with AI</p>
-                </div>
-                <div className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="material-symbols-outlined text-secondary text-lg">score</span>
-                    <span className="text-sm font-medium">Auto-Score</span>
-                  </div>
-                  <p className="text-xs text-text-secondary">Calculate intent scores automatically</p>
-                </div>
-                <div className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="material-symbols-outlined text-tertiary text-lg">rate_review</span>
-                    <span className="text-sm font-medium">Email Approval</span>
-                  </div>
-                  <p className="text-xs text-text-secondary">Require approval before sending emails</p>
-                </div>
-                <div className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="material-symbols-outlined text-tertiary text-lg">approval</span>
-                    <span className="text-sm font-medium">Pending Approvals</span>
-                  </div>
-                  <p className="text-xs text-text-secondary">Review queued approval requests</p>
-                </div>
-              </div>
-
-              {/* Link to full settings */}
-              <Link href="/settings/automation">
-                <div className="flex items-center justify-between p-4 rounded-xl bg-primary/5 border border-primary/20 hover:border-primary/40 transition-colors cursor-pointer">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <span className="material-symbols-outlined text-primary">tune</span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-text-primary">Open Full Automation Settings</p>
-                      <p className="text-xs text-text-secondary">Configure all automation options, approval thresholds, and presets</p>
-                    </div>
-                  </div>
-                  <span className="material-symbols-outlined text-text-secondary">chevron_right</span>
-                </div>
-              </Link>
-            </div>
-          </GlassCard>
         )}
 
         {/* Templates Tab */}
