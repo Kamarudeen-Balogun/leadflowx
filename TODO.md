@@ -161,7 +161,7 @@
 - [x] Verify bottom navigation for mobile (already done)
 - [x] Add swipe gestures for pipeline cards - SwipeableCard component created
 - [x] Add pull-to-refresh on all list pages - PullToRefresh component created
-- [ ] Optimize touch targets (minimum 44px)
+- [x] Optimize touch targets (minimum 44px) - Updated Sidebar and TopNav
 - [x] Add haptic feedback for actions - haptic utility created
 
 #### 2.2 Modal System Enhancement

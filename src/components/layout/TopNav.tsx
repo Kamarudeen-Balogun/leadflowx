@@ -144,7 +144,7 @@ export function TopNav() {
           {/* Approvals button */}
           <button
             onClick={() => setShowApprovals(true)}
-            className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
+            className="relative w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
             aria-label="Approvals"
           >
             <span className="material-symbols-outlined text-xl sm:text-lg">approval</span>
@@ -157,7 +157,7 @@ export function TopNav() {
 
           <button
             onClick={() => setShowNotifications(!showNotifications)}
-            className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
+            className="relative w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
             aria-label="Notifications"
           >
             <span className="material-symbols-outlined text-xl sm:text-lg">notifications</span>
@@ -171,7 +171,7 @@ export function TopNav() {
           <button
             data-tour="new-lead"
             onClick={() => setShowNewLead(true)}
-            className="flex items-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-white px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition-colors"
+            className="flex items-center gap-1.5 sm:gap-2 bg-primary hover:bg-primary/90 text-white px-4 sm:px-4 py-2.5 sm:py-2 rounded-lg text-sm font-semibold transition-colors touch-manipulation min-h-[44px] sm:min-h-0"
           >
             <span className="material-symbols-outlined text-lg">add</span>
             <span className="hidden sm:inline">New Lead</span>
