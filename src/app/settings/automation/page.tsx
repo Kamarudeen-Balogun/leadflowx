@@ -1,6 +1,9 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { GlassCard } from '@/components/ui/GlassCard'
+import { Button } from '@/components/ui/Button'
+import { Toast } from '@/components/ui/Toast'
 import { getOrganizationSettings, updateOrganizationSettings, OrganizationAutomationSettings } from '@/lib/approvals'
 
 // Toggle component for boolean settings
@@ -20,29 +23,29 @@ function Toggle({
   warning?: boolean
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 p-4 bg-white/5 rounded-xl border border-white/10">
+    <div className="flex items-start justify-between gap-4 p-4 rounded-xl bg-surface-container/50 border border-border-subtle hover:border-border-subtle/80 transition-colors">
       <div className="flex-1">
-        <h4 className="font-medium text-white flex items-center gap-2">
+        <h4 className="font-medium text-text-primary flex items-center gap-2">
           {label}
           {warning && (
-            <span className="px-2 py-0.5 rounded text-xs bg-yellow-500/20 text-yellow-400">
+            <span className="px-2 py-0.5 rounded text-xs bg-warning/15 text-warning border border-warning/30">
               Caution
             </span>
           )}
         </h4>
-        <p className="text-sm text-gray-400 mt-1">{description}</p>
+        <p className="text-sm text-text-secondary mt-1">{description}</p>
       </div>
       <button
         onClick={() => onChange(!value)}
         disabled={disabled}
-        className={`relative w-12 h-6 rounded-full transition-colors ${
+        className={`relative w-12 h-6 rounded-full transition-colors flex-shrink-0 ${
           value 
-            ? 'bg-blue-500' 
-            : 'bg-gray-600'
+            ? 'bg-primary' 
+            : 'bg-surface-container-highest'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         <span
-          className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform ${
+          className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-transform shadow-sm ${
             value ? 'left-7' : 'left-1'
           }`}
         />
@@ -72,12 +75,12 @@ function Slider({
   unit?: string
 }) {
   return (
-    <div className="p-4 bg-white/5 rounded-xl border border-white/10">
+    <div className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle">
       <div className="flex items-center justify-between mb-2">
-        <h4 className="font-medium text-white">{label}</h4>
-        <span className="text-blue-400 font-medium">{value}{unit}</span>
+        <h4 className="font-medium text-text-primary">{label}</h4>
+        <span className="text-primary font-medium">{value}{unit}</span>
       </div>
-      <p className="text-sm text-gray-400 mb-3">{description}</p>
+      <p className="text-sm text-text-secondary mb-3">{description}</p>
       <input
         type="range"
         min={min}
@@ -85,9 +88,9 @@ function Slider({
         step={step}
         value={value}
         onChange={(e) => onChange(parseInt(e.target.value))}
-        className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
+        className="w-full h-2 bg-surface-container-highest rounded-lg appearance-none cursor-pointer accent-primary"
       />
-      <div className="flex justify-between text-xs text-gray-500 mt-1">
+      <div className="flex justify-between text-xs text-text-secondary mt-1">
         <span>{min}{unit}</span>
         <span>{max}{unit}</span>
       </div>
@@ -152,55 +155,68 @@ export default function AutomationSettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"></div>
+      <div className="max-w-4xl mx-auto p-6">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="flex flex-col items-center gap-3">
+            <span className="material-symbols-outlined animate-spin text-primary text-3xl">progress_activity</span>
+            <p className="text-sm text-text-secondary">Loading settings...</p>
+          </div>
+        </div>
       </div>
     )
   }
 
   if (!settings) {
     return (
-      <div className="text-center py-12">
-        <span className="material-symbols-outlined text-5xl text-gray-500 block mx-auto mb-4">error</span>
-        <h3 className="text-lg font-medium text-gray-300">Unable to Load Settings</h3>
-        <p className="text-gray-500 mt-1">Please try refreshing the page.</p>
+      <div className="max-w-4xl mx-auto p-6">
+        <GlassCard>
+          <div className="text-center py-12">
+            <span className="material-symbols-outlined text-5xl text-text-secondary/50 block mx-auto mb-4">error</span>
+            <h3 className="text-lg font-medium text-text-primary">Unable to Load Settings</h3>
+            <p className="text-text-secondary mt-1">Please try refreshing the page.</p>
+            <Button variant="secondary" size="sm" onClick={fetchSettings} className="mt-4">
+              <span className="material-symbols-outlined text-sm mr-1">refresh</span>
+              Retry
+            </Button>
+          </div>
+        </GlassCard>
       </div>
     )
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8">
+    <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6 animate-fade-in">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-bold text-white">Automation Settings</h1>
-        <p className="text-gray-400 mt-1">Configure how LeadFlowX handles automated actions and human reviews.</p>
+        <h1 className="text-headline-xl font-bold tracking-tight text-text-primary">Automation Settings</h1>
+        <p className="text-text-secondary text-sm mt-1">Configure how LeadFlowX handles automated actions and human reviews.</p>
       </div>
 
       {/* Status Messages */}
       {error && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 flex items-center gap-3">
-          <span className="material-symbols-outlined text-red-400">warning</span>
-          <span className="text-red-400">{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-300">
+        <div className="bg-error/10 border border-error/30 rounded-lg p-4 flex items-center gap-3">
+          <span className="material-symbols-outlined text-error">warning</span>
+          <span className="text-error text-sm">{error}</span>
+          <button onClick={() => setError(null)} className="ml-auto text-error hover:text-error/80">
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
       )}
 
       {success && (
-        <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 flex items-center gap-3">
-          <span className="material-symbols-outlined text-green-400">check_circle</span>
-          <span className="text-green-400">{success}</span>
+        <div className="bg-success/10 border border-success/30 rounded-lg p-4 flex items-center gap-3">
+          <span className="material-symbols-outlined text-success">check_circle</span>
+          <span className="text-success text-sm">{success}</span>
         </div>
       )}
 
       {/* AI Automation Section */}
-      <section>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <span className="material-symbols-outlined text-blue-400">smart_toy</span>
+      <GlassCard>
+        <h2 className="text-base font-semibold text-text-primary mb-4 flex items-center gap-2">
+          <span className="material-symbols-outlined text-primary">smart_toy</span>
           AI Automation
         </h2>
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Toggle
             label="Auto-Enrich Leads"
             description="Automatically enrich new leads with company data, social profiles, and business information using AI."
@@ -231,15 +247,15 @@ export default function AutomationSettingsPage() {
             warning={true}
           />
         </div>
-      </section>
+      </GlassCard>
 
       {/* Human Review Section */}
-      <section>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <span className="material-symbols-outlined text-purple-400">rate_review</span>
+      <GlassCard>
+        <h2 className="text-base font-semibold text-text-primary mb-4 flex items-center gap-2">
+          <span className="material-symbols-outlined text-tertiary">rate_review</span>
           Human Review
         </h2>
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Toggle
             label="Email Approval Required"
             description="Require human approval before sending outreach emails to leads."
@@ -272,15 +288,15 @@ export default function AutomationSettingsPage() {
             disabled={saving}
           />
         </div>
-      </section>
+      </GlassCard>
 
       {/* Notifications Section */}
-      <section>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <span className="material-symbols-outlined text-yellow-400">notifications</span>
+      <GlassCard>
+        <h2 className="text-base font-semibold text-text-primary mb-4 flex items-center gap-2">
+          <span className="material-symbols-outlined text-secondary">notifications</span>
           Notifications
         </h2>
-        <div className="space-y-4">
+        <div className="space-y-3">
           <Toggle
             label="Notify on New Lead"
             description="Receive a notification when a new lead is added to the system."
@@ -310,12 +326,12 @@ export default function AutomationSettingsPage() {
             disabled={saving}
           />
         </div>
-      </section>
+      </GlassCard>
 
       {/* Mode Presets */}
-      <section>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <span className="material-symbols-outlined text-green-400">tune</span>
+      <GlassCard>
+        <h2 className="text-base font-semibold text-text-primary mb-4 flex items-center gap-2">
+          <span className="material-symbols-outlined text-success">tune</span>
           Quick Presets
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -331,10 +347,13 @@ export default function AutomationSettingsPage() {
               updateSetting('stageChangeApprovalRequired', true)
             }}
             disabled={saving}
-            className="p-4 bg-white/5 rounded-xl border border-white/10 hover:border-blue-500/50 text-left transition-colors disabled:opacity-50"
+            className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle hover:border-primary/50 text-left transition-colors disabled:opacity-50"
           >
-            <h4 className="font-medium text-white mb-1">Manual Mode</h4>
-            <p className="text-sm text-gray-400">Full control - approve every action manually.</p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="material-symbols-outlined text-primary">back_hand</span>
+              <h4 className="font-medium text-text-primary">Manual Mode</h4>
+            </div>
+            <p className="text-sm text-text-secondary">Full control - approve every action manually.</p>
           </button>
           <button
             onClick={() => {
@@ -348,10 +367,13 @@ export default function AutomationSettingsPage() {
               updateSetting('stageChangeApprovalRequired', false)
             }}
             disabled={saving}
-            className="p-4 bg-white/5 rounded-xl border border-white/10 hover:border-blue-500/50 text-left transition-colors disabled:opacity-50"
+            className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle hover:border-secondary/50 text-left transition-colors disabled:opacity-50"
           >
-            <h4 className="font-medium text-white mb-1">Balanced Mode</h4>
-            <p className="text-sm text-gray-400">AI assists, but you approve emails and deals.</p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="material-symbols-outlined text-secondary">balance</span>
+              <h4 className="font-medium text-text-primary">Balanced Mode</h4>
+            </div>
+            <p className="text-sm text-text-secondary">AI assists, but you approve emails and deals.</p>
           </button>
           <button
             onClick={() => {
@@ -365,18 +387,21 @@ export default function AutomationSettingsPage() {
               updateSetting('stageChangeApprovalRequired', false)
             }}
             disabled={saving}
-            className="p-4 bg-white/5 rounded-xl border border-white/10 hover:border-yellow-500/50 text-left transition-colors disabled:opacity-50"
+            className="p-4 rounded-xl bg-surface-container/50 border border-border-subtle hover:border-tertiary/50 text-left transition-colors disabled:opacity-50"
           >
-            <h4 className="font-medium text-white mb-1 flex items-center gap-2">
-              Automatic Mode
-              <span className="px-2 py-0.5 rounded text-xs bg-yellow-500/20 text-yellow-400">
-                Advanced
-              </span>
-            </h4>
-            <p className="text-sm text-gray-400">AI handles most tasks automatically.</p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="material-symbols-outlined text-tertiary">auto_awesome</span>
+              <h4 className="font-medium text-text-primary flex items-center gap-2">
+                Automatic Mode
+                <span className="px-2 py-0.5 rounded text-xs bg-warning/15 text-warning border border-warning/30">
+                  Advanced
+                </span>
+              </h4>
+            </div>
+            <p className="text-sm text-text-secondary">AI handles most tasks automatically.</p>
           </button>
         </div>
-      </section>
+      </GlassCard>
     </div>
   )
 }
