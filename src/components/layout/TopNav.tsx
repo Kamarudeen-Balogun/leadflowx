@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { NewLeadModal } from "@/components/ui/NewLeadModal";
 import { NotificationPanel } from "@/components/ui/NotificationPanel";
+import { ApprovalModal, useApprovalCount } from "@/components/ui/ApprovalModal";
 
 interface SearchResult {
   id: string;
@@ -16,7 +17,9 @@ export function TopNav() {
   const router = useRouter();
   const [showNewLead, setShowNewLead] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showApprovals, setShowApprovals] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const pendingApprovals = useApprovalCount();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -138,6 +141,20 @@ export function TopNav() {
 
         {/* Right side actions */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Approvals button */}
+          <button
+            onClick={() => setShowApprovals(true)}
+            className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
+            aria-label="Approvals"
+          >
+            <span className="material-symbols-outlined text-xl sm:text-lg">approval</span>
+            {pendingApprovals > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 sm:top-1 sm:right-1 min-w-[20px] sm:min-w-[18px] h-5 sm:h-[18px] bg-tertiary rounded-full text-[10px] font-bold text-white flex items-center justify-center px-1.5 sm:px-1 shadow-lg shadow-tertiary/30">
+                {pendingApprovals > 99 ? "99+" : pendingApprovals}
+              </span>
+            )}
+          </button>
+
           <button
             onClick={() => setShowNotifications(!showNotifications)}
             className="relative w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors touch-manipulation"
@@ -164,6 +181,7 @@ export function TopNav() {
 
       <NewLeadModal isOpen={showNewLead} onClose={() => setShowNewLead(false)} onLeadCreated={handleLeadCreated} />
       <NotificationPanel isOpen={showNotifications} onClose={() => setShowNotifications(false)} onRead={onNotificationsRead} />
+      <ApprovalModal isOpen={showApprovals} onClose={() => setShowApprovals(false)} />
     </>
   );
 }

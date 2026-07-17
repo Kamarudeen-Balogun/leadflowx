@@ -37,7 +37,6 @@ const MobileBottomNav = ({ onNavClick }: { onNavClick?: () => void }) => {
 const navItems = [
   { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
-  { label: "Approvals", href: "/approvals", icon: "approval", badge: "NEW", tourId: "nav-approvals" },
   { label: "Workflows", href: "/workflows", icon: "account_tree", tourId: "nav-workflows" },
   { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
   { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
