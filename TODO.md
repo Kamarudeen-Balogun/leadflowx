@@ -129,22 +129,22 @@
 ### PHASE 1: Human Review System (Weeks 1-3)
 
 #### 1.1 Database Schema Updates
-- [ ] Add `ApprovalRequest` model for human review workflow
+- [x] Add `ApprovalRequest` model for human review workflow
 - [ ] Add `OrganizationSettings` model for manual/automatic toggle
 - [ ] Add `BusinessProfile` model for business type selection
 
 #### 1.2 Human Review System (Core Feature)
-- [ ] Create `/lib/approvals.ts` - Approval workflow logic
-- [ ] Create `/app/api/approvals/route.ts` - List, approve, reject endpoints
-- [ ] Create `/app/api/approvals/[id]/route.ts` - Single approval operations
-- [ ] Create `/components/ApprovalQueue.tsx` - Approval queue component
-- [ ] Create `/components/ApprovalCard.tsx` - Individual approval card
-- [ ] Add approval count badge to TopNav
-- [ ] Create `/app/approvals/page.tsx` - Approval dashboard page
+- [x] Create `/lib/approvals.ts` - Approval workflow logic
+- [x] Create `/app/api/approvals/route.ts` - List, approve, reject endpoints
+- [x] Create `/app/api/approvals/[id]/route.ts` - Single approval operations
+- [x] Create `/components/ApprovalQueue.tsx` - Approval queue component
+- [x] Create `/components/ui/ApprovalModal.tsx` - Modal for approvals (scrollable)
+- [x] Add approval count badge to TopNav
+- [x] ~~Create `/app/approvals/page.tsx`~~ - Using modal instead
 
 #### 1.3 Organization Settings Page
-- [ ] Create `/app/settings/automation/page.tsx` - Manual/Automatic toggle UI
-- [ ] Create `/app/api/settings/route.ts` - Settings CRUD
+- [x] Create `/app/settings/automation/page.tsx` - Manual/Automatic toggle UI
+- [x] Create `/app/api/settings/automation/route.ts` - Settings CRUD
 - [ ] Add visual toggle switches for each automation type
 - [ ] Add threshold sliders (e.g., "Auto-send if score >= X")
 
