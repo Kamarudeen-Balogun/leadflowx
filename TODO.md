@@ -158,11 +158,11 @@
 ### PHASE 2: Mobile-First UI Overhaul (Weeks 4-6)
 
 #### 2.1 Mobile Navigation Improvements
-- [ ] Verify bottom navigation for mobile (already done)
-- [ ] Add swipe gestures for pipeline cards
-- [ ] Add pull-to-refresh on all list pages
+- [x] Verify bottom navigation for mobile (already done)
+- [x] Add swipe gestures for pipeline cards - SwipeableCard component created
+- [x] Add pull-to-refresh on all list pages - PullToRefresh component created
 - [ ] Optimize touch targets (minimum 44px)
-- [ ] Add haptic feedback for actions
+- [x] Add haptic feedback for actions - haptic utility created
 
 #### 2.2 Modal System Enhancement
 - [ ] Create `/components/modals/BaseModal.tsx` - Reusable modal base
