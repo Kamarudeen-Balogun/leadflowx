@@ -3,6 +3,14 @@
 > **Project:** LeadFlowX - Autonomous AI-Powered B2B CRM
 > **Challenge:** IBM AI Builders Challenge
 > **Status:** Production Ready — Deployed on Vercel
+> **Solo Developer:** No funding, FREE tools only, Mobile-first
+
+---
+
+## 📚 Documentation References
+
+- **[Production Readiness Analysis](./docs/PRODUCTION_READINESS_ANALYSIS.md)** - Full analysis for when funding is available
+- **[Solo Developer Roadmap](./docs/SOLO_DEVELOPER_ROADMAP.md)** - Current realistic roadmap (FREE tools only)
 
 ---
 
@@ -48,10 +56,7 @@
 - [x] Processing queue with auto-process
 - [x] SMTP email sending with tracking IDs
 - [x] Email sequences with manual/automated modes
-- [ ] IMAP email reply listener (background)
-- [ ] Sentiment analysis for replies
 - [x] Response viewer popup
-- [ ] Auto-actions based on sentiment
 - [x] Notification system with unread count
 - [x] API key authentication (proxy middleware)
 - [x] Encrypted SMTP credentials (AES-256)
@@ -61,7 +66,6 @@
 - [x] Multi-tenant architecture (organization_id on all tables)
 - [x] Row-level security policies (16 tables)
 - [x] Password strength validation with visual indicator
-- [ ] Forgot password flow with email verification
 - [x] Landing page with login/signup modals
 - [x] Pricing page (3 tiers: Free, Monthly, Yearly)
 - [x] Legal pages (Privacy Policy, Terms of Service, Cookie Policy)
@@ -89,250 +93,317 @@
 - [x] Landing page preview functionality
 - [x] Publish to subdomain functionality
 
----
+### Phase 6: Workflow Engine Foundation
+- [x] Add `SocialAccount` model (store OAuth tokens for all platforms)
+- [x] Add `Workflow` model (workflow definitions)
+- [x] Add `WorkflowStep` model (individual steps in a workflow)
+- [x] Add `WorkflowExecution` model (track workflow runs for each lead)
+- [x] Add `WorkflowStepExecution` model (track individual step execution)
+- [x] Add `CustomerStatus` model (custom status definitions per organization)
+- [x] Add `LeadTag` model (tagging system for leads)
+- [x] Add `LeadTagRelation` model (many-to-many for leads and tags)
+- [x] Add `LeadActivity` model (track all lead activities)
+- [x] Create workflow execution engine (`/lib/workflow-engine.ts`)
+- [x] Implement trigger system (new lead, status change, time-based, manual, tag_added)
+- [x] Implement action handlers (send_email, update_status, wait, condition, add_tag, notify, web_request)
+- [x] Add workflow pause/resume/stop functionality
+- [x] Add workflow templates (Gym, Real Estate, E-commerce, Consulting)
+- [x] Create Workflows page (`/app/workflows/page.tsx`)
+- [x] Create workflow templates gallery
+- [x] Add workflow execution history view
+- [x] Add Workflows link to navigation sidebar
 
-## 🚧 In Progress: Full Automation Platform Transformation
-
-### Phase 6: Workflow Engine Foundation (CURRENT PRIORITY)
-**Goal:** Build the core workflow engine that powers all automation
-
-- [x] **Database Schema Updates**
-  - [x] Add `SocialAccount` model (store OAuth tokens for all platforms)
-  - [x] Add `Workflow` model (workflow definitions)
-  - [x] Add `WorkflowStep` model (individual steps in a workflow)
-  - [x] Add `WorkflowExecution` model (track workflow runs for each lead)
-  - [x] Add `WorkflowStepExecution` model (track individual step execution)
-  - [x] Add `CustomerStatus` model (custom status definitions per organization)
-  - [x] Add `LeadTag` model (tagging system for leads)
-  - [x] Add `LeadTagRelation` model (many-to-many for leads and tags)
-  - [x] Add `LeadActivity` model (track all lead activities)
-
-- [x] **Workflow Engine Core**
-  - [x] Create workflow execution engine (`/lib/workflow-engine.ts`)
-  - [x] Implement trigger system (new lead, status change, time-based, manual, tag_added)
-  - [x] Implement action handlers (send_email, update_status, wait, condition, add_tag, notify, web_request)
-  - [x] Add workflow pause/resume/stop functionality
-  - [x] Add workflow templates (Gym, Real Estate, E-commerce, Consulting)
-
-- [x] **Workflow API Endpoints**
-  - [x] `GET /api/workflows` - List all workflows
-  - [x] `POST /api/workflows` - Create workflow
-  - [x] `GET /api/workflows/[id]` - Get single workflow
-  - [x] `PUT /api/workflows/[id]` - Update workflow
-  - [x] `DELETE /api/workflows/[id]` - Delete workflow
-  - [x] `POST /api/workflows/[id]/activate` - Activate workflow
-  - [x] `GET /api/workflows/executions` - List workflow executions
-  - [x] `POST /api/workflows/trigger` - Manually trigger workflow
-
-- [x] **Workflow UI**
-  - [x] Create Workflows page (`/app/workflows/page.tsx`)
-  - [x] Create workflow templates gallery
-  - [x] Add workflow execution history view
-  - [x] Add Workflows link to navigation sidebar
-  - [x] Update GlassCard component with onClick support
+### Phase 7: Social Media Lead Acquisition
+- [x] LinkedIn OAuth flow and token storage
+- [x] LinkedIn connection import
+- [x] LinkedIn profile scraping
+- [x] Twitter/X OAuth flow and token storage
+- [x] Twitter hashtag/keyword monitoring
+- [x] Twitter auto-engagement (like, follow, DM)
+- [x] Twitter lead generation from tweets
 
 ---
 
-### Phase 7: Social Media Lead Acquisition (FREE Integrations)
+## 🚧 CURRENT PRIORITY: Human Review System & Mobile-First UI
 
-#### 7.1 LinkedIn Integration (FREE - OAuth + Basic API)
-- [x] **OAuth Connection**
-  - [x] Add LinkedIn OAuth flow (`/api/linkedin/oauth`)
-  - [x] Store LinkedIn tokens in `SocialAccount` table
-  - [x] Handle token refresh
+### PHASE 1: Human Review System (Weeks 1-3)
 
-- [x] **Lead Import**
-  - [x] Import connections as potential leads (`/api/linkedin/connections`)
-  - [x] Parse LinkedIn profile data into lead format
-  - [x] Auto-enrich leads from LinkedIn data
+#### 1.1 Database Schema Updates
+- [ ] Add `ApprovalRequest` model for human review workflow
+- [ ] Add `OrganizationSettings` model for manual/automatic toggle
+- [ ] Add `BusinessProfile` model for business type selection
 
-- [x] **Profile Scraping** (FREE - Public profiles)
-  - [x] Create LinkedIn profile scraper (`/api/linkedin/profile`)
-  - [x] Extract: name, title, company, location
-  - [x] Handle rate limiting gracefully
+#### 1.2 Human Review System (Core Feature)
+- [ ] Create `/lib/approvals.ts` - Approval workflow logic
+- [ ] Create `/app/api/approvals/route.ts` - List, approve, reject endpoints
+- [ ] Create `/app/api/approvals/[id]/route.ts` - Single approval operations
+- [ ] Create `/components/ApprovalQueue.tsx` - Approval queue component
+- [ ] Create `/components/ApprovalCard.tsx` - Individual approval card
+- [ ] Add approval count badge to TopNav
+- [ ] Create `/app/approvals/page.tsx` - Approval dashboard page
 
-#### 7.2 Twitter/X Integration (FREE - OAuth + Basic API) - ✅ PRODUCTION READY
-- [x] **OAuth Connection**
-  - [x] Add Twitter OAuth flow (`/api/auth/twitter`)
-  - [x] Store Twitter tokens in `SocialAccount` table
-  - [x] Handle token refresh
+#### 1.3 Organization Settings Page
+- [ ] Create `/app/settings/automation/page.tsx` - Manual/Automatic toggle UI
+- [ ] Create `/app/api/settings/route.ts` - Settings CRUD
+- [ ] Add visual toggle switches for each automation type
+- [ ] Add threshold sliders (e.g., "Auto-send if score >= X")
 
-- [x] **Lead Generation**
-  - [x] Monitor hashtags for potential leads (`/api/twitter/monitor`)
-  - [x] Monitor keywords for lead opportunities
-  - [x] Track mentions and replies
-  - [x] Auto-create leads from engaged users
-  - [x] Background monitoring scheduler (`/lib/twitter-monitor.ts`)
-
-- [x] **Auto-Engagement**
-  - [x] Auto-like relevant tweets (workflow action)
-  - [x] Auto-follow potential leads (workflow action)
-  - [x] Send automated DMs to new followers (`/api/twitter/direct-message`)
-  - [x] Post tweets from workflows (workflow action)
-  - [x] Search Twitter for leads (workflow action)
-
-#### 7.3 Facebook/Instagram Integration (FREE - OAuth + Graph API)
-- [ ] **OAuth Connection**
-  - [ ] Add Meta OAuth flow (`/api/auth/meta`)
-  - [ ] Store Meta tokens in `SocialAccount` table
-
-- [ ] **Lead Import**
-  - [ ] Import Facebook page followers
-  - [ ] Import Instagram followers
-  - [ ] Parse profile data into lead format
-
-- [ ] **Comment Monitoring**
-  - [ ] Monitor Facebook page comments
-  - [ ] Monitor Instagram post comments
-  - [ ] Auto-create leads from engaged users
+#### 1.4 Audit Logging (Lightweight)
+- [ ] Create `/lib/audit.ts` - Simple audit log helper
+- [ ] Log key actions: lead created, email sent, stage changed, deal closed
+- [ ] Create `/app/settings/audit-log/page.tsx` - View audit logs
 
 ---
 
-### Phase 8: Workflow Templates (Pre-built Automations)
+### PHASE 2: Mobile-First UI Overhaul (Weeks 4-6)
 
-#### 8.1 Gym/Fitness Automation Template
-- [ ] **Trigger:** New lead signs up
-- [ ] **Step 1:** Send welcome email from coach
-- [ ] **Step 2:** Wait 1 day → Send gym tips
-- [ ] **Step 3:** Wait 3 days → Send membership offer
-- [ ] **Step 4:** Wait 7 days → Follow-up call reminder
-- [ ] **Condition:** If subscription purchased → Move to VIP status
-- [ ] **Condition:** If subscription expiring → Send renewal reminder
+#### 2.1 Mobile Navigation Improvements
+- [ ] Verify bottom navigation for mobile (already done)
+- [ ] Add swipe gestures for pipeline cards
+- [ ] Add pull-to-refresh on all list pages
+- [ ] Optimize touch targets (minimum 44px)
+- [ ] Add haptic feedback for actions
 
-#### 8.2 Real Estate Automation Template
-- [ ] **Trigger:** Property inquiry received
-- [ ] **Step 1:** Send property details email
-- [ ] **Step 2:** Wait 2 hours → Send viewing schedule options
-- [ ] **Step 3:** Wait 1 day → Follow-up call
-- [ ] **Condition:** If viewing scheduled → Send reminder 1 hour before
-- [ ] **Condition:** If no response → Send alternative properties
+#### 2.2 Modal System Enhancement
+- [ ] Create `/components/modals/BaseModal.tsx` - Reusable modal base
+- [ ] Create `/components/modals/EmailPreviewModal.tsx` - Preview before sending
+- [ ] Create `/components/modals/ApprovalModal.tsx` - Quick approve/reject
+- [ ] Add slide-up animation for mobile modals
+- [ ] Add backdrop blur for modern feel
 
-#### 8.3 E-commerce Automation Template
-- [ ] **Trigger:** Cart abandonment detected
-- [ ] **Step 1:** Wait 1 hour → Send cart reminder
-- [ ] **Step 2:** Wait 24 hours → Send discount offer
-- [ ] **Step 3:** Wait 48 hours → Send final reminder
-- [ ] **Condition:** If purchased → Send thank you + review request
+#### 2.3 Mobile-Optimized Components
+- [ ] Create `/components/ui/MobileCard.tsx` - Touch-friendly card
+- [ ] Create `/components/ui/SwipeableCard.tsx` - Swipe actions
+- [ ] Create `/components/ui/MobileSearch.tsx` - Full-screen search
+- [ ] Optimize tables for mobile (stacked view)
+- [ ] Add infinite scroll to pipeline (virtual scrolling)
 
-#### 8.4 Consulting/Services Automation Template
-- [ ] **Trigger:** Inquiry received
-- [ ] **Step 1:** Send discovery call booking link
-- [ ] **Step 2:** Wait 2 days → Send case studies
-- [ ] **Step 3:** Wait 5 days → Follow-up email
-- [ ] **Condition:** If call booked → Send preparation email
+#### 2.4 SEO Pages (Important for Search)
+- [ ] Create `/app/features/page.tsx` - Features landing page
+- [ ] Create `/app/industries/page.tsx` - Industry-specific landing pages
+- [ ] Create `/app/how-it-works/page.tsx` - Step-by-step guide
+- [ ] Create `/app/about/page.tsx` - About the platform
+- [ ] Add structured data (JSON-LD) for SEO
 
 ---
 
-### Phase 9: Enhanced Lead Scoring
+### PHASE 3: Lead Capture for Non-Technical Users (Weeks 7-10)
 
-- [ ] **Multi-factor Scoring**
-  - [ ] Engagement score (opens, clicks, replies)
-  - [ ] Fit score (job title, company size, industry)
-  - [ ] Timing score (when they engaged)
-  - [ ] Combined predictive score
+#### 3.1 Business Type Selection (Onboarding)
+- [ ] Create `/components/onboarding/BusinessTypeSelector.tsx`
+- [ ] Add business types: Restaurant, Salon, Gym, Consultant, E-commerce, Real Estate, Other
+- [ ] Auto-generate appropriate templates based on selection
+- [ ] Create `/app/onboarding/business-type/page.tsx`
 
-- [ ] **Custom Scoring Rules**
-  - [ ] User-defined scoring criteria
-  - [ ] Weighted scoring factors
-  - [ ] Industry-specific scoring templates
+#### 3.2 QR Code Generator (FREE)
+- [ ] Install `qrcode` package (free, open-source)
+- [ ] Create `/lib/qr-generator.ts` - QR code generation
+- [ ] Create `/app/capture/qr-code/page.tsx` - QR code dashboard
+- [ ] Create `/components/QRCodeDisplay.tsx` - QR code with download
+- [ ] Generate printable PDF poster with QR code
 
-- [ ] **Behavioral Tracking**
-  - [ ] Track email opens
-  - [ ] Track link clicks
-  - [ ] Track website visits
-  - [ ] Track social engagement
+#### 3.3 Link-in-Bio Landing Pages (FREE)
+- [ ] Create `/app/[subdomain]/page.tsx` - Dynamic subdomain routing
+- [ ] Create `/app/api/landing-pages/route.ts` - Landing page CRUD
+- [ ] Create `/app/landing-pages/builder/page.tsx` - Visual builder
+- [ ] Add templates: Simple Form, Booking Page, Lead Magnet
+- [ ] Mobile-first design for all landing pages
 
----
+#### 3.4 Form Builder (FREE)
+- [ ] Create `/app/forms/builder/page.tsx` - Drag-and-drop form builder
+- [ ] Create `/components/form-builder/FormBuilder.tsx`
+- [ ] Create `/components/form-builder/FormFieldPalette.tsx`
+- [ ] Create `/components/form-builder/FormPreview.tsx`
+- [ ] Add field types: Name, Email, Phone, Dropdown, Date, File Upload
+- [ ] Create `/app/forms/[id]/page.tsx` - Public form view
+- [ ] Create `/app/api/forms/[id]/submit/route.ts` - Form submission
 
-### Phase 10: Multi-Channel Messaging
-
-- [ ] **Email** (Already implemented)
-- [ ] **SMS Integration** (FREE - Twilio free tier available)
-  - [ ] Add SMS provider setup
-  - [ ] Create SMS templates
-  - [ ] Send SMS from workflows
-- [ ] **WhatsApp Integration** ~~(Requires WhatsApp Business API - PAID)~~ - SKIPPED FOR NOW
-- [ ] **In-App Notifications** (FREE)
-  - [ ] Push notifications to dashboard
-  - [ ] Browser notifications
-
----
-
-## 💰 PAID Features (SKIPPED - To implement when budget allows)
-
-The following features require paid services and are marked for future implementation:
-
-### ~~LinkedIn Premium Features~~
-- ~~LinkedIn Sales Navigator integration~~ (PAID)
-- ~~LinkedIn InMail automation~~ (Requires premium)
-- ~~Advanced LinkedIn API access~~ (PAID)
-
-### ~~WhatsApp Business API~~
-- ~~WhatsApp messaging~~ (Requires Meta Business account + fees)
-- ~~WhatsApp chatbot~~ (PAID)
-
-### ~~SMS Notifications~~
-- ~~Full SMS automation~~ (Twilio paid tier)
-- ~~SMS two-way conversations~~ (PAID)
-
-### ~~Advanced Analytics~~
-- ~~Third-party analytics integrations~~ (May require paid plans)
+#### 3.5 Copy-Paste Widget (FREE)
+- [ ] Create `/app/capture/widget/page.tsx` - Widget generator
+- [ ] Generate single-line JavaScript embed code
+- [ ] Create `/public/widget.js` - Standalone widget script
+- [ ] Add widget styles (popup, slide-in, inline)
+- [ ] Add exit-intent detection (free, client-side)
 
 ---
 
-## 📋 Remaining Work (Pre-Production)
+### PHASE 4: Visual Workflow Builder (Weeks 11-15)
 
-### Pre-Production Cleanup
-- [x] Remove all debug console.log statements from production code
-- [x] Remove sensitive data from logs (session cookies, tokens, passwords, user IDs)
-- [x] Keep only error-level logging for production (console.error for failures)
-- [x] Audit all API routes for debug logging
+#### 4.1 Workflow Engine Enhancement
+- [ ] Refactor `/lib/workflow-engine.ts` - Add more action types
+- [ ] Add actions: wait, condition, add_tag, notify, web_request
+- [ ] Add triggers: form_submit, stage_change, score_threshold, tag_added
+- [ ] Add conditions: if score >= X, if industry = Y, if location = Z
 
-### Testing
-- [ ] Unit tests for AI agents (mock AI calls)
-- [ ] Integration tests for API endpoints
-- [ ] E2E tests for key user flows (signup to close)
-- [ ] Load testing for queue processor
+#### 4.2 Visual Workflow Builder UI
+- [ ] Create `/app/workflows/builder/page.tsx` - Visual builder page
+- [ ] Create `/components/workflow/WorkflowCanvas.tsx` - Drag-and-drop canvas
+- [ ] Create `/components/workflow/TriggerNode.tsx` - Trigger blocks
+- [ ] Create `/components/workflow/ActionNode.tsx` - Action blocks
+- [ ] Create `/components/workflow/ConditionNode.tsx` - Condition blocks
+- [ ] Create `/components/workflow/NodePalette.tsx` - Drag palette
+- [ ] Use React Flow (free, open-source) for node-based UI
 
-### Documentation
-- [ ] API documentation (OpenAPI/Swagger)
-- [ ] User manual (getting started guide)
-- [ ] Deployment guide (Vercel + Supabase setup)
-- [ ] Video walkthrough
+#### 4.3 Pre-Built Templates (By Business Type)
+- [ ] Create `/lib/workflow-templates.ts` - Template definitions
+- [ ] **Restaurant Template**: Welcome → Menu PDF → Discount offer → Reservation reminder
+- [ ] **Salon Template**: Welcome → Service menu → Booking link → Reminder (1 day before)
+- [ ] **Gym Template**: Welcome → Free trial offer → Class schedule → Membership offer
+- [ ] **Consultant Template**: Welcome → Case studies → Discovery call booking → Follow-up
+- [ ] **E-commerce Template**: Welcome → Product recommendations → Cart abandonment → Review request
+- [ ] **Real Estate Template**: Property inquiry → Viewing schedule → Follow-up → Offer
 
 ---
 
-## 🗓️ Implementation Roadmap
+### PHASE 5: Enhanced Lead Management (Weeks 16-18)
 
-### Sprint 1: Workflow Engine Foundation (Week 1-2)
-1. Add new database models
-2. Create workflow execution engine
-3. Build workflow API endpoints
-4. Create basic workflow UI
+#### 5.1 Lead Activity Timeline
+- [ ] Create `/components/lead/ActivityTimeline.tsx`
+- [ ] Track: emails sent, opened, clicked, stage changes, notes, calls
+- [ ] Add activity filters
+- [ ] Create `/app/api/leads/[id]/activities/route.ts`
 
-### Sprint 2: Workflow Templates (Week 3-4)
-1. Build Gym automation template
-2. Build Real Estate template
-3. Build E-commerce template
-4. Build Consulting template
+#### 5.2 Lead Tags System
+- [ ] Add `LeadTag` and `LeadTagRelation` models
+- [ ] Create `/components/lead/TagManager.tsx`
+- [ ] Create `/app/settings/tags/page.tsx` - Tag management
+- [ ] Add tag-based filtering
+- [ ] Add tag-based workflow triggers
 
-### Sprint 3: LinkedIn Integration (Week 5-6)
-1. LinkedIn OAuth flow
-2. Connection import
-3. Profile scraping
-4. Lead creation from LinkedIn
+#### 5.3 Lead Notes & Tasks
+- [ ] Create `/components/lead/NotesSection.tsx`
+- [ ] Create `/components/lead/TasksSection.tsx`
+- [ ] Add task due dates and reminders
+- [ ] Create `/app/tasks/page.tsx` - Task dashboard
 
-### Sprint 4: Twitter Integration (Week 7-8)
-1. Twitter OAuth flow
-2. Hashtag/keyword monitoring
-3. Lead generation from tweets
-4. Auto-engagement features
+#### 5.4 Lead Scoring Enhancement
+- [ ] Add engagement tracking (email opens, clicks)
+- [ ] Add behavior scoring (form interactions, page visits)
+- [ ] Create `/components/lead/ScoreBreakdown.tsx` - Score explanation
+- [ ] Add score history chart
 
-### Sprint 5: Facebook/Instagram Integration (Week 9-10)
-1. Meta OAuth flow
-2. Follower import
-3. Comment monitoring
-4. Lead creation from engagement
+---
+
+### PHASE 6: Communication Hub (Weeks 19-22)
+
+#### 6.1 Unified Inbox
+- [ ] Create `/app/inbox/page.tsx` - Unified inbox
+- [ ] Create `/components/inbox/InboxList.tsx`
+- [ ] Create `/components/inbox/ConversationView.tsx`
+- [ ] Create `/components/inbox/ComposeMessage.tsx`
+
+#### 6.2 Email Enhancement
+- [ ] Add email templates system
+- [ ] Create `/app/settings/email-templates/page.tsx`
+- [ ] Add email scheduling (send later)
+- [ ] Add email tracking pixels (open tracking)
+- [ ] Add link click tracking
+
+#### 6.3 Telegram Integration (FREE)
+- [ ] Enhance existing Telegram integration
+- [ ] Add Telegram as communication channel
+- [ ] Create `/app/settings/telegram/page.tsx` - Telegram setup guide
+
+#### 6.4 WhatsApp Click-to-Chat (FREE)
+- [ ] Add WhatsApp click-to-chat links (no API needed)
+- [ ] Create `/components/lead/WhatsAppButton.tsx`
+- [ ] Track WhatsApp clicks
+
+---
+
+### PHASE 7: Analytics & Reporting (Weeks 23-25)
+
+#### 7.1 Dashboard Enhancement
+- [ ] Create `/components/dashboard/ConversionFunnel.tsx`
+- [ ] Create `/components/dashboard/SourceBreakdown.tsx`
+- [ ] Add date range filters
+- [ ] Add comparison (this week vs last week)
+
+#### 7.2 Custom Reports
+- [ ] Create `/app/reports/builder/page.tsx`
+- [ ] Create `/components/reports/ReportBuilder.tsx`
+- [ ] Add report templates
+- [ ] Add export to CSV/Excel
+
+#### 7.3 Scheduled Reports (FREE)
+- [ ] Create `/app/api/reports/schedule/route.ts`
+- [ ] Use Vercel Cron Jobs (free)
+- [ ] Email reports weekly/monthly
+
+---
+
+### PHASE 8: Polish & Launch (Weeks 26-28)
+
+#### 8.1 Performance Optimization
+- [ ] Audit bundle size
+- [ ] Implement lazy loading for all modals
+- [ ] Optimize images (WebP, lazy load)
+- [ ] Add service worker for offline support
+- [ ] Implement virtual scrolling for long lists
+
+#### 8.2 Error Handling
+- [ ] Add error boundaries to all pages
+- [ ] Create `/app/error.tsx` - Global error page
+- [ ] Add user-friendly error messages
+- [ ] Add error recovery suggestions
+
+#### 8.3 Onboarding Flow
+- [ ] Create `/app/onboarding/welcome/page.tsx`
+- [ ] Create `/app/onboarding/business-type/page.tsx`
+- [ ] Create `/app/onboarding/import/page.tsx` - Import existing leads
+- [ ] Create `/app/onboarding/complete/page.tsx`
+- [ ] Add progress indicator
+
+#### 8.4 Help & Documentation
+- [ ] Create `/app/help/page.tsx` - Help center
+- [ ] Add contextual help tooltips
+- [ ] Create getting started guide
+- [ ] Add video tutorials (embedded YouTube)
+
+#### 8.5 Testing
+- [ ] Write unit tests for approval workflow
+- [ ] Write integration tests for lead capture
+- [ ] Write E2E tests for critical paths
+- [ ] Test on mobile devices
+- [ ] Test on slow 3G connection
+
+---
+
+## 🆓 FREE Integrations Only
+
+### Communication (FREE Tiers)
+| Service | Free Tier | Use Case |
+|---------|-----------|----------|
+| Resend | 3,000 emails/month | Transactional emails |
+| Telegram Bot | Unlimited | Notifications |
+| WhatsApp | Click-to-chat links | Direct messaging |
+| Supabase Auth | 50,000 users | Authentication |
+
+### Infrastructure (FREE Tiers)
+| Service | Free Tier | Use Case |
+|---------|-----------|----------|
+| Vercel | 100GB bandwidth | Hosting |
+| Supabase | 500MB database | Database |
+| Upstash Redis | 10,000 requests/day | Rate limiting |
+| Sentry | 5,000 errors/month | Error tracking |
+| Modal | $18 free credits | Web crawling |
+
+---
+
+## 📅 Timeline Summary
+
+| Phase | Duration | Focus |
+|-------|----------|-------|
+| 1 | Weeks 1-3 | Human Review System |
+| 2 | Weeks 4-6 | Mobile-First UI |
+| 3 | Weeks 7-10 | Lead Capture |
+| 4 | Weeks 11-15 | Visual Workflow Builder |
+| 5 | Weeks 16-18 | Enhanced Lead Management |
+| 6 | Weeks 19-22 | Communication Hub |
+| 7 | Weeks 23-25 | Analytics & Reporting |
+| 8 | Weeks 26-28 | Polish & Launch |
+
+**Total: 28 weeks (~7 months)**
 
 ---
 
@@ -359,66 +430,43 @@ npx tsx scripts/capture-screenshots.ts  # Capture page screenshots
 
 ---
 
-## 📁 New Database Schema (Proposed)
+## 🧪 Testing Checklist
 
-### SocialAccount Table
-| Column | Type | Description |
-|--------|------|-------------|
-| id | String | Primary key (cuid) |
-| platform | String | linkedin, twitter, facebook, instagram |
-| accountId | String | Platform's user ID |
-| username | String? | Platform username |
-| accessToken | String | Encrypted OAuth access token |
-| refreshToken | String? | Encrypted OAuth refresh token |
-| tokenExpiry | DateTime? | Token expiration date |
-| scopes | String? | JSON array of granted scopes |
-| isActive | Boolean | Account is active |
-| organizationId | String | FK to Organization |
+Before committing ANY feature:
 
-### Workflow Table
-| Column | Type | Description |
-|--------|------|-------------|
-| id | String | Primary key (cuid) |
-| name | String | Workflow name |
-| description | String? | Workflow description |
-| triggerType | String | new_lead, status_change, time_based, manual |
-| triggerConfig | String? | JSON config for trigger |
-| isActive | Boolean | Workflow is active |
-| organizationId | String | FK to Organization |
-
-### WorkflowStep Table
-| Column | Type | Description |
-|--------|------|-------------|
-| id | String | Primary key (cuid) |
-| workflowId | String | FK to Workflow |
-| stepOrder | Int | Order of execution |
-| actionType | String | send_email, update_status, wait, condition |
-| actionConfig | String | JSON config for action |
-| conditionType | String? | if, else_if, else |
-| conditionConfig | String? | JSON for condition logic |
-
-### WorkflowExecution Table
-| Column | Type | Description |
-|--------|------|-------------|
-| id | String | Primary key (cuid) |
-| workflowId | String | FK to Workflow |
-| leadId | String | FK to Lead |
-| currentStep | Int | Current step number |
-| status | String | running, completed, failed, paused |
-| startedAt | DateTime | Execution start time |
-| completedAt | DateTime? | Execution end time |
-| error | String? | Error message if failed |
-
-### CustomerStatus Table
-| Column | Type | Description |
-|--------|------|-------------|
-| id | String | Primary key (cuid) |
-| name | String | Status name |
-| color | String | Hex color code |
-| order | Int | Display order |
-| isDefault | Boolean | Is default status |
-| organizationId | String | FK to Organization |
+- [ ] Works on mobile (Chrome DevTools)
+- [ ] Works on tablet
+- [ ] Works on desktop
+- [ ] Works on slow 3G
+- [ ] No console errors
+- [ ] No TypeScript errors
+- [ ] Passes ESLint
+- [ ] Accessible (keyboard navigation)
+- [ ] Dark mode compatible
+- [ ] Loading states present
+- [ ] Error states handled
 
 ---
 
-*Last updated: July 12, 2026*
+## 🎯 Our Competitive Edge
+
+| Competitor | Weakness | Our Edge |
+|------------|----------|----------|
+| **HubSpot** | Expensive, complex | Free tier, simple UI, AI-powered |
+| **Pipedrive** | No free tier, no AI | Free tier + AI enrichment + scoring |
+| **Zoho CRM** | Complex setup | 5-minute setup with templates |
+| **Salesforce** | Enterprise-only | SMB-friendly, no learning curve |
+| **Make.com/Zapier** | Technical | Visual workflow builder for non-techies |
+
+### Unique Selling Points (USPs)
+1. **AI-First** - Automatic enrichment, scoring, and outreach drafting
+2. **Industry Templates** - "What's your business?" → Pre-configured workflows
+3. **Zero-Code Capture** - QR codes, link-in-bio pages, copy-paste forms
+4. **Unified Inbox** - All communications in one place
+5. **Human-in-the-Loop** - Choose manual or automatic mode
+6. **Free Forever Tier** - Generous free tier for small businesses
+
+---
+
+*Last updated: July 17, 2026*
+*Author: Solo Developer Roadmap*

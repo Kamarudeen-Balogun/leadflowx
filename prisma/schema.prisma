@@ -706,6 +706,99 @@ model EmailTemplate {
   @@map("email_templates")
 }
 
+// ── Human Review System ──────────────────────────────────────────────────────────
+
+model ApprovalRequest {
+  id              String   @id @default(cuid())
+  actionType      String   // send_email, close_deal, change_stage, add_tag
+  actionData      String   // JSON - details of the action to be approved
+  leadId          String?
+  leadName        String?
+  leadEmail       String?
+  status          String   @default("pending") // pending, approved, rejected, expired
+  priority        Int      @default(0) // 0=normal, 1=high, 2=urgent
+  reason          String?  // Optional reason for approval/rejection
+  requestedBy     String?  // User ID who requested
+  reviewedBy      String?  // User ID who reviewed
+  reviewedAt      DateTime?
+  expiresAt       DateTime? // Optional expiration for time-sensitive actions
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  organizationId  String
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([actionType])
+  @@index([createdAt])
+  @@map("approval_requests")
+}
+
+model OrganizationSettings {
+  id                          String   @id @default(cuid())
+  organizationId              String   @unique
+  
+  // Automation Toggles
+  autoEnrich                  Boolean  @default(true) // Auto-enrich leads with AI
+  autoScore                   Boolean  @default(true) // Auto-score lead intent
+  autoDraft                   Boolean  @default(false) // Auto-draft outreach emails
+  autoSend                    Boolean  @default(false) // Auto-send emails (dangerous!)
+  
+  // Human Review Settings
+  emailApprovalRequired       Boolean  @default(true) // Require approval before sending
+  emailApprovalMinScore       Int      @default(80) // Min score to auto-approve
+  closeApprovalRequired       Boolean  @default(false) // Require approval to close deals
+  stageChangeApprovalRequired Boolean  @default(false) // Require approval for stage changes
+  
+  // Notification Preferences
+  notifyOnNewLead             Boolean  @default(true)
+  notifyOnHighIntent          Boolean  @default(true)
+  notifyOnEmailReply          Boolean  @default(true)
+  notifyOnApprovalRequest     Boolean  @default(true)
+  
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
+
+  @@index([organizationId])
+  @@map("organization_settings")
+}
+
+model BusinessProfile {
+  id              String   @id @default(cuid())
+  organizationId  String   @unique
+  
+  // Business Type
+  businessType    String   @default("general") // restaurant, salon, gym, consultant, ecommerce, real_estate, agency, healthcare, education, general
+  
+  // Lead Capture Methods Enabled
+  captureMethods  String   @default("[]") // JSON array: ["qr_code", "link_in_bio", "form_embed", "landing_page", "whatsapp"]
+  
+  // Business Details
+  businessName    String?
+  tagline         String?
+  logo            String?  // URL to logo
+  primaryColor    String?  // Hex color for branding
+  secondaryColor  String?  // Hex color for branding
+  
+  // Contact Preferences
+  whatsappNumber  String?
+  telegramBot     String?
+  
+  // Social Links
+  website         String?
+  instagram       String?
+  facebook        String?
+  twitter         String?
+  linkedin        String?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([businessType])
+  @@map("business_profiles")
+}
+
 // ── Credit System ──────────────────────────────────────────────────────────────
 
 model Credit {
