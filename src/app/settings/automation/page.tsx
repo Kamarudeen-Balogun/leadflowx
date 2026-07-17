@@ -194,17 +194,17 @@ export default function AutomationSettingsPage() {
 
       {/* Floating Toast Notifications */}
       {success && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-success/90 text-white shadow-lg shadow-success/25 animate-fade-in">
-          <span className="material-symbols-outlined">check_circle</span>
-          <span className="text-sm font-medium">{success}</span>
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-surface-container-high border border-success/30 shadow-lg animate-fade-in">
+          <span className="material-symbols-outlined text-success">check_circle</span>
+          <span className="text-sm font-medium text-text-primary">{success}</span>
         </div>
       )}
 
       {error && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-error/90 text-white shadow-lg shadow-error/25 animate-fade-in">
-          <span className="material-symbols-outlined">warning</span>
-          <span className="text-sm font-medium">{error}</span>
-          <button onClick={() => setError(null)} className="ml-2 hover:opacity-80">
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-surface-container-high border border-error/30 shadow-lg animate-fade-in">
+          <span className="material-symbols-outlined text-error">warning</span>
+          <span className="text-sm font-medium text-text-primary">{error}</span>
+          <button onClick={() => setError(null)} className="ml-2 text-text-secondary hover:text-text-primary transition-colors">
             <span className="material-symbols-outlined text-sm">close</span>
           </button>
         </div>
