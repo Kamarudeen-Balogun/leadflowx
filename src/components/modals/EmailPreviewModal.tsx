@@ -172,7 +172,7 @@ export function EmailPreviewModal({
           <div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20 text-xs text-warning">
             <span className="material-symbols-outlined text-sm mt-0.5">info</span>
             <span>
-              This is an HTML email. The actual rendering may vary slightly depending on the recipient's email client.
+              This is an HTML email. The actual rendering may vary slightly depending on the recipient&apos;s email client.
             </span>
           </div>
         )}

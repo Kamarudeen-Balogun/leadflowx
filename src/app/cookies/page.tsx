@@ -135,7 +135,7 @@ export default function CookiePolicyPage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">Contact Us</h2>
               <p>
-                Questions about our use of cookies? Email us at <span className="text-primary">privacy@leadflowx.com</span>.
+                Questions about our use of cookies? Email us at <span className="text-primary">contact@codeflowx.dev</span>.
               </p>
             </section>
           </div>

@@ -58,7 +58,7 @@ export function ForgotPasswordModal({ isOpen, onClose }: ForgotPasswordModalProp
         {error && (
           <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm mb-4">{error}</div>
         )}
-        <p className="text-sm text-text-secondary mb-4">Enter your email and we'll send you a 6-digit code to reset your password.</p>
+        <p className="text-sm text-text-secondary mb-4">Enter your email and we&apos;ll send you a 6-digit code to reset your password.</p>
         <form onSubmit={handleSend} className="space-y-4">
           <div>
             <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Email</label>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { HowToSchema, BreadcrumbSchema } from "@/components/seo/StructuredData";
 
 const steps = [
   {
@@ -106,6 +107,13 @@ export default function HowItWorksPage() {
 
   return (
     <div className="min-h-screen bg-bg-deep text-text-primary">
+      <HowToSchema steps={steps.map((s) => ({ name: s.title, text: s.description }))} />
+      <BreadcrumbSchema
+        items={[
+          { name: "Home", url: "/" },
+          { name: "How It Works", url: "/how-it-works" },
+        ]}
+      />
       {/* Navigation */}
       <nav className="bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">

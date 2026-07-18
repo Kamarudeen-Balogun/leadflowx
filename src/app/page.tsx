@@ -444,7 +444,7 @@ export default function LandingPage() {
               Simple, transparent pricing.
             </h2>
               <p className="mt-3.5 text-[15.5px] leading-[1.6] text-text-secondary">
-                Start free, upgrade when you're ready. No hidden fees, cancel anytime.
+                Start free, upgrade when you&apos;re ready. No hidden fees, cancel anytime.
               </p>
           </div>
           

@@ -439,7 +439,7 @@ export function LeadImportModal({ isOpen, onClose, onImportComplete }: LeadImpor
                   Expected Column Structure
                 </h3>
                 <p className="text-xs text-text-secondary mb-3">
-                  Your file should have these columns. Our smart mapping will automatically detect variations like "Email Address", "E-mail", "Correo", etc.
+                  Your file should have these columns. Our smart mapping will automatically detect variations like &quot;Email Address&quot;, &quot;E-mail&quot;, &quot;Correo&quot;, etc.
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                   {Object.entries(FIELD_INFO).map(([key, info]) => (

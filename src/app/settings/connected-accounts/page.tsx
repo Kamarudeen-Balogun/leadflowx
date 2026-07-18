@@ -443,7 +443,7 @@ function ConnectedAccountsContent() {
               <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
                 <h4 className="text-sm font-semibold text-text-primary mb-2 flex items-center gap-2">
                   <span className="material-symbols-outlined text-xs">info</span>
-                  What you'll receive
+                  What you&apos;ll receive
                 </h4>
                 <ul className="space-y-1 text-xs text-text-secondary">
                   <li className="flex items-center gap-2">
@@ -490,7 +490,7 @@ function ConnectedAccountsContent() {
               <div className="p-4 rounded-lg bg-surface-container/40 border border-border-subtle">
                 <h4 className="text-sm font-semibold text-text-primary mb-2">Steps to connect:</h4>
                 <ol className="space-y-2 text-xs text-text-secondary list-decimal list-inside">
-                  <li>Click "Open Telegram" below</li>
+                  <li>Click &quot;Open Telegram&quot; below</li>
                   <li>Send <code className="bg-surface-container-high px-1 rounded text-[#2AABEE]">/start</code> in the chat</li>
                   <li>Your connection will be confirmed automatically</li>
                 </ol>
@@ -592,7 +592,7 @@ function ConnectedAccountsContent() {
                   How to connect
                 </h4>
                 <ol className="space-y-2 text-xs text-text-secondary list-decimal list-inside">
-                  <li>Click "Connect Telegram" above, or</li>
+                  <li>Click &quot;Connect Telegram&quot; above, or</li>
                   <li>Open Telegram and search for the bot</li>
                   <li>Send <code className="bg-surface-container-high px-1 rounded text-[#2AABEE]">/start</code> to get your Chat ID</li>
                   <li>Enter the Chat ID in the field above</li>

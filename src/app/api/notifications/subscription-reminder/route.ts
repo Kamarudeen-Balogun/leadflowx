@@ -243,7 +243,7 @@ async function sendEmail(to: string, subject: string, html: string, text: string
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'LeadFlowX <no-reply@leadflowx.com>',
+        from: `LeadFlowX <${process.env.RESEND_FROM_EMAIL || 'noreply@codeflowx.dev'}>`,
         to,
         subject,
         html,

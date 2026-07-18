@@ -32,7 +32,7 @@ async function testResendEmail() {
 
   // Initialize Resend
   const resend = new Resend(apiKey);
-  const senderEmail = fromEmail || 'kamaruden@leadflowx.com';
+  const senderEmail = fromEmail || process.env.RESEND_FROM_EMAIL || 'noreply@codeflowx.dev';
   const senderName = 'Kamaruden, CEO @LeadFlowX';
 
   // Generate a test verification code

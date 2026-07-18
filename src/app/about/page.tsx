@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { BreadcrumbSchema, WebPageSchema } from "@/components/seo/StructuredData";
 
 const values = [
   {
@@ -60,6 +61,17 @@ export default function AboutPage() {
 
   return (
     <div className="min-h-screen bg-bg-deep text-text-primary">
+      <WebPageSchema
+        name="About LeadFlowX"
+        description="LeadFlowX is on a mission to make enterprise-grade sales automation accessible to every business."
+        url="/about"
+      />
+      <BreadcrumbSchema
+        items={[
+          { name: "Home", url: "/" },
+          { name: "About", url: "/about" },
+        ]}
+      />
       {/* Navigation */}
       <nav className="bg-bg-deep/80 backdrop-blur-md border-b border-border-subtle sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
@@ -95,7 +107,7 @@ export default function AboutPage() {
               <span className="text-primary"> Everyone</span>
             </h1>
             <p className="text-lg text-text-secondary max-w-2xl mx-auto mb-8">
-              We're on a mission to make enterprise-grade sales automation accessible to every business, regardless of size or budget.
+              We&apos;re on a mission to make enterprise-grade sales automation accessible to every business, regardless of size or budget.
             </p>
           </div>
         </div>
@@ -106,7 +118,7 @@ export default function AboutPage() {
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-2xl sm:text-3xl font-bold text-text-primary mb-6">Our Mission</h2>
           <p className="text-lg text-text-secondary leading-relaxed">
-            LeadFlowX was born from a simple observation: small businesses deserve the same powerful tools as enterprises, but without the enterprise price tag. We're building the CRM we wished existed — one that uses AI to handle research, scoring, and outreach so sales teams can focus on what they do best: building relationships and closing deals.
+            LeadFlowX was born from a simple observation: small businesses deserve the same powerful tools as enterprises, but without the enterprise price tag. We&apos;re building the CRM we wished existed — one that uses AI to handle research, scoring, and outreach so sales teams can focus on what they do best: building relationships and closing deals.
           </p>
         </div>
       </section>

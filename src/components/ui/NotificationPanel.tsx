@@ -273,7 +273,7 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
             <div className="p-8 text-center">
               <span className="material-symbols-outlined text-3xl text-text-secondary/50">notifications_off</span>
               <p className="text-sm text-text-secondary mt-2">No notifications yet</p>
-              <p className="text-xs text-text-secondary/60 mt-1">You'll see updates here</p>
+              <p className="text-xs text-text-secondary/60 mt-1">You&apos;ll see updates here</p>
             </div>
           ) : (
             notifications.map((notif, i) => (

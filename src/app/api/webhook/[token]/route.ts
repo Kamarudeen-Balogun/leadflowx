@@ -1,14 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { LeadSource } from '@prisma/client';
-import {
-  normalizeLeadData,
-  mergeLeadData,
-  addSourceToList,
-  getSourceLabel,
-} from '@/lib/source-normalizer';
-import { enqueueLead, getAutoProcess, processQueue } from '@/lib/queue-processor';
-import { createNotification } from '@/lib/notifications';
+import { ingestLead } from '@/lib/lead-ingest';
 
 // POST /api/webhook/[token]
 // Per-user webhook URL for lead ingestion
@@ -34,169 +26,27 @@ export async function POST(
   }
 
   const rawBody = await request.json();
-  const sourceId = (rawBody.source || 'WEBHOOK').toUpperCase().replace(/\s+/g, '_');
-  const rawPayload = { ...rawBody };
 
-  const normalized = normalizeLeadData(rawPayload, sourceId);
+  // ── Delegate to the canonical ingestion pipeline ──────────────────────────
+  // Org is pinned from the token; dedup is scoped to it.
+  const result = await ingestLead(rawBody, {
+    organizationId,
+    defaultSource: 'WEBHOOK',
+    requireName: false,
+    newLeadNotificationType: 'new_lead',
+  });
 
-  if (normalized._missingEmail) {
-    return NextResponse.json(
-      { error: 'email is required' },
-      { status: 400 }
-    );
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: result.httpStatus });
   }
 
-  const {
-    name, email, company, phone, title, linkedin, location,
-    companyWebsite, bio, notes, industry, companySize, interests, campaignId,
-  } = normalized;
-
-  // Check for existing lead within this organization
-  const existing = await prisma.lead.findFirst({
-    where: { email, organizationId },
-  });
-
-  if (existing) {
-    const isAdvancedStage =
-      existing.pipelineStage === 'HIGH_INTENT' ||
-      existing.pipelineStage === 'READY_FOR_HUMAN';
-
-    if (isAdvancedStage) {
-      await prisma.duplicateLead.create({
-        data: {
-          name, email, phone, title, company, location, linkedin,
-          source: sourceId,
-          campaignId,
-          rawData: JSON.stringify(rawPayload),
-          matchedLeadId: existing.id,
-          organizationId,
-        },
-      });
-
-      await createNotification({
-        type: 'duplicate_rejected',
-        title: `Duplicate rejected: ${name}`,
-        message: `Lead already in ${existing.pipelineStage.replace('_', ' ')} stage.`,
-        leadId: existing.id,
-        organizationId,
-      });
-
-      return NextResponse.json({
-        status: 'duplicate_rejected',
-        matchedLeadId: existing.id,
-      });
-    }
-
-    // Merge
-    const existingData = {
-      name: existing.name,
-      phone: existing.phone,
-      company: existing.company,
-      title: existing.title,
-      linkedin: existing.linkedin,
-      location: existing.location,
-      companyWebsite: existing.companyWebsite,
-      bio: existing.bio,
-      notes: existing.notes,
-      industry: existing.industry,
-      companySize: existing.companySize,
-      interests: existing.interests,
-    };
-
-    const merged = mergeLeadData(existingData, normalized, sourceId, existing.source);
-    const allSources = addSourceToList(existing.allSources, sourceId);
-    const updatedFields = Object.keys(merged).filter(
-      (k) => merged[k as keyof typeof merged] !== existingData[k as keyof typeof existingData]
-    );
-
-    await prisma.lead.update({
-      where: { id: existing.id },
-      data: { ...merged, allSources, ...(campaignId && { campaignId }) },
-    });
-
-    await createNotification({
-      type: 'duplicate_merged',
-      title: `Lead updated: ${name}`,
-      message: `Enriched with data from ${getSourceLabel(sourceId)}.`,
-      leadId: existing.id,
-      organizationId,
-    });
-
-    await enqueueLead(existing.id, existing.intentScore >= 80 ? 10 : 5);
-
-    return NextResponse.json({
-      status: 'merged',
-      leadId: existing.id,
-      updatedFields,
-    });
+  if (result.status === 'duplicate_rejected') {
+    return NextResponse.json({ status: 'duplicate_rejected', matchedLeadId: result.matchedLeadId });
   }
 
-  // New lead
-  let orgId: string | null = null;
-  if (company) {
-    const existingOrg = await prisma.organization.findFirst({ where: { name: company } });
-    if (existingOrg) {
-      orgId = existingOrg.id;
-    } else {
-      const org = await prisma.organization.create({
-        data: { id: `org-${company.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`, name: company },
-      });
-      orgId = org.id;
-    }
+  if (result.status === 'merged') {
+    return NextResponse.json({ status: 'merged', leadId: result.leadId, updatedFields: result.updatedFields });
   }
 
-  const prismaSource = mapToPrismaSource(sourceId);
-
-  const lead = await prisma.lead.create({
-    data: {
-      name, email, phone, title, company, location, linkedin,
-      companyWebsite, bio, notes, industry, companySize, interests,
-      source: prismaSource,
-      pipelineStage: 'INBOUND',
-      aiProcessing: true,
-      organizationId,
-      campaignId: campaignId || null,
-      allSources: JSON.stringify([sourceId]),
-    },
-  });
-
-  await prisma.agentAction.create({
-    data: { agentType: 'WEB_SCRAPER', action: 'ENRICHMENT_TRIGGERED', status: 'PENDING', leadId: lead.id },
-  });
-
-  await prisma.event.create({
-    data: {
-      type: 'WEBHOOK_RECEIVED',
-      title: `New lead via ${getSourceLabel(sourceId)}: ${name}`,
-      data: JSON.stringify({ source: sourceId, rawPayload }),
-      leadId: lead.id,
-    },
-  });
-
-  await enqueueLead(lead.id, lead.intentScore >= 80 ? 10 : 5);
-
-  getAutoProcess().then((autoOn) => {
-    if (autoOn) {
-      processQueue().catch((err) =>
-        console.error(`[Webhook] Auto-process failed:`, err.message),
-      );
-    }
-  }).catch(() => {});
-
-  return NextResponse.json({
-    status: 'created',
-    leadId: lead.id,
-    source: sourceId,
-  }, { status: 201 });
-}
-
-const VALID_SOURCES: LeadSource[] = [
-  'WEB_FORM', 'CAMPAIGN', 'LINKEDIN', 'REFERRAL', 'CONFERENCE',
-  'COLD_OUTREACH', 'WEBHOOK', 'MAKE_COM', 'API',
-  'FACEBOOK_ADS', 'INSTAGRAM_ADS', 'GOOGLE_ADS', 'LINKEDIN_ADS',
-  'CHAT_WIDGET', 'EMAIL_INBOUND', 'LINKEDIN_ORGANIC', 'OTHER',
-];
-
-function mapToPrismaSource(sourceId: string): LeadSource {
-  return VALID_SOURCES.includes(sourceId as LeadSource) ? (sourceId as LeadSource) : 'WEBHOOK';
+  return NextResponse.json({ status: 'created', leadId: result.leadId, source: result.source }, { status: 201 });
 }

@@ -169,7 +169,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
         </form>
 
         <p className="text-center text-sm text-text-secondary mt-4">
-          Don't have an account?{' '}
+          Don&apos;t have an account?{' '}
           <button onClick={onSwitch} className="text-primary hover:text-primary-light font-medium">
             Sign up
           </button>

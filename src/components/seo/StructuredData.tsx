@@ -1,6 +1,7 @@
 "use client";
 
 import Script from "next/script";
+import { SITE_URL, absoluteUrl } from "@/lib/site";
 
 // Organization Schema
 export function OrganizationSchema() {
@@ -9,8 +10,8 @@ export function OrganizationSchema() {
     "@type": "Organization",
     name: "LeadFlowX",
     description: "AI-Powered B2B CRM for lead management, enrichment, and automation",
-    url: "https://leadflowx.com",
-    logo: "https://leadflowx.com/logo.svg",
+    url: SITE_URL,
+    logo: absoluteUrl("/logo.svg"),
     sameAs: [
       "https://twitter.com/leadflowx",
       "https://linkedin.com/company/leadflowx",
@@ -18,7 +19,7 @@ export function OrganizationSchema() {
     contactPoint: {
       "@type": "ContactPoint",
       contactType: "customer service",
-      email: "support@leadflowx.com",
+      url: SITE_URL,
     },
   };
 
@@ -113,7 +114,7 @@ export function BreadcrumbSchema({
       "@type": "ListItem",
       position: index + 1,
       name: item.name,
-      item: `https://leadflowx.com${item.url}`,
+      item: absoluteUrl(item.url),
     })),
   };
 
@@ -175,11 +176,11 @@ export function WebPageSchema({
     "@type": "WebPage",
     name,
     description,
-    url: `https://leadflowx.com${url}`,
+    url: absoluteUrl(url),
     publisher: {
       "@type": "Organization",
       name: "LeadFlowX",
-      url: "https://leadflowx.com",
+      url: SITE_URL,
     },
   };
 

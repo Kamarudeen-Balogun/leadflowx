@@ -147,7 +147,7 @@ export default function TermsOfServicePage() {
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li>Advertisements may be shown on certain pages of the platform</li>
                 <li>Google and its partners may use cookies to personalize ads based on your browsing history</li>
-                <li>You can opt out of personalized ads through Google's Ad Settings</li>
+                <li>You can opt out of personalized ads through Google&apos;s Ad Settings</li>
                 <li>We are not responsible for the content of third-party advertisements</li>
               </ul>
               <p className="mt-3">
@@ -165,7 +165,7 @@ export default function TermsOfServicePage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">Contact Us</h2>
               <p>
-                Questions about these Terms? Email us at <span className="text-primary">legal@leadflowx.com</span>.
+                Questions about these Terms? Email us at <span className="text-primary">contact@codeflowx.dev</span>.
               </p>
             </section>
           </div>

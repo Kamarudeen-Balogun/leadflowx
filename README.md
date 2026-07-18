@@ -89,7 +89,7 @@ Visual workflow builder for automating repetitive tasks — trigger emails, stat
 
 ## Support
 
-- **Email:** support@leadflowx.com
+- **Email:** contact@codeflowx.dev
 - **Privacy:** [Privacy Policy](https://leadflowx-neon.vercel.app/privacy)
 - **Terms:** [Terms of Service](https://leadflowx-neon.vercel.app/terms)
 

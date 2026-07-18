@@ -114,7 +114,7 @@ export default function PrivacyPolicyPage() {
                 <li>Withdraw consent where processing is based on consent</li>
               </ul>
               <p className="mt-3">
-                To exercise any of these rights, email us at <span className="text-primary">privacy@leadflowx.com</span>.
+                To exercise any of these rights, email us at <span className="text-primary">contact@codeflowx.dev</span>.
               </p>
             </section>
 
@@ -163,7 +163,7 @@ export default function PrivacyPolicyPage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">Contact Us</h2>
               <p>
-                Questions about this Privacy Policy? Reach out at <span className="text-primary">privacy@leadflowx.com</span>.
+                Questions about this Privacy Policy? Reach out at <span className="text-primary">contact@codeflowx.dev</span>.
               </p>
             </section>
           </div>

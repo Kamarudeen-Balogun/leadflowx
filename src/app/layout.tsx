@@ -6,6 +6,8 @@ import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { DataProvider } from "@/providers/DataProvider";
+import { OrganizationSchema, SoftwareSchema } from "@/components/seo/StructuredData";
+import { SITE_URL } from "@/lib/site";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -16,9 +18,41 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "LeadFlowX - AI-Powered B2B CRM",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "LeadFlowX - AI-Powered B2B CRM",
+    template: "%s | LeadFlowX",
+  },
   description: "Autonomous lead intelligence platform. Capture, enrich, score, and engage leads with AI-driven automation.",
+  applicationName: "LeadFlowX",
+  keywords: [
+    "AI CRM",
+    "B2B CRM",
+    "lead management",
+    "lead enrichment",
+    "lead scoring",
+    "sales automation",
+    "email outreach",
+    "pipeline management",
+  ],
   manifest: "/manifest.json",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "LeadFlowX",
+    title: "LeadFlowX - AI-Powered B2B CRM",
+    description: "Autonomous lead intelligence platform. Capture, enrich, score, and engage leads with AI-driven automation.",
+    url: SITE_URL,
+    images: [{ url: "/logo.svg", alt: "LeadFlowX" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "LeadFlowX - AI-Powered B2B CRM",
+    description: "Autonomous lead intelligence platform. Capture, enrich, score, and engage leads with AI-driven automation.",
+    images: ["/logo.svg"],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -80,6 +114,8 @@ export default function RootLayout({
           strategy="beforeInteractive"
           dangerouslySetInnerHTML={{ __html: themeScript }}
         />
+        <OrganizationSchema />
+        <SoftwareSchema />
         <LoadingScreen />
         <ThemeProvider />
         <ToastProvider>

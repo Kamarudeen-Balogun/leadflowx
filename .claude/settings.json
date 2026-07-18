@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(head -56 src/app/api/webhooks/lead/route.ts)",
+      "Bash(mv /tmp/wl.ts src/app/api/webhooks/lead/route.ts)",
+      "Bash(grep -n \"status: 201 }\\);$\" src/app/api/webhook/\\\\[token\\\\]/route.ts)",
+      "Bash(awk '/^enum AgentType/,/^}/' prisma/schema.prisma)",
+      "Bash(awk '/^model Organization/,/^}/' prisma/schema.prisma)",
+      "Bash(head-20)"
+    ]
+  }
+}

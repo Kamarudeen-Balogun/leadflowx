@@ -17,6 +17,7 @@ const CHROMELESS_PATHS = [
   '/docs',
   '/how-it-works',
   '/about',
+  '/c',
 ];
 
 export function AppChrome({ children }: { children: React.ReactNode }) {

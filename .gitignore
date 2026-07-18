@@ -21,7 +21,8 @@ build/
 # Prisma
 prisma/dev.db
 prisma/dev.db-journal
-prisma/migrations/
+# NOTE: prisma/migrations/ is intentionally tracked in git so migration
+# history is shared across machines and CI. Do not re-ignore it.
 
 # Debug
 npm-debug.log*
@@ -57,3 +58,4 @@ graphify-out/
 
 # Prototype (design reference only)
 prototype/
+.backup/

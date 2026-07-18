@@ -901,7 +901,7 @@ function Twitter() {
       <p className="text-sm text-text-secondary mb-2">LeadFlowX can monitor Twitter for potential leads based on:</p>
       <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
         <li><strong>Mentions</strong> — When someone mentions your brand or product</li>
-        <li><strong>Keywords</strong> — Tweets containing specific phrases like "looking for [your product]"</li>
+        <li><strong>Keywords</strong> — Tweets containing specific phrases like &quot;looking for [your product]&quot;</li>
         <li><strong>Hashtags</strong> — Tweets using hashtags you track</li>
         <li><strong>DMs</strong> — Direct messages sent to your account</li>
       </ul>
@@ -932,7 +932,7 @@ function Twitter() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Best Practices</h2>
       <ul className="text-sm text-text-secondary space-y-2 ml-4 list-disc">
-        <li><strong>Be Specific</strong> — Use targeted keywords like "looking for CRM software" instead of just "CRM"</li>
+        <li><strong>Be Specific</strong> — Use targeted keywords like &quot;looking for CRM software&quot; instead of just &quot;CRM&quot;</li>
         <li><strong>Monitor Competitors</strong> — Track mentions of competitor products to find dissatisfied users</li>
         <li><strong>Track Industry Terms</strong> — Monitor industry-specific hashtags where your customers hang out</li>
         <li><strong>Respond Quickly</strong> — Enable auto-reply or check the pipeline frequently to engage while interest is high</li>
