@@ -1,43 +1,27 @@
+// Curated template styles. "professional" is the platform default and leads
+// with the LeadFlowX brand blue (#3B82F6). Older saved styles that were removed
+// (friendly/modern/creative/trust) fall back to professional automatically via
+// the lookup in wrapEmailHTML, so trimming this list never breaks a saved value.
 export const TEMPLATE_STYLES: Record<string, { name: string; description: string; colors: { header: string; accent: string; bg: string } }> = {
   professional: {
     name: "Professional",
-    description: "Clean corporate design with modern gradient header",
-    colors: { header: "linear-gradient(135deg,#1e40af,#3b82f6)", accent: "#2563eb", bg: "#ffffff" },
+    description: "Platform default — clean layout with the LeadFlowX brand gradient",
+    colors: { header: "linear-gradient(135deg,#2563eb,#3b82f6)", accent: "#3b82f6", bg: "#ffffff" },
   },
   minimal: {
     name: "Minimal",
     description: "Simple, text-focused, no distractions",
-    colors: { header: "#0f172a", accent: "#475569", bg: "#ffffff" },
+    colors: { header: "#0f172a", accent: "#3b82f6", bg: "#ffffff" },
   },
   bold: {
     name: "Bold",
-    description: "High-contrast with strong CTA buttons",
+    description: "High-contrast header with a strong call-to-action",
     colors: { header: "linear-gradient(135deg,#b91c1c,#ef4444)", accent: "#dc2626", bg: "#fff7ed" },
   },
   elegant: {
     name: "Elegant",
     description: "Dark header with gold accents, premium feel",
     colors: { header: "#0f0f1a", accent: "#d4af37", bg: "#fafaf9" },
-  },
-  friendly: {
-    name: "Friendly",
-    description: "Warm colors, rounded elements, approachable tone",
-    colors: { header: "linear-gradient(135deg,#059669,#0284c7)", accent: "#0ea5e9", bg: "#f0fdf4" },
-  },
-  modern: {
-    name: "Modern",
-    description: "Sleek dark header with vibrant accent",
-    colors: { header: "linear-gradient(135deg,#1e1b4b,#312e81)", accent: "#6366f1", bg: "#ffffff" },
-  },
-  creative: {
-    name: "Creative",
-    description: "Vibrant colors with artistic flair",
-    colors: { header: "linear-gradient(135deg,#db2777,#7c3aed)", accent: "#8b5cf6", bg: "#fdf4ff" },
-  },
-  trust: {
-    name: "Trust",
-    description: "Blue tones for building credibility",
-    colors: { header: "linear-gradient(135deg,#0c4a6e,#0284c7)", accent: "#0369a1", bg: "#f0f9ff" },
   },
 };
 
@@ -51,9 +35,15 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#x27;");
 }
 
+// Public origin for email assets (logo). Emails are opened outside the app, so
+// the logo must be an absolute URL.
+const EMAIL_ASSETS_URL = (process.env.EMAIL_ASSETS_URL || "https://leadflowx-neon.vercel.app").replace(/\/$/, "");
+
 export interface EmailBrandingOptions {
   /** Display name shown in the header (falls back to "LeadFlowX"). */
   brandName?: string;
+  /** Absolute https URL to a logo shown in the header (falls back to the LeadFlowX mark). */
+  logoUrl?: string;
   /**
    * How the "Sent via LeadFlowX" credit renders in the footer:
    *  - "prominent" (free/trial): normal footer credit
@@ -68,6 +58,9 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
   const { header, accent, bg } = template.colors;
 
   const brandName = escapeHtml(branding.brandName || "LeadFlowX");
+  const logoUrl = branding.logoUrl && /^https?:\/\//.test(branding.logoUrl)
+    ? branding.logoUrl
+    : `${EMAIL_ASSETS_URL}/logo.png`;
   const subtle = branding.platformMark === "subtle";
   // Paid: shrink the credit. Free/trial: keep it at the normal size.
   const footerFontSize = subtle ? "10px" : "12px";
@@ -109,9 +102,10 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
         <table role="presentation" class="lfx-container" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:${bg};border-radius:14px;overflow:hidden;box-shadow:0 4px 16px rgba(15,23,42,0.08);">
           <tr>
             <td class="lfx-header-pad" style="background:${header};padding:26px 32px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+              <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td><span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">${brandName}</span></td>
+                  <td style="padding-right:12px;vertical-align:middle;"><img src="${logoUrl}" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;" /></td>
+                  <td style="vertical-align:middle;"><span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">${brandName}</span></td>
                 </tr>
               </table>
             </td>
@@ -122,7 +116,7 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
           <tr>
             <td class="lfx-header-pad" style="padding:20px 32px;background:#f8f9fb;border-top:1px solid #e5e7eb;">
               <p style="margin:0;font-size:${footerFontSize};line-height:1.5;color:${footerColor};text-align:center;">
-                Sent via LeadFlowX &middot; <a href="{{unsubscribeUrl}}" style="color:${footerColor};text-decoration:underline;">Unsubscribe</a> &middot; <a href="https://leadflowx.app/privacy" style="color:${footerColor};text-decoration:underline;">Privacy Policy</a>
+                Sent via LeadFlowX &middot; <a href="{{unsubscribeUrl}}" style="color:${footerColor};text-decoration:underline;">Unsubscribe</a> &middot; <a href="${EMAIL_ASSETS_URL}/privacy" style="color:${footerColor};text-decoration:underline;">Privacy Policy</a>
               </p>
             </td>
           </tr>

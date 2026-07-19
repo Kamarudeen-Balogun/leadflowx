@@ -257,18 +257,16 @@ const defaultSettings: Settings = {
 // ── Tab Switcher ─────────────────────────────────────────────────────────────
 
 function TabSwitcher({ activeTab, onTabChange, showAdminTabs }: { activeTab: SettingsTab; onTabChange: (tab: SettingsTab) => void; showAdminTabs: boolean }) {
-  const baseTabs = [
+  // Templates are the user's own outreach email templates (org-scoped), so every
+  // user gets that tab. Lifecycle emails are platform-wide and admin-only.
+  const tabs = [
     { id: 'general' as const, label: 'General', icon: 'settings' },
     { id: 'email' as const, label: 'Email', icon: 'mail', tourId: 'settings-email-tab' },
-  ] as const;
-
-  const tabs = showAdminTabs
-    ? [
-        ...baseTabs,
-        { id: 'templates' as const, label: 'Templates', icon: 'format_paint' },
-        { id: 'lifecycle' as const, label: 'Lifecycle', icon: 'campaign' },
-      ]
-    : baseTabs;
+    { id: 'templates' as const, label: 'Templates', icon: 'format_paint' },
+    ...(showAdminTabs
+      ? [{ id: 'lifecycle' as const, label: 'Lifecycle', icon: 'campaign' }]
+      : []),
+  ];
 
   return (
     <div className="mb-6">
@@ -1604,11 +1602,19 @@ function SettingsContent() {
     setReplyCheckResult(null);
     try {
       const res = await fetch("/api/email-accounts/check-replies", { method: "POST" });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      // A gateway timeout (or any non-JSON error page) would make res.json()
+      // throw; guard so the user sees a useful message instead of "Network error".
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success) {
         setReplyCheckResult({ checked: data.checked, replies: data.replies, message: data.message });
-      } else {
+      } else if (data) {
         setReplyCheckResult({ checked: 0, replies: 0, message: data.error || "Failed to check replies" });
+      } else {
+        setReplyCheckResult({
+          checked: 0,
+          replies: 0,
+          message: "Reply check is taking longer than expected — please try again in a moment.",
+        });
       }
     } catch {
       setReplyCheckResult({ checked: 0, replies: 0, message: "Network error" });

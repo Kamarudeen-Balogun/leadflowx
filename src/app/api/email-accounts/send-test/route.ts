@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
 
   const result = await sendEmail({
     to: toEmail,
-    subject: "LeadFlowX — Test Email",
+    subject: "LeadFlowX - Test Email",
     html: sampleContent,
     accountId: account.id,
     organizationId: auth.organizationId,

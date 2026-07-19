@@ -20,17 +20,24 @@ interface EmailAccount {
   imapPass: string | null;
 }
 
-export async function checkEmailReplies(): Promise<{ checked: number; replies: number }> {
+export async function checkEmailReplies(
+  organizationId?: string,
+): Promise<{ checked: number; replies: number }> {
   const accounts = await prisma.emailAccount.findMany({
-    where: { isActive: true },
+    // When an organizationId is supplied (a user clicking "Check replies"), scan
+    // only that org's mailboxes — never every account on the platform. The cron
+    // path passes nothing and scans all active accounts across orgs.
+    where: { isActive: true, ...(organizationId ? { organizationId } : {}) },
   });
 
   let totalChecked = 0;
   let totalReplies = 0;
 
-  // Add overall timeout to prevent serverless function timeout
+  // Add overall timeout to prevent serverless function timeout. This must stay
+  // comfortably under the route's maxDuration so the handler can still return a
+  // JSON result instead of Vercel killing it with a 504.
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error('Email check timed out after 30 seconds')), 30000);
+    setTimeout(() => reject(new Error('Email check timed out')), 45000);
   });
 
   try {
@@ -43,7 +50,7 @@ export async function checkEmailReplies(): Promise<{ checked: number; replies: n
                 ? checkGmailOAuthReplies(account.id)
                 : checkAccountReplies(account),
               new Promise<never>((_, reject) => {
-                setTimeout(() => reject(new Error(`Account check timed out for ${account.email}`)), 25000);
+                setTimeout(() => reject(new Error(`Account check timed out for ${account.email}`)), 20000);
               }),
             ]);
             totalChecked += result.checked;

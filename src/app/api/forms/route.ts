@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
-import { sanitizeString } from "@/lib/sanitize";
+import { sanitizeString, sanitizePlainText } from "@/lib/sanitize";
 import { validateFields, slugify, DEFAULT_FIELDS } from "@/lib/form-schema";
 import { randomBytes } from "crypto";
 
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => ({}));
 
-  const name = sanitizeString(String(body.name || "")).slice(0, 80).trim();
+  const name = sanitizePlainText(String(body.name || "")).slice(0, 80).trim();
   if (!name) {
     return NextResponse.json({ error: "Form name is required" }, { status: 400 });
   }
@@ -56,11 +56,11 @@ export async function POST(request: NextRequest) {
       organizationId: auth.organizationId,
       name,
       slug,
-      description: body.description ? sanitizeString(String(body.description)).slice(0, 300) : null,
+      description: body.description ? sanitizePlainText(String(body.description)).slice(0, 300) : null,
       fields: JSON.stringify(fields),
-      submitLabel: body.submitLabel ? sanitizeString(String(body.submitLabel)).slice(0, 40) : "Submit",
+      submitLabel: body.submitLabel ? sanitizePlainText(String(body.submitLabel)).slice(0, 40) : "Submit",
       successMessage: body.successMessage
-        ? sanitizeString(String(body.successMessage)).slice(0, 200)
+        ? sanitizePlainText(String(body.successMessage)).slice(0, 200)
         : "Thanks! We'll be in touch shortly.",
       accentColor,
       isActive: body.isActive !== false,

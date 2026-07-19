@@ -1,130 +1,160 @@
-"use server";
-
-import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getAuthContext } from "@/lib/auth";
+import { sanitizePlainText, sanitizeString } from "@/lib/sanitize";
 
-// GET all email templates
+// User-owned outreach email templates, scoped to the caller's organization.
+// These are the templates a user picks from when composing outreach to a lead
+// (distinct from admin-only lifecycle/marketing emails).
+
+interface TemplateRow {
+  id: string;
+  templateName: string;
+  subject: string;
+  body: string;
+  segment: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Map DB (camelCase) → the snake_case shape the settings UI expects.
+function serialize(t: TemplateRow) {
+  return {
+    id: t.id,
+    template_name: t.templateName,
+    subject: t.subject,
+    body: t.body,
+    segment: t.segment,
+    is_active: t.isActive,
+    created_at: t.createdAt,
+    updated_at: t.updatedAt,
+  };
+}
+
 export async function GET() {
-  try {
-    const supabase = await createClient();
-    
-    const { data, error } = await supabase
-      .from("email_templates")
-      .select("*")
-      .order("created_at", { ascending: false });
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (error) {
-      console.error("Error fetching email templates:", error);
-      return NextResponse.json({ error: "Failed to fetch email templates" }, { status: 500 });
-    }
+  const templates = await prisma.emailTemplate.findMany({
+    where: { organizationId: auth.organizationId },
+    orderBy: { createdAt: "desc" },
+  });
 
-    return NextResponse.json({ templates: data });
-  } catch (err: any) {
-    console.error("Error in GET /api/email-templates:", err.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  return NextResponse.json({ templates: templates.map(serialize) });
 }
 
-// POST create a new email template
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await request.json().catch(() => ({}));
+
+  // Subject is plain text rendered in the UI; body is HTML the user authors and
+  // which is later wrapped/sent, so keep its markup but strip injection vectors.
+  const templateName = sanitizePlainText(String(body.template_name || "")).slice(0, 80).trim();
+  const subject = sanitizePlainText(String(body.subject || "")).slice(0, 200).trim();
+  const emailBody = String(body.body || "").trim();
+  const segment = sanitizePlainText(String(body.segment || "all")).slice(0, 40) || "all";
+
+  if (!templateName || !subject || !emailBody) {
+    return NextResponse.json(
+      { error: "template_name, subject and body are required" },
+      { status: 400 },
+    );
+  }
+
   try {
-    const supabase = await createClient();
-    const body = await request.json();
-    
-    const { template_name, subject, body: emailBody, segment, is_active } = body;
-
-    if (!template_name || !subject || !emailBody || !segment) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-
-    const { data, error } = await supabase
-      .from("email_templates")
-      .insert([
-        {
-          template_name,
-          subject,
-          body: emailBody,
-          segment,
-          is_active: is_active ?? true,
-        },
-      ])
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error creating email template:", error);
-      return NextResponse.json({ error: "Failed to create email template" }, { status: 500 });
-    }
-
-    return NextResponse.json({ template: data, success: true });
+    const template = await prisma.emailTemplate.create({
+      data: {
+        organizationId: auth.organizationId,
+        templateName,
+        subject,
+        body: emailBody,
+        segment,
+        isActive: body.is_active ?? true,
+      },
+    });
+    return NextResponse.json({ template: serialize(template), success: true });
   } catch (err: any) {
-    console.error("Error in POST /api/email-templates:", err.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    // Unique constraint is (organizationId, templateName).
+    if (err?.code === "P2002") {
+      return NextResponse.json(
+        { error: "A template with that name already exists" },
+        { status: 409 },
+      );
+    }
+    console.error("[email-templates] create failed:", err?.message);
+    return NextResponse.json({ error: "Failed to create template" }, { status: 500 });
   }
 }
 
-// PUT update an email template
 export async function PUT(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await request.json().catch(() => ({}));
+  const id = body.id ? String(body.id) : "";
+  if (!id) return NextResponse.json({ error: "Template ID is required" }, { status: 400 });
+
+  // Scope by org so a caller can't edit another org's template by guessing an id.
+  const existing = await prisma.emailTemplate.findFirst({
+    where: { id, organizationId: auth.organizationId },
+  });
+  if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const data: Record<string, unknown> = {};
+  if (body.template_name !== undefined) {
+    const v = sanitizePlainText(String(body.template_name)).slice(0, 80).trim();
+    if (!v) return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    data.templateName = v;
+  }
+  if (body.subject !== undefined) {
+    const v = sanitizePlainText(String(body.subject)).slice(0, 200).trim();
+    if (!v) return NextResponse.json({ error: "Subject is required" }, { status: 400 });
+    data.subject = v;
+  }
+  if (body.body !== undefined) {
+    const v = String(body.body).trim();
+    if (!v) return NextResponse.json({ error: "Body is required" }, { status: 400 });
+    data.body = v;
+  }
+  if (body.segment !== undefined) {
+    data.segment = sanitizePlainText(String(body.segment)).slice(0, 40) || "all";
+  }
+  if (body.is_active !== undefined) {
+    data.isActive = Boolean(body.is_active);
+  }
+
   try {
-    const supabase = await createClient();
-    const body = await request.json();
-    
-    const { id, template_name, subject, body: emailBody, segment, is_active } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: "Template ID is required" }, { status: 400 });
-    }
-
-    const updateData: any = {};
-    if (template_name !== undefined) updateData.template_name = template_name;
-    if (subject !== undefined) updateData.subject = subject;
-    if (emailBody !== undefined) updateData.body = emailBody;
-    if (segment !== undefined) updateData.segment = segment;
-    if (is_active !== undefined) updateData.is_active = is_active;
-
-    const { data, error } = await supabase
-      .from("email_templates")
-      .update(updateData)
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) {
-      console.error("Error updating email template:", error);
-      return NextResponse.json({ error: "Failed to update email template" }, { status: 500 });
-    }
-
-    return NextResponse.json({ template: data, success: true });
+    const template = await prisma.emailTemplate.update({ where: { id }, data });
+    return NextResponse.json({ template: serialize(template), success: true });
   } catch (err: any) {
-    console.error("Error in PUT /api/email-templates:", err.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    if (err?.code === "P2002") {
+      return NextResponse.json(
+        { error: "A template with that name already exists" },
+        { status: 409 },
+      );
+    }
+    console.error("[email-templates] update failed:", err?.message);
+    return NextResponse.json({ error: "Failed to update template" }, { status: 500 });
   }
 }
 
-// DELETE an email template
 export async function DELETE(request: NextRequest) {
-  try {
-    const supabase = await createClient();
-    const searchParams = request.nextUrl.searchParams;
-    const id = searchParams.get("id");
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    if (!id) {
-      return NextResponse.json({ error: "Template ID is required" }, { status: 400 });
-    }
+  const id = request.nextUrl.searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Template ID is required" }, { status: 400 });
 
-    const { error } = await supabase
-      .from("email_templates")
-      .delete()
-      .eq("id", id);
-
-    if (error) {
-      console.error("Error deleting email template:", error);
-      return NextResponse.json({ error: "Failed to delete email template" }, { status: 500 });
-    }
-
-    return NextResponse.json({ success: true });
-  } catch (err: any) {
-    console.error("Error in DELETE /api/email-templates:", err.message);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  // deleteMany scoped by org so only the owner's row can be removed.
+  const result = await prisma.emailTemplate.deleteMany({
+    where: { id, organizationId: auth.organizationId },
+  });
+  if (result.count === 0) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
+
+  return NextResponse.json({ success: true });
 }

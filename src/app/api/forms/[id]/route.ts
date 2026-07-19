@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
-import { sanitizeString } from "@/lib/sanitize";
+import { sanitizePlainText } from "@/lib/sanitize";
 import { validateFields } from "@/lib/form-schema";
 
 // GET /api/forms/[id] — fetch one form (owner only)
@@ -40,7 +40,7 @@ export async function PATCH(
   const data: Record<string, unknown> = {};
 
   if (body.name !== undefined) {
-    const name = sanitizeString(String(body.name)).slice(0, 80).trim();
+    const name = sanitizePlainText(String(body.name)).slice(0, 80).trim();
     if (!name) return NextResponse.json({ error: "Form name is required" }, { status: 400 });
     data.name = name;
   }
@@ -51,15 +51,15 @@ export async function PATCH(
   }
   if (body.description !== undefined) {
     data.description = body.description
-      ? sanitizeString(String(body.description)).slice(0, 300)
+      ? sanitizePlainText(String(body.description)).slice(0, 300)
       : null;
   }
   if (body.submitLabel !== undefined) {
-    data.submitLabel = sanitizeString(String(body.submitLabel)).slice(0, 40) || "Submit";
+    data.submitLabel = sanitizePlainText(String(body.submitLabel)).slice(0, 40) || "Submit";
   }
   if (body.successMessage !== undefined) {
     data.successMessage =
-      sanitizeString(String(body.successMessage)).slice(0, 200) ||
+      sanitizePlainText(String(body.successMessage)).slice(0, 200) ||
       "Thanks! We'll be in touch shortly.";
   }
   if (body.accentColor !== undefined && /^#[0-9a-fA-F]{6}$/.test(String(body.accentColor))) {

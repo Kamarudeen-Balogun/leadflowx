@@ -2,12 +2,21 @@ import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { checkEmailReplies } from "@/lib/email-listener";
 
+// Reply-checking opens IMAP/Gmail connections which can be slow. Ask Vercel for
+// a longer budget than the 10s default so a legitimately slow mailbox doesn't
+// hard-timeout. (On plans that cap below this, the internal timeouts in
+// checkEmailReplies still keep the request bounded and return partial results.)
+export const maxDuration = 60;
+
 export async function POST() {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const result = await checkEmailReplies();
+    // Scope to the caller's own mailboxes: a user clicking "Check Replies"
+    // must never connect to other orgs' accounts, and scanning only their own
+    // keeps the work inside the serverless time budget.
+    const result = await checkEmailReplies(auth.organizationId);
     return NextResponse.json({
       success: true,
       checked: result.checked,

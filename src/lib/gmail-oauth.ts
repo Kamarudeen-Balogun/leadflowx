@@ -18,6 +18,17 @@ export function getRedirectUri(requestOrigin?: string): string {
   return DEFAULT_REDIRECT_URI;
 }
 
+// Encode a header value as an RFC 2047 "encoded-word" when it contains any
+// non-ASCII character. Email headers are 7-bit ASCII, so a raw UTF-8 subject
+// (em-dash, emoji, accented names) would otherwise be delivered as mojibake.
+// Pure-ASCII input is returned unchanged.
+export function encodeMimeWord(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (/^[\x00-\x7F]*$/.test(value)) return value;
+  const base64 = Buffer.from(value, 'utf-8').toString('base64');
+  return `=?UTF-8?B?${base64}?=`;
+}
+
 export function getGmailAuthUrl(organizationId: string, requestOrigin?: string): string {
   const redirectUri = getRedirectUri(requestOrigin);
   const params = new URLSearchParams({
@@ -244,7 +255,10 @@ export async function sendViaGmailApi(
     const headers = [
       `From: ${fromEmail}`,
       `To: ${to}`,
-      `Subject: ${subject}`,
+      // Email headers are ASCII-only. A subject with non-ASCII characters
+      // (em-dash, emoji, accented names) must be RFC 2047 encoded or it arrives
+      // as mojibake (e.g. "—" → "Ã¢Â€Â"). encodeMimeWord is a no-op for pure ASCII.
+      `Subject: ${encodeMimeWord(subject)}`,
       `MIME-Version: 1.0`,
       `Content-Type: multipart/alternative; boundary="${boundary}"`,
     ];
