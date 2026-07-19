@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { TopNav } from "@/components/layout/TopNav";
 import { HelpPanel } from "@/components/ui/HelpPanel";
 import { OnboardingTour } from "@/components/ui/OnboardingTour";
+import { UsageTracker } from "@/components/UsageTracker";
 
 // Pages that should NOT show app chrome (sidebar, topnav, bottom nav)
 const CHROMELESS_PATHS = [
@@ -44,6 +45,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       </div>
       <HelpPanel isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
       <OnboardingTour />
+      <UsageTracker />
     </div>
   );
 }

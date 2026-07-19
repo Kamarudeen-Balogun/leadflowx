@@ -73,6 +73,13 @@ const emailStyles = `font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'S
 const buttonStyles = `display: inline-block; background: linear-gradient(135deg, #3B82F6, #8B5CF6); color: #fff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;`;
 const codeBoxStyles = `background: linear-gradient(135deg, #1E293B, #334155); border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 24px; text-align: center; margin: 24px 0;`;
 
+// Exported so admin-authored lifecycle email bodies (stored in the DB) can be
+// wrapped in the same branded layout as the hardcoded templates. The `content`
+// is the inner HTML fragment (typically a `<tr><td>...</td></tr>` block).
+export function wrapLifecycleEmail(content: string, title: string): string {
+  return getEmailWrapper(content, title);
+}
+
 function getEmailWrapper(content: string, title: string): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${title}</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"></head><body style="${emailStyles} margin: 0; padding: 0;"><table width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px; margin: 0 auto; padding: 24px;"><tr><td style="text-align: center; padding-bottom: 32px;"><table cellpadding="0" cellspacing="0" style="display: inline-block;"><tr><td style="padding-right: 12px;"><img src="${EMAIL_ASSETS_URL}/logo.svg" alt="LeadFlowX" style="width: 40px; height: 40px; display: inline-block; vertical-align: middle;" /></td><td style="vertical-align: middle;"><span style="font-size: 20px; font-weight: 700; color: #F8FAFC; letter-spacing: -0.5px;">LeadFlowX</span></td></tr></table></td></tr>${content}<tr><td style="padding-top: 32px; border-top: 1px solid rgba(255,255,255,0.1);"><p style="font-size: 12px; color: #64748B; text-align: center; margin: 0;">LeadFlowX - AI-Powered B2B Lead Intelligence Platform</p><p style="font-size: 11px; color: #475569; text-align: center; margin: 8px 0 0;"><a href="mailto:${CONTACT_EMAIL}" style="color: #3B82F6; text-decoration: none;">${CONTACT_EMAIL}</a></p></td></tr></table></body></html>`;
 }

@@ -386,18 +386,62 @@ model SentEmail {
 // send cooldowns (no more than one marketing email per user per cooldown window)
 // and per-segment idempotency (don't repeat the same segment email too often).
 model MarketingEmailLog {
-  id       String   @id @default(cuid())
-  userId   String
-  segment  String
-  subject  String
-  sentAt   DateTime @default(now())
+  id         String   @id @default(cuid())
+  userId     String
+  segment    String
+  subject    String
+  templateId String?  // which lifecycle_email_templates variant was sent (null = hardcoded default)
+  sentAt     DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([userId, sentAt])
   @@index([userId, segment, sentAt])
+  @@index([userId, templateId])
   @@map("marketing_email_logs")
+}
+
+// Admin-editable lifecycle/marketing email content. Each row is one VARIANT for a
+// segment; multiple active variants per segment rotate so users don't receive
+// identical copy every time. When no active row exists for a segment, the sender
+// falls back to the hardcoded default in src/lib/email-service.ts. Platform-global
+// (no organization) — these are the product's own emails, edited by platform admins.
+model LifecycleEmailTemplate {
+  id        String   @id @default(cuid())
+  segment   String   // matches UserSegment (e.g. dormant, upgrade_candidate, trial_expired)
+  label     String   // admin-facing name for this variant, e.g. "Dormant — friendly nudge"
+  subject   String   // supports {{name}}, {{leadsCreated}}, {{daysSinceSignup}}
+  body      String   // HTML fragment (inner content); wrapped by the email layout on send
+  isActive  Boolean  @default(true)
+  weight    Int      @default(1) // relative selection weight among active variants
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([segment])
+  @@index([segment, isActive])
+  @@map("lifecycle_email_templates")
+}
+
+// Lightweight product-usage telemetry: page views and tagged feature clicks.
+// Powers the admin analytics dashboard's "feature usage" view. No PII beyond the
+// user/org id; metadata is a small JSON blob for event-specific context.
+model UsageEvent {
+  id             String   @id @default(cuid())
+  userId         String?  // null for unauthenticated/public events
+  organizationId String?
+  event          String   // page_view, feature_click, etc.
+  path           String?  // route path for page_view
+  label          String?  // feature/action identifier for feature_click
+  metadata       String?  // optional JSON string
+  createdAt      DateTime @default(now())
+
+  @@index([event])
+  @@index([createdAt])
+  @@index([organizationId])
+  @@index([event, createdAt])
+  @@index([label])
+  @@map("usage_events")
 }
 
 // A customizable public lead-capture form. `fields` holds an ordered JSON array

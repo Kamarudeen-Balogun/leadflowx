@@ -13,6 +13,10 @@ import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
 import { TEMPLATE_VARIABLES, EXAMPLE_TEMPLATE } from "@/lib/email-template";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
+import { LifecycleEmailManager } from "@/components/settings/LifecycleEmailManager";
+
+// Settings tabs. 'templates' and 'lifecycle' are admin-only.
+type SettingsTab = 'general' | 'email' | 'templates' | 'lifecycle';
 
 // ── Interactive Slider Component with Tooltip ────────────────────────────────────
 
@@ -252,14 +256,18 @@ const defaultSettings: Settings = {
 
 // ── Tab Switcher ─────────────────────────────────────────────────────────────
 
-function TabSwitcher({ activeTab, onTabChange, showTemplatesTab }: { activeTab: 'general' | 'email' | 'templates'; onTabChange: (tab: 'general' | 'email' | 'templates') => void; showTemplatesTab: boolean }) {
+function TabSwitcher({ activeTab, onTabChange, showAdminTabs }: { activeTab: SettingsTab; onTabChange: (tab: SettingsTab) => void; showAdminTabs: boolean }) {
   const baseTabs = [
     { id: 'general' as const, label: 'General', icon: 'settings' },
     { id: 'email' as const, label: 'Email', icon: 'mail', tourId: 'settings-email-tab' },
   ] as const;
 
-  const tabs = showTemplatesTab 
-    ? [...baseTabs, { id: 'templates' as const, label: 'Templates', icon: 'format_paint' }]
+  const tabs = showAdminTabs
+    ? [
+        ...baseTabs,
+        { id: 'templates' as const, label: 'Templates', icon: 'format_paint' },
+        { id: 'lifecycle' as const, label: 'Lifecycle', icon: 'campaign' },
+      ]
     : baseTabs;
 
   return (
@@ -1261,7 +1269,7 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'general' | 'email' | 'templates'>('general');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [userRole, setUserRole] = useState<string>('owner');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [loadingSettings, setLoadingSettings] = useState(true);
@@ -1931,7 +1939,7 @@ function SettingsContent() {
       </div>
 
       {/* Tab Switcher */}
-      <TabSwitcher activeTab={activeTab} onTabChange={setActiveTab} showTemplatesTab={userRole === 'admin'} />
+      <TabSwitcher activeTab={activeTab} onTabChange={setActiveTab} showAdminTabs={userRole === 'admin'} />
 
       <div className="space-y-6">
         {/* General Tab */}
@@ -2532,6 +2540,10 @@ function SettingsContent() {
         {/* Templates Tab */}
         {activeTab === 'templates' && (
           <EmailTemplatesManager showToast={showToast} />
+        )}
+
+        {activeTab === 'lifecycle' && userRole === 'admin' && (
+          <LifecycleEmailManager showToast={showToast} />
         )}
       </div>
 

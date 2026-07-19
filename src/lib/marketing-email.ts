@@ -55,13 +55,16 @@ export async function canSendMarketingEmail(
 }
 
 // Record that a marketing email was sent, so future cooldown checks see it.
+// `templateId` links to the lifecycle_email_templates variant used, or null when
+// the hardcoded default was sent — this is what powers per-user variant rotation.
 export async function logMarketingEmail(
   userId: string,
   segment: string,
   subject: string,
+  templateId?: string | null,
 ): Promise<void> {
   await prisma.marketingEmailLog.create({
-    data: { userId, segment, subject },
+    data: { userId, segment, subject, templateId: templateId ?? null },
   });
 }
 

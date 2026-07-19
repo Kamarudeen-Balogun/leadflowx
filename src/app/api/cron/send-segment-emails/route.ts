@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendEmail, getSegmentEmail } from '@/lib/email-service';
+import { getLifecycleEmailOverride } from '@/lib/lifecycle-email';
 import { calculateUserMetrics, segmentUser, UserSegment } from '@/lib/user-segmentation';
 import { assertCronAuth } from '@/lib/cron-auth';
 import {
@@ -62,12 +63,34 @@ export async function POST(request: NextRequest) {
       // Skip if filtering by a specific segment.
       if (segment && segment !== 'all' && userSegment !== segment) continue;
 
-      // Some segments (e.g. active_free_user) get no proactive email.
-      const emailTemplate = getSegmentEmail(userSegment, user.name || 'there', {
+      // Prefer an admin-authored variant (rotates per user); fall back to the
+      // hardcoded default. Some segments (e.g. active_free_user) get no email.
+      const displayName = user.name || 'there';
+      const override = await getLifecycleEmailOverride(userSegment, user.id, {
+        name: displayName,
         leadsCreated: metrics.leadsCreated,
         daysSinceSignup: metrics.daysSinceSignup,
-        trialEndsAt: metrics.trialEndsAt,
       });
+
+      let templateId: string | null = null;
+      let emailTemplate: { subject: string; html: string; text?: string; useContactEmail?: boolean } | null;
+
+      if (override) {
+        templateId = override.templateId;
+        emailTemplate = {
+          subject: override.subject,
+          html: override.html,
+          text: override.text,
+          useContactEmail: true,
+        };
+      } else {
+        emailTemplate = getSegmentEmail(userSegment, displayName, {
+          leadsCreated: metrics.leadsCreated,
+          daysSinceSignup: metrics.daysSinceSignup,
+          trialEndsAt: metrics.trialEndsAt,
+        });
+      }
+
       if (!emailTemplate) {
         results.push({ email: user.email, segment: userSegment, sent: false, skipped: 'no_email_for_segment' });
         continue;
@@ -100,7 +123,7 @@ export async function POST(request: NextRequest) {
       // Only log a send that actually went out, so a failure doesn't start the
       // cooldown clock and suppress the retry on the next run.
       if (result.success) {
-        await logMarketingEmail(user.id, userSegment, emailTemplate.subject);
+        await logMarketingEmail(user.id, userSegment, emailTemplate.subject, templateId);
       }
 
       results.push({

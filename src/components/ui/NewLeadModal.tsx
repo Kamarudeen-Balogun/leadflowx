@@ -238,7 +238,7 @@ export function NewLeadModal({ isOpen, onClose, onLeadCreated }: NewLeadModalPro
 
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="secondary" type="button" onClick={onClose} disabled={submitting}>Cancel</Button>
-            <Button variant="ai" type="submit" disabled={submitting}>
+            <Button variant="ai" type="submit" disabled={submitting} data-track="lead-add">
               <span className="material-symbols-outlined text-base animate-pulse">{submitting ? "progress_activity" : "auto_awesome"}</span>
               {submitting ? "Adding..." : "Add & Enrich"}
             </Button>

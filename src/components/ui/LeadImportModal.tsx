@@ -5,6 +5,7 @@ import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/hooks/useToast";
+import { trackEvent } from "@/lib/usage-tracker";
 
 interface LeadImportModalProps {
   isOpen: boolean;
@@ -253,6 +254,7 @@ export function LeadImportModal({ isOpen, onClose, onImportComplete }: LeadImpor
   const handleImport = async () => {
     if (!parsedData) return;
 
+    trackEvent("lead-import", { metadata: { count: parsedData.rows.length } });
     setStep("importing");
     setIsProcessing(true);
     setUploadProgress(0);

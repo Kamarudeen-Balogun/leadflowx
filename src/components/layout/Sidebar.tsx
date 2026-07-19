@@ -53,6 +53,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
   const [userEmail, setUserEmail] = useState("");
   const [collapsed, setCollapsed] = useState(true);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -63,9 +64,24 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
       }
     });
 
+    // Reveal admin-only nav (Analytics) when the platform role is admin.
+    fetch("/api/settings")
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((d: { role?: string }) => setIsAdmin(d.role === "admin"))
+      .catch(() => {});
+
     const saved = localStorage.getItem("sidebar-collapsed");
     if (saved === "false") setCollapsed(false);
   }, []);
+
+  // Admin analytics sits just above Settings when the user is an admin.
+  const items = isAdmin
+    ? [
+        ...navItems.slice(0, navItems.length - 1),
+        { label: "Analytics", href: "/admin/analytics", icon: "monitoring" },
+        navItems[navItems.length - 1],
+      ]
+    : navItems;
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -105,7 +121,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
 
         {/* Navigation icons */}
         <nav className="flex-1 py-4 px-3 space-y-1">
-          {navItems.map((item, index) => {
+          {items.map((item, index) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             const isSettings = item.href === "/settings";
             return (
@@ -201,7 +217,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
 
             {/* Navigation */}
             <nav className="flex-1 py-4 px-3 space-y-1">
-              {navItems.map((item, index) => {
+              {items.map((item, index) => {
                 const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
                 const isSettings = item.href === "/settings";
                 return (
