@@ -79,6 +79,9 @@ export default function WorkflowsPage() {
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  // Optional business-type category, e.g. arriving from onboarding
+  // (/workflows?category=restaurant). Pre-filters + opens the template gallery.
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -97,6 +100,17 @@ export default function WorkflowsPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Read ?category= once on mount (reading window.location avoids wrapping the
+  // whole page in a Suspense boundary just for useSearchParams).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const category = params.get("category");
+    if (category) {
+      setCategoryFilter(category);
+      setShowTemplates(true);
+    }
+  }, []);
 
   const handleActivate = async (workflowId: string, active: boolean) => {
     try {
@@ -364,15 +378,34 @@ export default function WorkflowsPage() {
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-xl font-bold">Create Workflow</h2>
-                <p className="text-sm text-text-secondary">Choose a template to get started</p>
+                <p className="text-sm text-text-secondary">
+                  {categoryFilter && templates.some((t) => t.category === categoryFilter)
+                    ? "Templates matched to your business type"
+                    : "Choose a template to get started"}
+                </p>
               </div>
               <button onClick={() => setShowTemplates(false)} className="text-text-secondary hover:text-text-primary">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
 
+            {categoryFilter && templates.some((t) => t.category === categoryFilter) && (
+              <button
+                onClick={() => setCategoryFilter(null)}
+                className="mb-4 inline-flex items-center gap-1 text-xs text-primary hover:text-primary-light transition-colors"
+              >
+                <span className="material-symbols-outlined text-sm">filter_alt_off</span>
+                Show all templates
+              </button>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {templates.map((template) => (
+              {/* Filter to the business-type category when it has matches; otherwise
+                  fall back to showing everything so the gallery is never empty. */}
+              {(categoryFilter && templates.some((t) => t.category === categoryFilter)
+                ? templates.filter((t) => t.category === categoryFilter)
+                : templates
+              ).map((template) => (
                 <GlassCard
                   key={template.id}
                   className="cursor-pointer hover:border-secondary/30 transition-colors"

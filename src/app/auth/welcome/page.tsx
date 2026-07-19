@@ -34,7 +34,9 @@ export default function WelcomePage() {
         });
       }
       
-      router.push('/dashboard');
+      // New users pick a business type first (non-blocking; skippable there).
+      // The onboarding page redirects existing profiles onward on its own.
+      router.push('/onboarding/business-type');
       router.refresh();
     } catch (error) {
       console.error('Error navigating to dashboard:', error);
@@ -147,14 +149,14 @@ export default function WelcomePage() {
               </>
             ) : (
               <>
-                <span className="material-symbols-outlined text-base">dashboard</span>
-                Go to Dashboard
+                <span className="material-symbols-outlined text-base">arrow_forward</span>
+                Get Started
               </>
             )}
           </button>
 
           <p className="text-xs text-text-secondary/60 mt-4">
-            Click the button above to access your dashboard
+            Just a couple quick questions to set up your workspace
           </p>
         </div>
       </div>
