@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
 import { renderTemplate } from '@/lib/email-template';
 import { sendEmail, wrapLifecycleEmail } from '@/lib/email-service';
+import { sanitizeEmail } from '@/lib/sanitize';
 
 // Preview or send-test a lifecycle email variant with sample data, so an admin
 // can see exactly what recipients get before activating it.
 //
-// POST { subject, body, action: 'preview' | 'send' }
+// POST { subject, body, action: 'preview' | 'send', toEmail? }
 //   preview -> returns rendered { subject, html } (no email sent)
-//   send    -> sends the rendered email to the requesting admin's own address
+//   send    -> sends the rendered email to `toEmail` (any address the admin
+//              controls), defaulting to the requesting admin's own address.
 
 const SAMPLE_VARS = {
   name: 'Alex',
@@ -37,9 +39,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ subject, html });
   }
 
-  // action === 'send' — deliver a test to the admin's own inbox.
+  // action === 'send' — deliver a test to any address the admin provides
+  // (so they can check rendering in a real inbox), defaulting to their own.
+  const requested = body.toEmail ? sanitizeEmail(String(body.toEmail)) : '';
+  if (body.toEmail && !requested) {
+    return NextResponse.json({ error: 'Invalid test email address' }, { status: 400 });
+  }
+  const to = requested || guard.auth.userEmail;
+
   const result = await sendEmail({
-    to: guard.auth.userEmail,
+    to,
     subject: `[TEST] ${subject}`,
     html,
     useContactEmail: true,
@@ -48,5 +57,5 @@ export async function POST(request: NextRequest) {
   if (!result.success) {
     return NextResponse.json({ error: result.error || 'Failed to send test email' }, { status: 502 });
   }
-  return NextResponse.json({ success: true, sentTo: guard.auth.userEmail });
+  return NextResponse.json({ success: true, sentTo: to });
 }

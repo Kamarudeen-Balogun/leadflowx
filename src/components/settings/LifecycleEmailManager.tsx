@@ -53,6 +53,9 @@ export function LifecycleEmailManager({
   const [editing, setEditing] = useState<Variant | null>(null);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [testEmail, setTestEmail] = useState("");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [generating, setGenerating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -165,7 +168,12 @@ export function LifecycleEmailManager({
     const res = await fetch("/api/admin/lifecycle-emails/test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ subject: editing.subject, body: editing.body, action: "send" }),
+      body: JSON.stringify({
+        subject: editing.subject,
+        body: editing.body,
+        action: "send",
+        toEmail: testEmail.trim() || undefined,
+      }),
     });
     if (res.ok) {
       const data = await res.json();
@@ -173,6 +181,34 @@ export function LifecycleEmailManager({
     } else {
       const err = await res.json().catch(() => ({}));
       showToast(err.error || "Test send failed", "info", "error");
+    }
+  };
+
+  const generateWithAI = async () => {
+    if (!editing) return;
+    if (!aiPrompt.trim()) {
+      showToast("Describe the email you want first", "info", "info");
+      return;
+    }
+    setGenerating(true);
+    try {
+      const res = await fetch("/api/admin/lifecycle-emails/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: aiPrompt, segment: editing.segment }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.subject || !data.body) {
+        showToast(data.error || "Generation failed", "info", "error");
+        return;
+      }
+      setEditing({ ...editing, subject: data.subject, body: data.body });
+      setPreview(null);
+      showToast("Draft generated — review before saving", "success", "check_circle");
+    } catch {
+      showToast("Generation failed", "info", "error");
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -316,6 +352,29 @@ export function LifecycleEmailManager({
                   placeholder="e.g. Friendly nudge"
                 />
               </div>
+              <div className="rounded-lg border border-primary/20 bg-primary/[0.04] p-3">
+                <label className="text-xs font-medium text-primary flex items-center gap-1">
+                  <span className="material-symbols-outlined text-sm">auto_awesome</span>
+                  Write with AI
+                </label>
+                <p className="text-[10px] text-text-secondary mt-0.5 mb-2">
+                  Describe the email you want and AI drafts the subject + body for you.
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    className={inputClass}
+                    value={aiPrompt}
+                    onChange={(e) => setAiPrompt(e.target.value)}
+                    placeholder="e.g. A warm nudge for users who haven't logged in for 2 weeks"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") generateWithAI();
+                    }}
+                  />
+                  <Button variant="secondary" size="sm" onClick={generateWithAI} disabled={generating}>
+                    {generating ? "Writing..." : "Generate"}
+                  </Button>
+                </div>
+              </div>
               <div>
                 <label className="text-xs text-text-secondary">Subject</label>
                 <input
@@ -388,15 +447,25 @@ export function LifecycleEmailManager({
               )}
             </div>
 
+            <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-2">
+              <input
+                type="email"
+                className={`${inputClass} sm:max-w-xs`}
+                value={testEmail}
+                onChange={(e) => setTestEmail(e.target.value)}
+                placeholder="Send test to… (defaults to you)"
+              />
+              <Button variant="secondary" size="sm" onClick={sendTest}>
+                <span className="material-symbols-outlined text-sm mr-1">send</span>
+                Send test
+              </Button>
+            </div>
+
             <div className="flex items-center justify-between gap-2 mt-5">
               <div className="flex gap-2">
                 <Button variant="secondary" size="sm" onClick={doPreview}>
                   <span className="material-symbols-outlined text-sm mr-1">visibility</span>
                   Preview
-                </Button>
-                <Button variant="secondary" size="sm" onClick={sendTest}>
-                  <span className="material-symbols-outlined text-sm mr-1">send</span>
-                  Send test to me
                 </Button>
               </div>
               <div className="flex gap-2">
