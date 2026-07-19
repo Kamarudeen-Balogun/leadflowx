@@ -10,9 +10,14 @@ Edge Function in the path (the functions under `supabase/functions/` are
 deprecated — see the banners in those files).
 
 ```
-pg_cron  ──net.http_post──▶  https://<app>/api/cron/<job>
+pg_cron  ──net.http_get/http_post──▶  https://<app>/api/cron/<job>
              Authorization: Bearer <CRON_SECRET>
 ```
+
+The two operational routes (`process-queue`, `check-email-replies`) are **GET**
+handlers, so their jobs use `net.http_get`. The email routes are **POST**
+handlers, so their jobs use `net.http_post` with a JSON body. Using the wrong
+method returns HTTP 405.
 
 Vercel Cron is intentionally **not** used: on the free Hobby plan it is capped
 at daily frequency and 2 jobs, which cannot run the 2-minute queue or 5-minute
@@ -66,17 +71,28 @@ goes through this path and is never gated.
 
 ## Installing / updating the schedule
 
+On Supabase the app DB role can't run `ALTER DATABASE ... SET` (needs
+superuser), so the URL and secret are **inlined** into each job body rather than
+read from `current_setting()`. Job bodies live in `cron.job`, which is only
+readable by privileged roles.
+
 1. Open the Supabase SQL editor for the project.
 2. Open [supabase/migrations/058_cron_jobs_authoritative.sql](../supabase/migrations/058_cron_jobs_authoritative.sql).
-3. In **Step 2**, set the two database settings to real values:
-   ```sql
-   ALTER DATABASE postgres SET "app.settings.app_url"     = 'https://your-app.vercel.app';
-   ALTER DATABASE postgres SET "app.settings.cron_secret" = 'your-CRON_SECRET';
-   ```
+3. Find-and-replace the two placeholders everywhere in the file:
+   - `__APP_URL__` → e.g. `https://leadflowx-neon.vercel.app` (no trailing `/`)
+   - `__CRON_SECRET__` → the exact `CRON_SECRET` from the app environment
 4. Run the whole file. Re-running is safe — it unschedules the jobs first.
-5. Verify:
+5. Verify the jobs and their HTTP responses:
    ```sql
    SELECT jobid, jobname, schedule, active FROM cron.job ORDER BY jobname;
+
+   SELECT j.jobname, d.status, d.return_message, d.start_time
+   FROM cron.job_run_details d JOIN cron.job j ON j.jobid = d.jobid
+   ORDER BY d.start_time DESC LIMIT 10;
+
+   -- status_code should be 200:
+   SELECT id, status_code, LEFT(content,200), created
+   FROM net._http_response ORDER BY created DESC LIMIT 10;
    ```
 
 Migrations `050` and `051` are **superseded** and must not be run (they defined

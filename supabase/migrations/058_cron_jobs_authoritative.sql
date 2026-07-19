@@ -1,44 +1,36 @@
 -- ───────────────────────────────────────────────────────────────────────────────
 -- LeadFlowX — Authoritative Cron Jobs (supersedes 050 & 051)
 -- ───────────────────────────────────────────────────────────────────────────────
--- This is the SINGLE source of truth for all scheduled jobs. Migrations 050 and
--- 051 are superseded — do NOT run them; they defined conflicting versions of the
--- same job names and one of them used an auth header the API rejects.
+-- SINGLE source of truth for all scheduled jobs. Migrations 050 and 051 are
+-- superseded — do NOT run them; they defined conflicting versions of the same
+-- job names and used an auth path the API rejects.
 --
--- ARCHITECTURE (decided): pg_cron -> net.http_post -> Next.js /api/cron/* routes
--- DIRECTLY. No Supabase Edge Function hop. Every route authenticates with
+-- ARCHITECTURE: pg_cron -> pg_net -> Next.js /api/cron/* routes DIRECTLY. No
+-- Supabase Edge Function hop. Every route authenticates with
 --   Authorization: Bearer <CRON_SECRET>
 -- (see src/lib/cron-auth.ts). The Supabase service-role key is NOT used here.
 --
--- PREREQUISITES
---   1. pg_net extension (for HTTP from Postgres).
---   2. Set the two settings in Step 2 to real values, then run this whole file
---      in the Supabase SQL editor. Re-running is safe (jobs are unscheduled
---      first).
+-- METHOD MATTERS: process-queue and check-email-replies are GET handlers, so
+-- they use net.http_get. The email jobs are POST handlers, so they use
+-- net.http_post with a JSON body.
 --
--- WHY BOTH URL + SECRET AS SETTINGS: pg_cron job bodies are stored as text and
--- read current_setting() at run time, so the values must persist. On Supabase,
--- set them as database-level settings (Step 2) — a plain SET only lasts the
--- session and the cron worker won't see it.
+-- CONFIG: On Supabase the app DB role cannot run `ALTER DATABASE ... SET`
+-- (permission denied — needs superuser), so we do NOT use current_setting().
+-- Instead, the app URL and CRON_SECRET are inlined directly into each job body.
+-- Job bodies live in the cron.job table, which is only readable by privileged
+-- roles, so the secret is not world-readable. Before running this file, replace
+-- the two placeholders everywhere:
+--     __APP_URL__       e.g. https://leadflowx-neon.vercel.app   (no trailing /)
+--     __CRON_SECRET__   the exact CRON_SECRET from the app environment
+-- (In an editor: find-and-replace __APP_URL__ and __CRON_SECRET__.)
+--
+-- Re-running is safe: Step 3 unschedules the jobs first.
 -- ───────────────────────────────────────────────────────────────────────────────
 
 -- ── Step 1: Extensions ──────────────────────────────────────────────────────────
 CREATE EXTENSION IF NOT EXISTS pg_net;
 
--- ── Step 2: Configuration ─────────────────────────────────────────────────────--
--- Replace the placeholders, then run. ALTER DATABASE persists across sessions so
--- the cron background worker can read them. Reconnect once after running these
--- two lines so current_setting() picks them up in the same session (optional —
--- the scheduled jobs will read them fine regardless).
---
---   ALTER DATABASE postgres SET "app.settings.app_url"     = 'https://your-app.vercel.app';
---   ALTER DATABASE postgres SET "app.settings.cron_secret" = 'your-CRON_SECRET-from-env';
---
--- Uncomment and edit:
--- ALTER DATABASE postgres SET "app.settings.app_url"     = '<YOUR_APP_URL_HERE>';
--- ALTER DATABASE postgres SET "app.settings.cron_secret" = '<YOUR_CRON_SECRET_HERE>';
-
--- ── Step 3: Clear any prior jobs (idempotent re-install) ─────────────────────────
+-- ── Step 2: Clear any prior jobs (idempotent re-install) ─────────────────────────
 -- Unschedule everything this file (and the superseded 050/051) may have created.
 DO $$
 DECLARE
@@ -60,12 +52,9 @@ BEGIN
   END LOOP;
 END $$;
 
--- ── Step 4: Helper — build the Authorization header from settings ────────────────
--- (Inlined per-job below; kept as a comment for reference.)
---   'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-
 -- ═══════════════════════════════════════════════════════════════════════════════
--- OPERATIONAL JOBS (the ones that were previously NOT scheduled at all)
+-- OPERATIONAL JOBS (GET handlers — use net.http_get)
+-- These are the time-sensitive jobs that were previously NOT scheduled at all.
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 -- ── Process enrichment queue — every 2 minutes ──────────────────────────────────
@@ -73,13 +62,9 @@ SELECT cron.schedule(
   'process-queue',
   '*/2 * * * *',
   $$
-  SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/process-queue',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
-    body := '{}'::jsonb
+  SELECT net.http_get(
+    url := '__APP_URL__/api/cron/process-queue',
+    headers := jsonb_build_object('Authorization', 'Bearer __CRON_SECRET__')
   );
   $$
 );
@@ -89,19 +74,15 @@ SELECT cron.schedule(
   'check-email-replies',
   '*/5 * * * *',
   $$
-  SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/check-email-replies',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
-    body := '{}'::jsonb
+  SELECT net.http_get(
+    url := '__APP_URL__/api/cron/check-email-replies',
+    headers := jsonb_build_object('Authorization', 'Bearer __CRON_SECRET__')
   );
   $$
 );
 
 -- ═══════════════════════════════════════════════════════════════════════════════
--- LIFECYCLE / MARKETING EMAIL JOBS
+-- LIFECYCLE / MARKETING EMAIL JOBS (POST handlers — use net.http_post)
 -- Cooldown + per-segment repeat guard + opt-out are enforced in the API
 -- (src/lib/marketing-email.ts), so overlapping schedules can't double-send.
 -- ═══════════════════════════════════════════════════════════════════════════════
@@ -114,11 +95,8 @@ SELECT cron.schedule(
   '0 9 * * *',
   $$
   SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
+    url := '__APP_URL__/api/cron/send-segment-emails',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer __CRON_SECRET__'),
     body := jsonb_build_object('segment', 'all')
   );
   $$
@@ -130,11 +108,8 @@ SELECT cron.schedule(
   '0 8 * * *',
   $$
   SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
+    url := '__APP_URL__/api/cron/send-segment-emails',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer __CRON_SECRET__'),
     body := jsonb_build_object('segment', 'trial_expired')
   );
   $$
@@ -146,11 +121,8 @@ SELECT cron.schedule(
   '0 10 * * 3',
   $$
   SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
+    url := '__APP_URL__/api/cron/send-segment-emails',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer __CRON_SECRET__'),
     body := jsonb_build_object('segment', 'dormant')
   );
   $$
@@ -162,11 +134,8 @@ SELECT cron.schedule(
   '0 14 * * 5',
   $$
   SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/send-segment-emails',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
+    url := '__APP_URL__/api/cron/send-segment-emails',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer __CRON_SECRET__'),
     body := jsonb_build_object('segment', 'at_risk_churn')
   );
   $$
@@ -179,18 +148,23 @@ SELECT cron.schedule(
   '0 9 * * 1',
   $$
   SELECT net.http_post(
-    url := current_setting('app.settings.app_url', true) || '/api/cron/send-weekly-digest',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'Authorization', 'Bearer ' || current_setting('app.settings.cron_secret', true)
-    ),
+    url := '__APP_URL__/api/cron/send-weekly-digest',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer __CRON_SECRET__'),
     body := '{}'::jsonb
   );
   $$
 );
 
--- ── Step 5: Verify ──────────────────────────────────────────────────────────────
+-- ── Step 4: Verify ──────────────────────────────────────────────────────────────
 SELECT jobid, jobname, schedule, active FROM cron.job ORDER BY jobname;
+
+-- Recent outcomes (status should be 'succeeded'; check net._http_response for the
+-- HTTP status code returned by the app):
+--   SELECT j.jobname, d.status, d.return_message, d.start_time
+--   FROM cron.job_run_details d JOIN cron.job j ON j.jobid = d.jobid
+--   ORDER BY d.start_time DESC LIMIT 10;
+--   SELECT id, status_code, LEFT(content,200), created
+--   FROM net._http_response ORDER BY created DESC LIMIT 10;
 
 -- ───────────────────────────────────────────────────────────────────────────────
 -- To remove ALL jobs later:
