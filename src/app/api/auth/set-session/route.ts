@@ -1,35 +1,58 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createSessionCookie } from '@/lib/session';
+import { createAdminClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 
+/**
+ * Exchange a verified Supabase access token for an app session cookie.
+ *
+ * SECURITY: This route mints a signed `lfx_session` cookie, so it must never
+ * trust a client-supplied identity. The caller proves who they are with a
+ * Supabase `accessToken` (obtained from signInWithPassword / OAuth on the
+ * client); we verify it server-side with `getUser(token)` and derive the
+ * identity from the *verified* token — never from the request body.
+ */
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { userId, email } = body;
+  const { accessToken } = body;
 
-  if (!userId || !email) {
-    return NextResponse.json({ error: 'Missing userId or email' }, { status: 400 });
+  if (!accessToken || typeof accessToken !== 'string') {
+    return NextResponse.json({ error: 'Missing accessToken' }, { status: 400 });
   }
 
-  // Verify user exists in database before creating session
-  // This prevents sessions from being created for deleted users
+  // Verify the token against Supabase. This validates the JWT signature and
+  // expiry and returns the authenticated user — the only trustworthy identity.
+  const supabase = await createAdminClient();
+  const { data, error } = await supabase.auth.getUser(accessToken);
+
+  if (error || !data?.user) {
+    return NextResponse.json({ error: 'Invalid or expired access token' }, { status: 401 });
+  }
+
+  const verifiedId = data.user.id;
+  const verifiedEmail = data.user.email;
+
+  if (!verifiedEmail) {
+    return NextResponse.json({ error: 'Token has no associated email' }, { status: 401 });
+  }
+
+  // Ensure the user exists in our DB (prevents sessions for deleted users).
   const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, email: true, organizationId: true }
+    where: { id: verifiedId },
+    select: { id: true, email: true },
   });
 
   if (!user) {
     return NextResponse.json({ error: 'User not found in database' }, { status: 404 });
   }
 
-  // Verify email matches (prevent session hijacking via email change)
-  if (user.email !== email) {
-    return NextResponse.json({ error: 'Email does not match database record' }, { status: 403 });
-  }
-
-  const cookieValue = await createSessionCookie(userId, email);
+  const cookieValue = await createSessionCookie(verifiedId, verifiedEmail);
   const response = NextResponse.json({ success: true });
 
-  response.headers.set('Set-Cookie', `lfx_session=${cookieValue}; Path=/; Max-Age=604800; SameSite=Lax`);
+  response.headers.set(
+    'Set-Cookie',
+    `lfx_session=${cookieValue}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax`,
+  );
 
   return response;
 }

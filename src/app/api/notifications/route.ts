@@ -3,41 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 
+// SECURITY: These handlers use session-based auth only. A prior header-based
+// fallback (x-organization-id) was removed — it synthesized an admin context
+// for any org id supplied in an unauthenticated request header, allowing any
+// anonymous caller to read/create/update/delete another org's notifications.
+// The client already sends the session cookie, so no fallback is needed.
+
 export async function GET(request: NextRequest) {
-  // Support both session-based and header-based authentication
-  let auth = await getAuthContext();
-  
-  // If session-based auth fails, try header-based auth
-  if (!auth) {
-    const organizationId = request.headers.get("x-organization-id");
-    if (organizationId) {
-      const organization = await prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: {
-          id: true,
-          name: true,
-          plan: true,
-          trialEndsAt: true,
-          maxLeads: true,
-          maxEmailAccounts: true,
-          maxSubAccounts: true
-        }
-      });
-      
-      if (organization) {
-        auth = {
-          userId: "system",
-          organizationId: organization.id,
-          organizationName: organization.name || "",
-          userRole: "admin",
-          userJobRole: "System",
-          userEmail: "system@leadflowx.app",
-          userName: "System",
-        };
-      }
-    }
-  }
-  
+  const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const unreadOnly = request.nextUrl.searchParams.get("unread") === "true";
@@ -62,39 +35,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  // Support both session-based and header-based authentication
-  let auth = await getAuthContext();
-  
-  if (!auth) {
-    const organizationId = request.headers.get("x-organization-id");
-    if (organizationId) {
-      const organization = await prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: {
-          id: true,
-          name: true,
-          plan: true,
-          trialEndsAt: true,
-          maxLeads: true,
-          maxEmailAccounts: true,
-          maxSubAccounts: true
-        }
-      });
-      
-      if (organization) {
-        auth = {
-          userId: "system",
-          organizationId: organization.id,
-          organizationName: organization.name || "",
-          userRole: "admin",
-          userJobRole: "System",
-          userEmail: "system@leadflowx.app",
-          userName: "System",
-        };
-      }
-    }
-  }
-  
+  const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
@@ -118,39 +59,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  // Support both session-based and header-based authentication
-  let auth = await getAuthContext();
-  
-  if (!auth) {
-    const organizationId = request.headers.get("x-organization-id");
-    if (organizationId) {
-      const organization = await prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: {
-          id: true,
-          name: true,
-          plan: true,
-          trialEndsAt: true,
-          maxLeads: true,
-          maxEmailAccounts: true,
-          maxSubAccounts: true
-        }
-      });
-      
-      if (organization) {
-        auth = {
-          userId: "system",
-          organizationId: organization.id,
-          organizationName: organization.name || "",
-          userRole: "admin",
-          userJobRole: "System",
-          userEmail: "system@leadflowx.app",
-          userName: "System",
-        };
-      }
-    }
-  }
-  
+  const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
@@ -175,39 +84,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  // Support both session-based and header-based authentication
-  let auth = await getAuthContext();
-  
-  if (!auth) {
-    const organizationId = request.headers.get("x-organization-id");
-    if (organizationId) {
-      const organization = await prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: {
-          id: true,
-          name: true,
-          plan: true,
-          trialEndsAt: true,
-          maxLeads: true,
-          maxEmailAccounts: true,
-          maxSubAccounts: true
-        }
-      });
-      
-      if (organization) {
-        auth = {
-          userId: "system",
-          organizationId: organization.id,
-          organizationName: organization.name || "",
-          userRole: "admin",
-          userJobRole: "System",
-          userEmail: "system@leadflowx.app",
-          userName: "System",
-        };
-      }
-    }
-  }
-  
+  const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();

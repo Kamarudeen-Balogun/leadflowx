@@ -46,7 +46,7 @@ export default function LoginPage() {
         await fetch('/api/auth/set-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: data.user.id, email: data.user.email }),
+          body: JSON.stringify({ accessToken: data.session?.access_token }),
         });
       } catch {
         // Cookie set may fail in some contexts, continue anyway

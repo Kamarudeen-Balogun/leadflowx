@@ -16,41 +16,13 @@ function generateWebhookSecret(): string {
   return randomBytes(32).toString('hex');
 }
 
-export async function GET(request: NextRequest) {
-  // Support both session-based and header-based authentication
-  let auth = await getAuthContext();
-  
-  // If session-based auth fails, try header-based auth
-  if (!auth) {
-    const organizationId = request.headers.get("x-organization-id");
-    if (organizationId) {
-      const organization = await prisma.organization.findUnique({
-        where: { id: organizationId },
-        select: {
-          id: true,
-          name: true,
-          plan: true,
-          trialEndsAt: true,
-          maxLeads: true,
-          maxEmailAccounts: true,
-          maxSubAccounts: true
-        }
-      });
-      
-      if (organization) {
-        auth = {
-          userId: "system",
-          organizationId: organization.id,
-          organizationName: organization.name || "",
-          userRole: "admin",
-          userEmail: "system@leadflowx.app",
-          userName: "System",
-          userJobRole: null,
-        };
-      }
-    }
-  }
-  
+export async function GET() {
+  // Session-based auth only. A prior header-based fallback (x-organization-id)
+  // was removed: it synthesized an admin context for any org id from an
+  // unauthenticated header, exposing org settings (incl. SMTP/IMAP creds and
+  // the webhook secret) cross-tenant. Never trust a client header for identity.
+  const auth = await getAuthContext();
+
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const map = await getCachedSettings(auth.organizationId);

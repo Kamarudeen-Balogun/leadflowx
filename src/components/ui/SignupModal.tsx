@@ -91,7 +91,7 @@ export function SignupModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
           await fetch('/api/auth/set-session', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: signInResult.data.user.id, email }),
+            body: JSON.stringify({ accessToken: signInResult.data.session?.access_token }),
           });
           router.push('/dashboard');
           router.refresh();

@@ -52,7 +52,7 @@ export function LoginModal({ isOpen, onClose, onSwitch }: AuthModalProps) {
       await fetch('/api/auth/set-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: data.user!.id, email }),
+        body: JSON.stringify({ accessToken: data.session?.access_token }),
       });
 
       await new Promise(resolve => setTimeout(resolve, 200));

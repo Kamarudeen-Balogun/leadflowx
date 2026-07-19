@@ -30,7 +30,7 @@ export default function WelcomePage() {
         await fetch('/api/auth/set-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId: session.user.id, email: session.user.email }),
+          body: JSON.stringify({ accessToken: session.access_token }),
         });
       }
       
