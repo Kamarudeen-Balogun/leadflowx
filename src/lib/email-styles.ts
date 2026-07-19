@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/lib/site";
+
 // Curated template styles. "professional" is the platform default and leads
 // with the LeadFlowX brand blue (#3B82F6). Older saved styles that were removed
 // (friendly/modern/creative/trust) fall back to professional automatically via
@@ -37,7 +39,7 @@ function escapeHtml(value: string): string {
 
 // Public origin for email assets (logo). Emails are opened outside the app, so
 // the logo must be an absolute URL.
-const EMAIL_ASSETS_URL = (process.env.EMAIL_ASSETS_URL || "https://leadflowx-neon.vercel.app").replace(/\/$/, "");
+const EMAIL_ASSETS_URL = (process.env.EMAIL_ASSETS_URL || SITE_URL).replace(/\/$/, "");
 
 export interface EmailBrandingOptions {
   /** Display name shown in the header (falls back to "LeadFlowX"). */
@@ -116,7 +118,7 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
           <tr>
             <td class="lfx-header-pad" style="padding:20px 32px;background:#f8f9fb;border-top:1px solid #e5e7eb;">
               <p style="margin:0;font-size:${footerFontSize};line-height:1.5;color:${footerColor};text-align:center;">
-                Sent via LeadFlowX &middot; <a href="{{unsubscribeUrl}}" style="color:${footerColor};text-decoration:underline;">Unsubscribe</a> &middot; <a href="${EMAIL_ASSETS_URL}/privacy" style="color:${footerColor};text-decoration:underline;">Privacy Policy</a>
+                Sent via LeadFlowX &middot; <a href="{{unsubscribeUrl}}" style="color:${footerColor};text-decoration:underline;">Unsubscribe</a> &middot; <a href="${SITE_URL}/privacy" style="color:${footerColor};text-decoration:underline;">Privacy Policy</a>
               </p>
             </td>
           </tr>

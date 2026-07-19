@@ -4,17 +4,21 @@ import { decrypt } from './encryption';
 import { getCachedSettings } from './settings-cache';
 import { wrapEmailHTML } from './email-styles';
 import { createNotification } from './notifications';
+import { SITE_URL } from './site';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://chip-chaplain-tapeless.ngrok-free.dev';
+// Canonical public origin. Falls back to SITE_URL (the resolved production
+// origin) rather than a stale ngrok/dev host so absolute links and the
+// Message-ID domain are always correct in deployed environments.
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || SITE_URL;
 
 // Domain used in the RFC-822 Message-ID we generate for every outbound email.
 // Replies carry this id back in In-Reply-To/References, which is how we match
 // them to the exact email we sent (see resolveReplyTarget in email-listener).
 function messageIdDomain(): string {
   try {
-    return new URL(APP_URL).hostname || 'leadflowx.app';
+    return new URL(APP_URL).hostname || new URL(SITE_URL).hostname;
   } catch {
-    return 'leadflowx.app';
+    return new URL(SITE_URL).hostname;
   }
 }
 

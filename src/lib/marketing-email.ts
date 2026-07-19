@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { prisma } from '@/lib/prisma';
+import { SITE_URL } from '@/lib/site';
 
 // ── Marketing / Lifecycle Email Policy ──────────────────────────────────────────
 // Segment and digest emails are marketing email. They must be rate-limited and
@@ -86,6 +87,6 @@ export async function getOrCreateUnsubscribeToken(userId: string): Promise<strin
 
 // Build the public one-click unsubscribe URL for a token.
 export function unsubscribeUrl(token: string): string {
-  const base = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const base = (process.env.NEXT_PUBLIC_APP_URL || SITE_URL).replace(/\/$/, '');
   return `${base}/api/unsubscribe/marketing?token=${encodeURIComponent(token)}`;
 }

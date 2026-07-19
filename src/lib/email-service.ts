@@ -1,11 +1,15 @@
 import { Resend } from 'resend';
+import { SITE_URL } from './site';
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
 // Sender emails - use noreply for transactional, contact for replyable
 const NOREPLY_EMAIL = process.env.RESEND_FROM_EMAIL || 'noreply@codeflowx.dev';
 const CONTACT_EMAIL = process.env.RESEND_CONTACT_EMAIL || 'contact@codeflowx.dev';
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+
+// Absolute origin for links in emails. Falls back to the resolved production
+// SITE_URL (never localhost) so links in sent mail are always reachable.
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || SITE_URL;
 const EMAIL_ASSETS_URL = process.env.EMAIL_ASSETS_URL || 'https://leadflowx-neon.vercel.app';
 const SENDER_NAME = 'Kamaruden, CEO @LeadFlowX';
 
