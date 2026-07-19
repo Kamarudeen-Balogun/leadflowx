@@ -5,6 +5,11 @@ import { sendEmail } from "@/lib/email-sender";
 import { wrapEmailHTML } from "@/lib/email-styles";
 import { renderTemplate, buildTemplateVars } from "@/lib/email-template";
 import { isPaidPlan } from "@/lib/branding";
+import {
+  isTrialActive,
+  getTrialBrandedSendsRemaining,
+  incrementTrialBrandedSendCount,
+} from "@/lib/trial-branding";
 import { sanitizeUrl, sanitizeHexColor } from "@/lib/sanitize";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -56,22 +61,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     select: {
       plan: true,
       subscriptionEndsAt: true,
+      trialEndsAt: true,
       name: true,
       brandLogoUrl: true,
       brandColor: true,
     },
   });
   const paid = !!org && isPaidPlan(org);
+  // Trial orgs get a taste of custom branding for their first N sends
+  // (lifetime); after the cap they fall back to the platform look until they
+  // upgrade. Only consume the allowance if the send actually succeeds.
+  const trialActive = !!org && isTrialActive(org);
+  const trialBrandingAvailable =
+    trialActive && (await getTrialBrandedSendsRemaining(auth.organizationId)) > 0;
+  const useCustomBranding = paid || trialBrandingAvailable;
+
   const platformMark = paid ? "subtle" : "prominent";
-  // Paid orgs get their own name in the header; free/trial keep LeadFlowX
+  // Branded orgs get their own name in the header; others keep LeadFlowX
   // prominent (header default) so the platform stays front-and-center.
-  const brandName = paid ? senderCompany || org?.name || undefined : undefined;
-  // Re-sanitize branding at the email sink (defense in depth) — only applied
-  // for paid orgs so free/trial emails always carry the platform look.
+  const brandName = useCustomBranding ? senderCompany || org?.name || undefined : undefined;
+  // Re-sanitize branding at the email sink (defense in depth). Applied for paid
+  // orgs and trial orgs still within their branded-send allowance.
   const brandLogoUrl =
-    paid && org?.brandLogoUrl ? sanitizeUrl(org.brandLogoUrl) || undefined : undefined;
+    useCustomBranding && org?.brandLogoUrl ? sanitizeUrl(org.brandLogoUrl) || undefined : undefined;
   const accentColor =
-    paid && org?.brandColor ? sanitizeHexColor(org.brandColor) || undefined : undefined;
+    useCustomBranding && org?.brandColor ? sanitizeHexColor(org.brandColor) || undefined : undefined;
 
   // Wrap in template if not already full HTML
   let html = renderedBody;
@@ -98,6 +112,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   if (result.success) {
+    // A trial org just spent one of its lifetime branded sends. Only count it
+    // when the branding was actually applied (trial, not paid) and the send
+    // went out, so a failed send never burns the allowance.
+    if (trialBrandingAvailable && !paid) {
+      await incrementTrialBrandedSendCount(auth.organizationId);
+    }
+
     // Clear outreach draft after sending
     await prisma.lead.update({
       where: { id: lead.id },
