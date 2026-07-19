@@ -153,14 +153,8 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
             // Process emails sequentially to avoid connection pool exhaustion
             for (const parsed of parsedEmails) {
               try {
-                const trackingId = extractTrackingId(parsed);
-
-                if (trackingId) {
-                  await processReply(parsed, trackingId, account.id);
-                  replies++;
-                } else {
-                  await processReplyBySender(parsed, account.id);
-                }
+                const processed = await processIncomingEmail(parsed, account.id);
+                if (processed) replies++;
               } catch (err) {
                 console.error('Failed to process email:', err);
               }
@@ -193,131 +187,179 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
   });
 }
 
-function extractTrackingId(parsed: any): string | null {
-  // Check headers for our tracking ID - mailparser puts headers in parsed.headers
-  const headers = parsed.headers || {};
-
-  // Check X-LeadFlowX-Tracking header (case-insensitive)
-  const trackingHeader =
-    headers['x-leadflowx-tracking'] ||
-    headers['X-LeadFlowX-Tracking'] ||
-    headers['X-Leadflowx-Tracking'];
-
-  if (trackingHeader) {
-    return typeof trackingHeader === 'string' ? trackingHeader.trim() : null;
-  }
-
-  // Check In-Reply-To header for reply tracking
-  const inReplyTo =
-    headers['in-reply-to'] ||
-    headers['In-Reply-To'] ||
-    headers['In-Reply-To'];
-
-  if (inReplyTo) {
-    const messageId = typeof inReplyTo === 'string' ? inReplyTo.trim() : '';
-    if (messageId) {
-      return `reply:${messageId}`;
+// Pull a header value that may live on a mailparser Map, a plain object
+// (Gmail path builds one), or as a convenience field on the parsed object.
+function getHeader(parsed: any, name: string): string {
+  const lower = name.toLowerCase();
+  const headers = parsed.headers;
+  if (headers) {
+    if (typeof headers.get === 'function') {
+      const v = headers.get(lower);
+      if (v) return typeof v === 'string' ? v : String(v);
+    } else if (typeof headers === 'object') {
+      const v = headers[lower] ?? headers[name];
+      if (v) return typeof v === 'string' ? v : String(v);
     }
   }
-
-  // Check References header (some email clients use this instead of In-Reply-To)
-  const references =
-    headers['references'] ||
-    headers['References'];
-
-  if (references) {
-    const refMessageId = typeof references === 'string' ? references.trim().split(/\s+/).pop() || '' : '';
-    if (refMessageId) {
-      return `reply:${refMessageId}`;
-    }
-  }
-
-  // Check body for tracking comment (fallback, often stripped by email clients)
-  const body = parsed.text || parsed.html || '';
-  const match = body.match(/<!--\s*tracking:(trk_[\w]+)\s*-->/);
-  return match ? match[1] : null;
+  return '';
 }
 
-export async function processReply(parsed: any, trackingId: string, accountId: string): Promise<void> {
-  let sequenceEmail = null;
-  let lead = null;
-  let sequence = null;
+// Extract every RFC-822 message-id token (the <...@...> forms) from a header
+// value. In-Reply-To usually has one; References can have several.
+function extractMessageIds(value: string): string[] {
+  if (!value) return [];
+  const bracketed = value.match(/<[^>]+>/g);
+  if (bracketed && bracketed.length) return bracketed.map((s) => s.trim());
+  const bare = value.trim();
+  return bare ? [`<${bare.replace(/^<|>$/g, '')}>`] : [];
+}
 
-  // Handle reply tracking via In-Reply-To header
-  if (trackingId.startsWith('reply:')) {
-    const originalMessageId = trackingId.substring(6);
-    // Find the event with this messageId
-    const event = await prisma.event.findFirst({
-      where: {
-        type: 'email_sent',
-        data: { contains: originalMessageId },
-      },
+// Turn "Name <email@x>" or a bare address into just the address, lowercased.
+function extractEmailAddress(parsed: any): string {
+  // mailparser gives a structured address object
+  const structured = parsed.from?.value?.[0]?.address;
+  const raw = structured || getHeader(parsed, 'from') || '';
+  const match = raw.match(/<([^>]+)>/);
+  const addr = match ? match[1] : raw;
+  return addr.trim().toLowerCase();
+}
+
+function extractFromName(parsed: any): string {
+  const structured = parsed.from?.value?.[0]?.name;
+  if (structured) return structured;
+  const raw = getHeader(parsed, 'from');
+  const nameMatch = raw.match(/^\s*"?([^"<]+?)"?\s*</);
+  return nameMatch ? nameMatch[1].trim() : '';
+}
+
+interface ReplyTarget {
+  sentEmail: { id: string; leadId: string | null; organizationId: string; isTest: boolean } | null;
+  lead: { id: string; name: string; company: string | null; organizationId: string } | null;
+  matchedBy: 'message-id' | 'sender' | 'none';
+}
+
+// Resolve which sent email / lead an incoming message is replying to.
+// Primary signal: In-Reply-To / References pointing at a Message-ID we set.
+// Fallback: the sender address matches a lead we've emailed.
+async function resolveReplyTarget(parsed: any, accountId: string): Promise<ReplyTarget> {
+  const inReplyTo = getHeader(parsed, 'in-reply-to');
+  const references = getHeader(parsed, 'references');
+  const candidateIds = [...extractMessageIds(inReplyTo), ...extractMessageIds(references)];
+
+  if (candidateIds.length) {
+    const sentEmail = await prisma.sentEmail.findFirst({
+      where: { messageId: { in: candidateIds } },
     });
-
-    if (!event || !event.leadId) return;
-
-    lead = await prisma.lead.findUnique({ where: { id: event.leadId } });
-    if (!lead) return;
-
-    // Find the sequence email for this lead
-    sequence = await prisma.emailSequence.findFirst({
-      where: { leadId: lead.id, status: 'active' },
-      include: { emails: { orderBy: { step: 'desc' }, take: 1 } },
-    });
-
-    if (!sequence || sequence.emails.length === 0) return;
-    sequenceEmail = sequence.emails[0];
-  } else {
-    // Original tracking ID approach
-    sequenceEmail = await prisma.sequenceEmail.findUnique({
-      where: { trackingId },
-    });
-
-    if (!sequenceEmail || sequenceEmail.status !== 'sent') return;
-
-    sequence = await prisma.emailSequence.findUnique({
-      where: { id: sequenceEmail.sequenceId },
-    });
-
-    if (!sequence) return;
-
-    lead = await prisma.lead.findUnique({
-      where: { id: sequence.leadId },
-    });
-
-    if (!lead) return;
+    if (sentEmail) {
+      const lead = sentEmail.leadId
+        ? await prisma.lead.findUnique({ where: { id: sentEmail.leadId } })
+        : null;
+      return { sentEmail, lead, matchedBy: 'message-id' };
+    }
   }
 
-  // Check if we already have this reply
+  // Fallback: match by sender address against a lead we have sent to.
+  const fromEmail = extractEmailAddress(parsed);
+  if (fromEmail) {
+    const account = await prisma.emailAccount.findUnique({ where: { id: accountId } });
+    const orgId = account?.organizationId;
+    const lead = await prisma.lead.findFirst({
+      where: orgId
+        ? { email: { equals: fromEmail, mode: 'insensitive' }, organizationId: orgId }
+        : { email: { equals: fromEmail, mode: 'insensitive' } },
+    });
+    if (lead) {
+      // Only treat it as a reply if we've actually emailed this lead.
+      const priorSend = await prisma.sentEmail.findFirst({ where: { leadId: lead.id } });
+      if (priorSend) {
+        return { sentEmail: priorSend, lead, matchedBy: 'sender' };
+      }
+    }
+
+    // A reply to a TEST email whose sender isn't a lead: confirm the round-trip
+    // matched via message-id above already handles the tracked case. If we get
+    // here with no lead, still surface it when it maps to a test send.
+  }
+
+  return { sentEmail: null, lead: null, matchedBy: 'none' };
+}
+
+// Unified entry point for every fetched inbound message (IMAP + Gmail).
+// Returns true when a reply was recorded.
+export async function processIncomingEmail(parsed: any, accountId: string): Promise<boolean> {
+  const target = await resolveReplyTarget(parsed, accountId);
+  if (target.matchedBy === 'none') return false;
+
+  const fromEmail = extractEmailAddress(parsed);
+  const fromName = extractFromName(parsed);
+  const replyBody = parsed.text || stripHtml(parsed.html || '');
+  const subject = parsed.subject || getHeader(parsed, 'subject') || null;
+
+  const { sentEmail, lead } = target;
+  const organizationId = lead?.organizationId || sentEmail?.organizationId;
+  if (!organizationId) return false;
+
+  // No lead attached. This is only reachable via a message-id match (the sender
+  // fallback always resolves a lead), so it means one of:
+  //   a) a reply to a TEST send (leadId is null by design) — notify, no lead, or
+  //   b) a reply to a production send whose lead row was since deleted — skip.
+  // Guard on isTest so a stale production send can never be mislabeled a "test".
+  if (!lead) {
+    if (!sentEmail?.isTest) return false;
+
+    // The INBOX is opened read-only, so an unread reply is re-fetched every
+    // poll. Dedup on (org + sender) within 24h so we notify once, not forever.
+    const alreadyNotified = await prisma.notification.findFirst({
+      where: {
+        organizationId,
+        type: 'reply_received',
+        message: { contains: fromEmail || 'unknown sender' },
+        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      },
+    });
+    if (alreadyNotified) return false;
+
+    await createNotification({
+      type: 'reply_received',
+      title: 'Test reply detected',
+      message: `Reply received from ${fromEmail || 'unknown sender'} — reply detection is working.`,
+      organizationId,
+      skipDedup: true,
+      data: { isTest: true, fromEmail, subject },
+    });
+    return true;
+  }
+
+  // Dedup: same lead + sender within the last 24h.
   const existingReply = await prisma.emailReply.findFirst({
     where: {
       leadId: lead.id,
-      fromEmail: parsed.from?.value[0]?.address || '',
-      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) }, // Last 24 hours
+      fromEmail,
+      createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
     },
   });
+  if (existingReply) return false;
 
-  if (existingReply) return;
+  // Link the reply to a sequence email only if one happens to exist — but never
+  // require it. Manual and test-triggered sends have no sequence.
+  const sequenceEmail = await prisma.sequenceEmail.findFirst({
+    where: { sequence: { leadId: lead.id } },
+    orderBy: { sentAt: 'desc' },
+  });
 
-  const replyBody = parsed.text || stripHtml(parsed.html || '');
-  const fromEmail = parsed.from?.value[0]?.address || '';
-  const fromName = parsed.from?.value[0]?.name || '';
-
-  // Create reply record
   const reply = await prisma.emailReply.create({
     data: {
-      sequenceEmailId: sequenceEmail.id,
+      sequenceEmailId: sequenceEmail?.id || null,
       leadId: lead.id,
       fromEmail,
       fromName,
-      subject: parsed.subject || null,
+      subject,
       body: replyBody,
     },
   });
 
-  // Analyze sentiment
   try {
-    const analysis = await analyzeReplySentiment(replyBody, parsed.subject || '', lead.name, lead.company || '');
+    const analysis = await analyzeReplySentiment(replyBody, subject || '', lead.name, lead.company || '');
 
     await prisma.emailReply.update({
       where: { id: reply.id },
@@ -332,7 +374,7 @@ export async function processReply(parsed: any, trackingId: string, accountId: s
       },
     });
 
-    // Auto-update lead stage
+    // Auto-advance hot leads.
     if (analysis.sentiment === 'positive' || analysis.sentiment === 'interested') {
       await prisma.lead.update({
         where: { id: lead.id },
@@ -340,21 +382,20 @@ export async function processReply(parsed: any, trackingId: string, accountId: s
       });
     }
 
-    // Cancel sequence if negative
+    // Cancel any active sequence on a clear no.
     if (analysis.sentiment === 'negative' || analysis.sentiment === 'not_interested') {
-      await prisma.emailSequence.update({
-        where: { id: sequence.id },
+      await prisma.emailSequence.updateMany({
+        where: { leadId: lead.id, status: 'active' },
         data: { status: 'cancelled' },
       });
     }
 
-    // Create notification
     await createNotification({
       type: 'reply_received',
       title: `Reply from ${lead.name}`,
       message: analysis.summary || 'Lead replied to your email',
       leadId: lead.id,
-      organizationId: lead.organizationId,
+      organizationId,
       data: {
         sentiment: analysis.sentiment,
         confidence: analysis.confidence,
@@ -364,86 +405,17 @@ export async function processReply(parsed: any, trackingId: string, accountId: s
     });
   } catch (err) {
     console.error('Failed to analyze reply:', err);
-  }
-}
-
-async function processReplyBySender(parsed: any, accountId: string): Promise<void> {
-  const fromEmail = parsed.from?.value[0]?.address || '';
-  if (!fromEmail) return;
-
-  // Find lead by email
-  const lead = await prisma.lead.findFirst({
-    where: { email: fromEmail },
-  });
-
-  if (!lead) return;
-
-  // Check if there's an active sequence for this lead
-  const sequence = await prisma.emailSequence.findFirst({
-    where: {
-      leadId: lead.id,
-      status: 'active',
-    },
-  });
-
-  if (!sequence) return;
-
-  // Check if we already have this reply
-  const existingReply = await prisma.emailReply.findFirst({
-    where: {
-      leadId: lead.id,
-      fromEmail,
-      createdAt: {
-        gte: new Date(Date.now() - 24 * 60 * 60 * 1000), // Last 24 hours
-      },
-    },
-  });
-
-  if (existingReply) return;
-
-  const replyBody = parsed.text || stripHtml(parsed.html || '');
-
-  const reply = await prisma.emailReply.create({
-    data: {
-      leadId: lead.id,
-      fromEmail,
-      fromName: parsed.from?.value[0]?.name || '',
-      subject: parsed.subject || null,
-      body: replyBody,
-    },
-  });
-
-  // Analyze sentiment
-  try {
-    const analysis = await analyzeReplySentiment(replyBody, parsed.subject || '', lead.name, lead.company || '');
-
-    await prisma.emailReply.update({
-      where: { id: reply.id },
-      data: {
-        sentiment: analysis.sentiment,
-        confidence: analysis.confidence,
-        summary: analysis.summary,
-        suggestedAction: analysis.suggestedAction,
-        urgency: analysis.urgency,
-        keyPoints: JSON.stringify(analysis.keyPoints),
-        analyzed: true,
-      },
-    });
-
+    // Reply is still recorded; notify without sentiment so it isn't missed.
     await createNotification({
       type: 'reply_received',
       title: `Reply from ${lead.name}`,
-      message: analysis.summary || 'Lead replied to your email',
+      message: 'Lead replied to your email',
       leadId: lead.id,
-      organizationId: lead.organizationId,
-      data: {
-        sentiment: analysis.sentiment,
-        confidence: analysis.confidence,
-      },
+      organizationId,
     });
-  } catch (err) {
-    console.error('Failed to analyze reply:', err);
   }
+
+  return true;
 }
 
 async function analyzeReplySentiment(emailBody: string, subject: string, leadName: string, companyName: string) {

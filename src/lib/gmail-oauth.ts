@@ -130,40 +130,39 @@ export async function getValidAccessToken(accountId: string): Promise<string> {
   return newAccessToken;
 }
 
-export async function processGmailReply(messageData: any, trackingId: string, accountId: string): Promise<boolean> {
-  // Convert Gmail API message format to what processReply expects
+export async function processGmailReply(messageData: any, accountId: string): Promise<boolean> {
+  // Convert Gmail API message format into the shape the shared listener reads.
   const headers = messageData.payload?.headers || [];
   const headerMap: Record<string, string> = {};
   for (const h of headers) {
     headerMap[h.name.toLowerCase()] = h.value;
   }
 
-  // Create a parsed object similar to mailparser format
-  const parsed = {
+  const parsed: any = {
     headers: headerMap,
+    // Keep the raw From header; the listener parses the address out of it.
     from: { value: [{ address: headerMap['from'] || '' }] },
     subject: headerMap['subject'] || '',
     text: '',
     html: '',
   };
 
-  // Try to get body content
+  // Gmail encodes body parts as base64url.
   if (messageData.payload?.parts) {
     for (const part of messageData.payload.parts) {
       if (part.mimeType === 'text/plain' && part.body?.data) {
-        parsed.text = Buffer.from(part.body.data, 'base64').toString();
+        parsed.text = Buffer.from(part.body.data, 'base64url').toString();
       } else if (part.mimeType === 'text/html' && part.body?.data) {
-        parsed.html = Buffer.from(part.body.data, 'base64').toString();
+        parsed.html = Buffer.from(part.body.data, 'base64url').toString();
       }
     }
   } else if (messageData.payload?.body?.data) {
-    parsed.text = Buffer.from(messageData.payload.body.data, 'base64').toString();
+    parsed.text = Buffer.from(messageData.payload.body.data, 'base64url').toString();
   }
 
-  const { processReply } = await import('./email-listener');
+  const { processIncomingEmail } = await import('./email-listener');
   try {
-    await processReply(parsed, trackingId, accountId);
-    return true;
+    return await processIncomingEmail(parsed, accountId);
   } catch (err) {
     console.error('Failed to process reply:', err);
     return false;
@@ -207,30 +206,17 @@ export async function checkGmailReplies(accountId: string): Promise<{ checked: n
       if (!messageResponse.ok) continue;
 
       const messageData = await messageResponse.json();
-      const headers = messageData.payload?.headers || [];
 
-      // Extract tracking ID from headers
-      const trackingHeader = headers.find((h: any) => h.name.toLowerCase() === 'x-leadflowx-tracking');
-      const inReplyTo = headers.find((h: any) => h.name.toLowerCase() === 'in-reply-to');
-      const references = headers.find((h: any) => h.name.toLowerCase() === 'references');
-
-      let trackingId: string | null = null;
-
-      if (trackingHeader) {
-        trackingId = trackingHeader.value;
-      } else if (inReplyTo) {
-        trackingId = `reply:${inReplyTo.value}`;
-      } else if (references) {
-        const lastRef = references.value.split(/\s+/).pop();
-        if (lastRef) trackingId = `reply:${lastRef}`;
-      }
-
-      if (trackingId) {
-        // Process the reply - only count if actually processed
-        const processed = await processGmailReply(messageData, trackingId, accountId);
-        if (processed) {
-          replies++;
-        }
+      // Delegate all matching (message-id / sender fallback) to the shared
+      // listener, which is transport-agnostic. We never issue a messages.modify
+      // (mark-as-read / label) call here, so any inbox mail that isn't a reply to
+      // something WE sent is read but left completely untouched — we don't ingest
+      // or alter unrelated correspondence. Matching itself is gated on a
+      // SentEmail row (see resolveReplyTarget), so only our own outreach/tests
+      // can ever produce a reply record or notification.
+      const processed = await processGmailReply(messageData, accountId);
+      if (processed) {
+        replies++;
       }
     } catch (err) {
       console.error('Failed to process Gmail message:', err);
@@ -248,6 +234,7 @@ export async function sendViaGmailApi(
   fromEmail: string,
   trackingId?: string,
   leadId?: string,
+  rfcMessageId?: string,
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
     const accessToken = await getValidAccessToken(accountId);
@@ -262,6 +249,11 @@ export async function sendViaGmailApi(
       `Content-Type: multipart/alternative; boundary="${boundary}"`,
     ];
 
+    // Set our own Message-ID; Gmail preserves a supplied one. This is the
+    // anchor a reply's In-Reply-To/References header points back to.
+    if (rfcMessageId) {
+      headers.push(`Message-ID: ${rfcMessageId}`);
+    }
     if (trackingId) {
       headers.push(`X-LeadFlowX-Tracking: ${trackingId}`);
     }

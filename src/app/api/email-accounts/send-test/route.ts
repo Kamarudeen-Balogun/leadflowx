@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { decrypt } from "@/lib/encryption";
-import nodemailer from "nodemailer";
+import { getAuthContext } from "@/lib/auth";
+import { getCachedSettings } from "@/lib/settings-cache";
+import { TEMPLATE_STYLES } from "@/lib/email-styles";
+import { sendEmail } from "@/lib/email-sender";
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { accountId, toEmail } = body;
 
@@ -14,7 +19,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const account = await prisma.emailAccount.findUnique({ where: { id: accountId } });
+  // Scope the account to the caller's organization so nobody can send through
+  // another org's connected mailbox by guessing an id.
+  const account = await prisma.emailAccount.findFirst({
+    where: { id: accountId, organizationId: auth.organizationId },
+  });
   if (!account) {
     return NextResponse.json(
       { error: "Email account not found" },
@@ -22,98 +31,59 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const html = `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"></head>
-<body style="margin:0;padding:0;background:#f4f4f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f7;padding:40px 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-          <tr>
-            <td style="background:linear-gradient(135deg,#3B82F6,#8B5CF6);padding:24px 32px;">
-              <span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">LeadFlowX</span>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:32px;">
-              <h2 style="margin:0 0 12px;font-size:18px;color:#111827;">Test Email Successful ✓</h2>
-              <p style="margin:0 0 8px;font-size:14px;color:#374151;line-height:1.6;">
-                This confirms that your email account <strong>${account.email}</strong> is correctly configured and can send emails through LeadFlowX.
-              </p>
-              <p style="margin:0;font-size:13px;color:#6b7280;">
-                Sent at: ${new Date().toISOString()}
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  // Use the org's saved template style so the test previews real outreach.
+  const settings = await getCachedSettings(auth.organizationId);
+  const styleKey =
+    settings.emailTemplateStyle && settings.emailTemplateStyle in TEMPLATE_STYLES
+      ? settings.emailTemplateStyle
+      : "professional";
 
-  try {
-    let messageId: string | undefined;
+  // Representative sample outreach copy. Passed as inner content — sendEmail
+  // wraps it in the chosen template, injects unsubscribe, and (crucially for
+  // reply detection) sets a Message-ID + records a SentEmail row so a reply to
+  // this test can be matched back and confirm the round-trip works.
+  const sampleContent = `
+    <p>Hi there,</p>
+    <p>This is a test email from <strong>${escapeHtml(account.email)}</strong>. If you're
+    reading this, your account is correctly configured and ready to send outreach through
+    LeadFlowX.</p>
+    <p>This preview uses your <strong>${escapeHtml(TEMPLATE_STYLES[styleKey].name)}</strong>
+    template style. Reply to this email to confirm reply detection is working.</p>
+  `;
 
-    // Use Gmail API if account has OAuth tokens
-    if (account.oauthRefreshToken) {
-      const { sendViaGmailApi } = await import('@/lib/gmail-oauth');
-      const result = await sendViaGmailApi(
-        account.id,
-        toEmail,
-        "LeadFlowX - Test Email",
-        html,
-        account.email,
-      );
+  const result = await sendEmail({
+    to: toEmail,
+    subject: "LeadFlowX — Test Email",
+    html: sampleContent,
+    accountId: account.id,
+    organizationId: auth.organizationId,
+    templateStyle: styleKey,
+    isTest: true,
+  });
 
-      if (!result.success) {
-        return NextResponse.json(
-          { success: false, error: result.error },
-          { status: 400 },
-        );
-      }
-
-      messageId = result.messageId;
-    } else if (account.smtpPass) {
-      // Use SMTP
-      const password = decrypt(account.smtpPass).replace(/\s+/g, "");
-
-      const transporter = nodemailer.createTransport({
-        host: account.smtpHost!,
-        port: account.smtpPort!,
-        secure: account.smtpPort === 465,
-        auth: {
-          user: account.smtpUser || account.email,
-          pass: password,
-        },
-      });
-
-      const info = await transporter.sendMail({
-        from: `"${account.email}" <${account.email}>`,
-        to: toEmail,
-        subject: "LeadFlowX - Test Email",
-        html,
-      });
-
-      messageId = info.messageId;
-    } else {
-      return NextResponse.json(
-        { error: "Email account has no sending method configured (no SMTP or OAuth)" },
-        { status: 400 },
-      );
-    }
-
-    return NextResponse.json({
-      success: true,
-      messageId,
-      message: `Test email sent to ${toEmail}`,
-    });
-  } catch (error: any) {
-    console.error("Test email send failed:", error.message);
+  if (!result.success) {
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: result.error },
       { status: 400 },
     );
   }
+
+  // This test exercises the exact production path: the same sendEmail() (with the
+  // same Message-ID + SentEmail record) and, on reply, the same
+  // processIncomingEmail() matcher. So a successful "send test → reply detected"
+  // round trip is proof that live outreach and its replies will work too.
+  return NextResponse.json({
+    success: true,
+    messageId: result.messageId,
+    trackingId: result.trackingId,
+    message: `Test email sent to ${toEmail}. Reply to it to verify reply detection — it runs the same path as live outreach.`,
+  });
+}
+
+function escapeHtml(v: string): string {
+  return v
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
