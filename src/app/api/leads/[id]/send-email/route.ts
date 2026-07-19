@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { sendEmail } from "@/lib/email-sender";
 import { wrapEmailHTML } from "@/lib/email-styles";
+import { renderTemplate, buildTemplateVars } from "@/lib/email-template";
+import { isPaidPlan } from "@/lib/branding";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await getAuthContext();
@@ -26,18 +28,48 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
   if (!account) return NextResponse.json({ error: "Email account not found" }, { status: 404 });
 
+  // Substitute {{token}} placeholders against this lead + sender profile.
+  // {{unsubscribeUrl}} is intentionally preserved here and resolved later in
+  // email-sender.ts against the real per-recipient URL.
+  const vars = buildTemplateVars({
+    name: lead.name,
+    email: lead.email,
+    company: lead.company,
+    title: lead.title,
+    location: lead.location,
+    industry: lead.industry,
+    senderName,
+    senderTitle,
+    senderCompany,
+  });
+  const renderedSubject = renderTemplate(subject, vars);
+  const renderedBody = renderTemplate(htmlBody, vars);
+
+  // Plan-aware footer: paid orgs get a subtle platform mark, free/trial keep
+  // the standard credit. Never removed (see src/lib/branding.ts).
+  const org = await prisma.organization.findUnique({
+    where: { id: auth.organizationId },
+    select: { plan: true, subscriptionEndsAt: true, name: true },
+  });
+  const paid = !!org && isPaidPlan(org);
+  const platformMark = paid ? "subtle" : "prominent";
+  // Paid orgs get their own name in the header; free/trial keep LeadFlowX
+  // prominent (header default) so the platform stays front-and-center.
+  const brandName = paid ? senderCompany || org?.name || undefined : undefined;
+
   // Wrap in template if not already full HTML
-  let html = htmlBody;
+  let html = renderedBody;
   if (!html.includes("<!DOCTYPE html>") && !html.includes("<body")) {
-    html = wrapEmailHTML(html, templateStyle);
+    html = wrapEmailHTML(html, templateStyle, { platformMark, brandName });
   }
 
   const result = await sendEmail({
     to: lead.email,
-    subject,
+    subject: renderedSubject,
     html,
     accountId: emailAccountId,
     leadId: lead.id,
+    organizationId: auth.organizationId,
     senderName,
     senderTitle,
     senderCompany,

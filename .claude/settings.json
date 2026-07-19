@@ -6,7 +6,23 @@
       "Bash(grep -n \"status: 201 }\\);$\" src/app/api/webhook/\\\\[token\\\\]/route.ts)",
       "Bash(awk '/^enum AgentType/,/^}/' prisma/schema.prisma)",
       "Bash(awk '/^model Organization/,/^}/' prisma/schema.prisma)",
-      "Bash(head-20)"
+      "Bash(head-20)",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(awk '/^model Organization /,/^}/' prisma/schema.prisma)",
+      "Bash(awk '/^model AppSettings /,/^}/' prisma/schema.prisma)",
+      "Bash(grep -viE \"accent|brand|preview|template|color ===|\\\\\\\\$\\\\\\\\{\")",
+      "Bash(npx playwright *)",
+      "Bash(awk '{print $5, $6, $7, $8}')",
+      "Bash(awk '/export async function checkGmailReplies|async function checkGmailReplies/,/^}/' src/lib/gmail-oauth.ts)",
+      "Bash(awk '/async function processGmailReply/,/^}/' src/lib/gmail-oauth.ts)",
+      "Bash(grep -nA15 \"model EmailReply\" prisma/schema.prisma)",
+      "Bash(grep -nA20 \"model SequenceEmail\" prisma/schema.prisma)",
+      "Bash(grep -nA14 \"^model Event \" prisma/schema.prisma)",
+      "Bash(awk '/export async function sendViaGmailApi/,/^}/' src/lib/gmail-oauth.ts)",
+      "Bash(grep -nB2 -A6 \"createNotification\" src/lib/lead-ingest.ts)",
+      "Bash(grep -nA16 \"^model Notification\" prisma/schema.prisma)",
+      "Bash(grep -nA20 \"export async function createNotification\\\\|interface.*Notification.*{\" src/lib/notifications.ts)",
+      "Bash(grep -nA20 \"model SentEmail\" prisma/schema.prisma)"
     ]
   }
 }

@@ -201,6 +201,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [showEmailPreviewModal, setShowEmailPreviewModal] = useState(false);
   const [previewEmailData, setPreviewEmailData] = useState<{ subject: string; body: string; style: string } | null>(null);
 
+  // Saved email templates (Settings → Templates) available to prefill the composer
+  const [savedTemplates, setSavedTemplates] = useState<{ id: string; template_name: string; subject: string; body: string }[]>([]);
+
   const fetchLead = useCallback(async () => {
     try {
       setLoading(true);
@@ -245,6 +248,33 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   useEffect(() => {
     fetchLead();
   }, [fetchLead]);
+
+  useEffect(() => {
+    // Load the org's saved email templates so the composer can prefill from them
+    (async () => {
+      try {
+        const res = await fetch("/api/email-templates");
+        if (res.ok) {
+          const data = await res.json();
+          setSavedTemplates(Array.isArray(data.templates) ? data.templates : []);
+        }
+      } catch {
+        // Templates are optional; the composer works without them
+      }
+    })();
+  }, []);
+
+  // Prefill the outreach composer from a saved template. Tokens like
+  // {{firstName}} are left intact here and substituted server-side at send time.
+  const applyTemplate = (templateId: string) => {
+    const tpl = savedTemplates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setOutreachEditSubject(tpl.subject);
+    setOutreachEditBody(tpl.body);
+    setLead((prev) => (prev ? { ...prev, outreachSubject: tpl.subject, outreachBody: tpl.body } : prev));
+    setOutreachSent(false);
+    setToast({ message: `Loaded template "${tpl.template_name}"`, icon: "format_paint", variant: "success" });
+  };
 
   const fetchSequence = useCallback(async () => {
     try {
@@ -1300,7 +1330,21 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <span className="material-symbols-outlined text-primary">mark_email_unread</span>
                 Suggested Outreach
               </h3>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
+                {savedTemplates.length > 0 && (
+                  <select
+                    aria-label="Load a saved template"
+                    defaultValue=""
+                    onChange={(e) => { if (e.target.value) { applyTemplate(e.target.value); e.target.value = ""; } }}
+                    className="bg-bg-deep border border-border-subtle rounded-lg px-2 py-1.5 text-xs text-text-secondary focus:outline-none focus:ring-1 focus:ring-secondary cursor-pointer max-w-[160px]"
+                    title="Load a saved template"
+                  >
+                    <option value="">Use template…</option>
+                    {savedTemplates.map((t) => (
+                      <option key={t.id} value={t.id}>{t.template_name}</option>
+                    ))}
+                  </select>
+                )}
                 <button
                   onClick={handleRegenerateOutreach}
                   disabled={regeneratingOutreach}
@@ -1334,6 +1378,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Message Body</label>
                     <textarea value={outreachEditBody} onChange={(e) => setOutreachEditBody(e.target.value)} rows={8}
                       className="w-full flex-1 min-h-[200px] bg-bg-deep border border-border-subtle rounded-lg px-3 py-3 text-sm text-text-primary focus:outline-none focus:ring-1 focus:ring-secondary focus:border-secondary transition-all resize-none leading-relaxed" />
+                    <p className="text-[11px] text-text-secondary/70">
+                      Personalize with <code className="text-secondary">{"{{firstName}}"}</code>, <code className="text-secondary">{"{{company}}"}</code>, <code className="text-secondary">{"{{title}}"}</code> — filled in from the lead when the email sends.
+                    </p>
                   </div>
                 </div>
                 <div className="p-4 border-t border-border-subtle bg-bg-deep/30 rounded-b-xl flex justify-between items-center">
@@ -1361,6 +1408,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <div className="text-center">
                   <span className="material-symbols-outlined text-4xl text-text-secondary/30 mb-2 block">draft</span>
                   <p className="text-sm text-text-secondary">No outreach draft yet. The Outreach Drafter agent will generate one once enrichment completes.</p>
+                  {savedTemplates.length > 0 && (
+                    <p className="text-xs text-text-secondary/70 mt-2">Or pick a saved template above to start writing now.</p>
+                  )}
                 </div>
               </div>
             )}

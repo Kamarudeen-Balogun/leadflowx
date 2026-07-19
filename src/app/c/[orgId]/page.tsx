@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { CaptureForm } from "./CaptureForm";
+import { BRANDING_SELECT, resolveBranding, PLATFORM_NAME } from "@/lib/branding";
+import { SITE_URL } from "@/lib/site";
 import type { Metadata } from "next";
 
 interface PageProps {
@@ -12,17 +14,18 @@ async function getOrg(orgId: string) {
   if (!id) return null;
   return prisma.organization.findUnique({
     where: { id },
-    select: { id: true, name: true, description: true },
+    select: { id: true, ...BRANDING_SELECT },
   });
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { orgId } = await params;
   const org = await getOrg(orgId);
-  const title = org ? `Get in touch with ${org.name}` : "Get in touch";
+  if (!org) return { title: "Get in touch", robots: { index: false, follow: false } };
+  const brand = resolveBranding(org);
   return {
-    title,
-    description: org?.description || "Leave your details and we'll be in touch shortly.",
+    title: brand.headline,
+    description: brand.subtext,
     robots: { index: false, follow: false }, // per-tenant capture pages aren't for the index
   };
 }
@@ -33,24 +36,68 @@ export default async function CapturePage({ params }: PageProps) {
 
   if (!org) notFound();
 
+  const brand = resolveBranding(org);
+
+  // The public capture page follows the visitor's system theme rather than the
+  // app's stored preference (they're anonymous, no localStorage yet), so it
+  // reads well in both light and dark. Business branding sits on top of that.
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg-deep px-4 py-10">
+    <div className="lfx-capture-root min-h-screen flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-bold text-text-primary">
-            Get in touch with {org.name}
-          </h1>
-          <p className="mt-2 text-sm text-text-secondary">
-            {org.description || "Leave your details and we'll get back to you shortly."}
-          </p>
+        <div className="flex flex-col items-center text-center mb-8">
+          {brand.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={brand.logoUrl}
+              alt={`${brand.name} logo`}
+              className="mb-5 h-14 w-auto max-w-[220px] object-contain"
+            />
+          ) : (
+            <div
+              className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl text-2xl font-bold text-white"
+              style={{ backgroundColor: brand.color }}
+              aria-hidden="true"
+            >
+              {brand.name.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <h1 className="lfx-capture-title text-2xl font-bold">{brand.headline}</h1>
+          <p className="lfx-capture-subtext mt-2 text-sm">{brand.subtext}</p>
         </div>
 
-        <CaptureForm orgId={org.id} orgName={org.name} />
+        <CaptureForm
+          orgId={org.id}
+          accentColor={brand.color}
+          buttonLabel={brand.buttonLabel}
+        />
 
-        <p className="mt-6 text-center text-xs text-text-secondary">
-          Powered by LeadFlowX
-        </p>
+        <PlatformMark variant={brand.platformMark} />
       </div>
     </div>
+  );
+}
+
+/**
+ * "Powered by LeadFlowX" credit. Always rendered — prominent on free/trial,
+ * subtle on paid. Never removed (see src/lib/branding.ts).
+ */
+function PlatformMark({ variant }: { variant: "prominent" | "subtle" }) {
+  const prominent = variant === "prominent";
+  return (
+    <p
+      className={`mt-6 text-center ${
+        prominent ? "lfx-mark-prominent text-xs" : "lfx-mark-subtle text-[10px]"
+      }`}
+    >
+      Powered by{" "}
+      <a
+        href={SITE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-semibold underline-offset-2 hover:underline"
+      >
+        {PLATFORM_NAME}
+      </a>
+    </p>
   );
 }

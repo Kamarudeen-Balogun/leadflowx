@@ -128,6 +128,21 @@ export function sanitizeLinkedIn(url: string): string {
 }
 
 /**
+ * Sanitize a CSS hex color. Accepts #RGB, #RRGGBB, #RRGGBBAA (case-insensitive).
+ * Returns a normalized lowercase #rrggbb-style string, or '' if invalid.
+ * Rejecting anything non-hex is what keeps user-supplied colors safe to inline
+ * into style attributes / CSS without opening a CSS-injection vector.
+ */
+export function sanitizeHexColor(input: string): string {
+  if (typeof input !== 'string') return '';
+  const trimmed = input.trim();
+  if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  return '';
+}
+
+/**
  * Sanitize numeric input
  */
 export function sanitizeNumber(input: string | number): number | null {
@@ -176,6 +191,30 @@ export function sanitizeTextArea(input: string): string {
     .replace(/\r/g, '\n')
     // Limit consecutive line breaks
     .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Sanitize free-text that will be rendered as TEXT (not raw HTML) downstream —
+ * e.g. React JSX (auto-escapes), or an HTML/attribute context that escapes at
+ * its own layer. Strips control chars, angle brackets, and script/handler
+ * injection patterns, but does NOT HTML-entity-escape `&`/quotes, so the
+ * consuming layer can escape once without producing literal `&amp;` output.
+ * Use this instead of sanitizeString for values that flow into React text.
+ */
+export function sanitizePlainText(input: string): string {
+  if (typeof input !== 'string') return '';
+
+  return input
+    .replace(/\0/g, '')
+    // Remove control characters except newlines and tabs
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+    // Strip tags and event-handler / scheme injection vectors
+    .replace(/[<>]/g, '')
+    .replace(/javascript:/gi, '')
+    .replace(/vbscript:/gi, '')
+    .replace(/on\w+\s*=/gi, '')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 

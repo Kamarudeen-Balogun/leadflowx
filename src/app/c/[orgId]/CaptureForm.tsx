@@ -1,17 +1,20 @@
 "use client";
 
 import { useState, FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
 
 interface CaptureFormProps {
   orgId: string;
-  orgName: string;
+  accentColor: string;
+  buttonLabel: string;
 }
 
+// Theme-aware field styling. Colors come from CSS vars scoped to the capture
+// page (see .lfx-capture-* in globals.css) so the form reads well in both the
+// visitor's light and dark system themes.
 const inputClass =
-  "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all duration-200";
+  "lfx-capture-input w-full rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 transition-all duration-200";
 
-export function CaptureForm({ orgId }: CaptureFormProps) {
+export function CaptureForm({ orgId, accentColor, buttonLabel }: CaptureFormProps) {
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -53,21 +56,22 @@ export function CaptureForm({ orgId }: CaptureFormProps) {
 
   if (status === "success") {
     return (
-      <div
-        role="status"
-        className="rounded-xl border border-border-subtle bg-surface-container-high/40 p-8 text-center"
-      >
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/15 text-primary text-2xl">
+      <div role="status" className="lfx-capture-card rounded-xl p-8 text-center">
+        <div
+          className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full text-2xl text-white"
+          style={{ backgroundColor: accentColor }}
+        >
           ✓
         </div>
-        <h2 className="text-lg font-semibold text-text-primary">Thank you!</h2>
-        <p className="mt-1 text-sm text-text-secondary">
+        <h2 className="lfx-capture-title text-lg font-semibold">Thank you!</h2>
+        <p className="lfx-capture-subtext mt-1 text-sm">
           Your details were received. We&apos;ll be in touch shortly.
         </p>
         <button
           type="button"
           onClick={() => setStatus("idle")}
-          className="mt-4 text-sm text-primary hover:underline"
+          className="mt-4 text-sm font-medium hover:underline"
+          style={{ color: accentColor }}
         >
           Submit another response
         </button>
@@ -78,18 +82,19 @@ export function CaptureForm({ orgId }: CaptureFormProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-xl border border-border-subtle bg-surface-container-high/40 p-6"
+      className="lfx-capture-card space-y-4 rounded-xl p-6"
       noValidate
+      style={{ ["--lfx-accent" as string]: accentColor }}
     >
       <div>
-        <label htmlFor="cf-name" className="mb-1.5 block text-sm font-medium text-text-primary">
+        <label htmlFor="cf-name" className="lfx-capture-title mb-1.5 block text-sm font-medium">
           Name
         </label>
         <input id="cf-name" name="name" type="text" autoComplete="name" className={inputClass} placeholder="Jane Doe" />
       </div>
 
       <div>
-        <label htmlFor="cf-email" className="mb-1.5 block text-sm font-medium text-text-primary">
+        <label htmlFor="cf-email" className="lfx-capture-title mb-1.5 block text-sm font-medium">
           Email <span className="text-red-400">*</span>
         </label>
         <input
@@ -104,21 +109,21 @@ export function CaptureForm({ orgId }: CaptureFormProps) {
       </div>
 
       <div>
-        <label htmlFor="cf-phone" className="mb-1.5 block text-sm font-medium text-text-primary">
+        <label htmlFor="cf-phone" className="lfx-capture-title mb-1.5 block text-sm font-medium">
           Phone
         </label>
         <input id="cf-phone" name="phone" type="tel" autoComplete="tel" className={inputClass} placeholder="+1 555 000 0000" />
       </div>
 
       <div>
-        <label htmlFor="cf-company" className="mb-1.5 block text-sm font-medium text-text-primary">
+        <label htmlFor="cf-company" className="lfx-capture-title mb-1.5 block text-sm font-medium">
           Company
         </label>
         <input id="cf-company" name="company" type="text" autoComplete="organization" className={inputClass} placeholder="Acme Inc." />
       </div>
 
       <div>
-        <label htmlFor="cf-message" className="mb-1.5 block text-sm font-medium text-text-primary">
+        <label htmlFor="cf-message" className="lfx-capture-title mb-1.5 block text-sm font-medium">
           Message
         </label>
         <textarea id="cf-message" name="message" rows={3} className={inputClass} placeholder="How can we help?" />
@@ -130,9 +135,14 @@ export function CaptureForm({ orgId }: CaptureFormProps) {
         </p>
       )}
 
-      <Button type="submit" disabled={status === "submitting"} className="w-full justify-center py-2.5">
-        {status === "submitting" ? "Sending..." : "Submit"}
-      </Button>
+      <button
+        type="submit"
+        disabled={status === "submitting"}
+        className="w-full justify-center rounded-lg py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 min-h-[44px]"
+        style={{ backgroundColor: accentColor }}
+      >
+        {status === "submitting" ? "Sending..." : buttonLabel}
+      </button>
     </form>
   );
 }

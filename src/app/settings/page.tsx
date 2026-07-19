@@ -11,6 +11,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
+import { TEMPLATE_VARIABLES, EXAMPLE_TEMPLATE } from "@/lib/email-template";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
 
 // ── Interactive Slider Component with Tooltip ────────────────────────────────────
@@ -749,6 +750,218 @@ function AIEmailGenerator({ showToast, onGenerate }: { showToast: (msg: string, 
   );
 }
 
+// ── Capture Page Branding Manager ────────────────────────────────────────────
+
+const PRESET_COLORS = ["#2563EB", "#7C3AED", "#059669", "#DC2626", "#EA580C", "#0891B2", "#DB2777", "#0F172A"];
+
+function BrandingManager({ showToast }: { showToast: (msg: string, variant: "success" | "info", icon: string) => void }) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const [form, setForm] = useState({
+    brandLogoUrl: "",
+    brandColor: "",
+    brandHeadline: "",
+    brandSubtext: "",
+    brandButtonLabel: "",
+  });
+
+  const inputClass = "w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/20 transition-all";
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await fetch("/api/settings/branding");
+        if (res.ok) {
+          const data = await res.json();
+          setForm({
+            brandLogoUrl: data.branding.brandLogoUrl || "",
+            brandColor: data.branding.brandColor || "",
+            brandHeadline: data.branding.brandHeadline || "",
+            brandSubtext: data.branding.brandSubtext || "",
+            brandButtonLabel: data.branding.brandButtonLabel || "",
+          });
+          setPaid(!!data.paid);
+        }
+      } catch {
+        showToast("Failed to load branding", "info", "error");
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const setField = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings/branding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Failed to save branding", "info", "error");
+        return;
+      }
+      showToast("Branding saved", "success", "check_circle");
+    } catch {
+      showToast("Failed to save branding", "info", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const accent = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(form.brandColor) ? form.brandColor : "#3B82F6";
+  const previewName = form.brandHeadline || "Get in touch";
+
+  if (loading) {
+    return (
+      <GlassCard>
+        <div className="h-40 rounded-lg bg-surface-container-highest animate-pulse" />
+      </GlassCard>
+    );
+  }
+
+  return (
+    <GlassCard>
+      <p className="text-sm text-text-secondary mb-5">
+        Customize how your public capture page, QR landing, and embed widget look. These control what people see
+        when they scan your QR code or open your link-in-bio.
+      </p>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Editor */}
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Headline</label>
+            <input
+              type="text"
+              maxLength={80}
+              value={form.brandHeadline}
+              onChange={(e) => setField("brandHeadline", e.target.value)}
+              placeholder="Get in touch with Acme Inc."
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Supporting text</label>
+            <textarea
+              maxLength={160}
+              rows={2}
+              value={form.brandSubtext}
+              onChange={(e) => setField("brandSubtext", e.target.value)}
+              placeholder="Leave your details and we'll get back to you shortly."
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Logo URL</label>
+            <input
+              type="url"
+              value={form.brandLogoUrl}
+              onChange={(e) => setField("brandLogoUrl", e.target.value)}
+              placeholder="https://yoursite.com/logo.png"
+              className={inputClass}
+            />
+            <p className="text-[10px] text-text-secondary mt-1">Paste a public https link to your logo (PNG or SVG).</p>
+          </div>
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Button label</label>
+            <input
+              type="text"
+              maxLength={30}
+              value={form.brandButtonLabel}
+              onChange={(e) => setField("brandButtonLabel", e.target.value)}
+              placeholder="Submit"
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Brand color</label>
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="color"
+                value={accent}
+                onChange={(e) => setField("brandColor", e.target.value)}
+                aria-label="Brand color picker"
+                className="h-9 w-9 rounded-lg border border-border-subtle bg-transparent cursor-pointer p-0.5"
+              />
+              <input
+                type="text"
+                value={form.brandColor}
+                onChange={(e) => setField("brandColor", e.target.value)}
+                placeholder="#2563EB"
+                className={`${inputClass} max-w-[130px]`}
+              />
+              <div className="flex items-center gap-1.5">
+                {PRESET_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setField("brandColor", c)}
+                    aria-label={`Use color ${c}`}
+                    className="h-6 w-6 rounded-full border border-border-subtle transition-transform hover:scale-110"
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Live preview */}
+        <div>
+          <label className="block text-xs text-text-secondary font-medium mb-1.5">Preview</label>
+          <div className="rounded-xl border border-border-subtle bg-bg-deep p-6 flex flex-col items-center text-center">
+            {form.brandLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={form.brandLogoUrl} alt="Logo preview" className="mb-4 h-12 w-auto max-w-[180px] object-contain" />
+            ) : (
+              <div
+                className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl text-xl font-bold text-white"
+                style={{ backgroundColor: accent }}
+              >
+                {previewName.charAt(0).toUpperCase()}
+              </div>
+            )}
+            <p className="text-base font-bold text-text-primary">{previewName}</p>
+            <p className="text-xs text-text-secondary mt-1">
+              {form.brandSubtext || "Leave your details and we'll get back to you shortly."}
+            </p>
+            <div className="mt-4 w-full space-y-2 text-left">
+              <div className="h-9 rounded-lg border border-border-subtle bg-surface-container" />
+              <div className="h-9 rounded-lg border border-border-subtle bg-surface-container" />
+            </div>
+            <div
+              className="mt-3 w-full rounded-lg py-2 text-sm font-semibold text-white text-center"
+              style={{ backgroundColor: accent }}
+            >
+              {form.brandButtonLabel || "Submit"}
+            </div>
+            <p className={`mt-4 ${paid ? "text-[10px] text-text-secondary/60" : "text-xs text-text-secondary"}`}>
+              Powered by LeadFlowX
+            </p>
+          </div>
+          <p className="text-[10px] text-text-secondary mt-2">
+            {paid
+              ? "On your paid plan, the LeadFlowX credit stays subtle at the bottom."
+              : "Upgrade to a paid plan to make the LeadFlowX credit smaller and put your brand front and center."}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-6 flex justify-end">
+        <Button onClick={handleSave} disabled={saving}>
+          {saving ? "Saving..." : "Save branding"}
+        </Button>
+      </div>
+    </GlassCard>
+  );
+}
+
 // ── Email Templates Manager Component ────────────────────────────────────────
 
 function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant: "success" | "info", icon: string) => void }) {
@@ -973,15 +1186,40 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
               </div>
 
               <div>
-                <label className="block text-xs text-text-secondary font-medium mb-1.5">Email Body (HTML)</label>
-                <textarea 
-                  value={formData.body} 
-                  onChange={(e) => setFormData({ ...formData, body: e.target.value })} 
-                  rows={10} 
+                <label className="block text-xs text-text-secondary font-medium mb-1.5">Email Body</label>
+                <textarea
+                  value={formData.body}
+                  onChange={(e) => setFormData({ ...formData, body: e.target.value })}
+                  rows={10}
                   className={`${inputClass} font-mono text-xs`}
-                  placeholder="<!DOCTYPE html>..."
+                  placeholder={EXAMPLE_TEMPLATE.body}
                 />
-                <p className="text-[10px] text-text-secondary mt-1">Use HTML with placeholders like {'{user_name}'} and {'{leads_count}'}</p>
+                <p className="text-[10px] text-text-secondary mt-1">Plain text or HTML. Personalization tokens below are filled in per lead when the email sends.</p>
+              </div>
+
+              {/* Available variables legend + worked example */}
+              <div className="rounded-lg border border-border-subtle bg-bg-deep/40 p-3">
+                <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-2">Available variables</p>
+                <div className="flex flex-wrap gap-1.5 mb-3">
+                  {TEMPLATE_VARIABLES.map((v) => (
+                    <button
+                      key={v.token}
+                      type="button"
+                      title={v.description}
+                      onClick={() => setFormData((prev) => ({ ...prev, body: prev.body + v.token }))}
+                      className="px-2 py-0.5 rounded-md bg-surface-container border border-border-subtle text-[11px] font-mono text-secondary hover:bg-surface-container-high transition-colors cursor-pointer"
+                    >
+                      {v.token}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, template_name: prev.template_name || EXAMPLE_TEMPLATE.templateName, subject: EXAMPLE_TEMPLATE.subject, body: EXAMPLE_TEMPLATE.body }))}
+                  className="text-[11px] text-primary hover:underline cursor-pointer"
+                >
+                  Load example template
+                </button>
               </div>
 
               <div className="flex items-center gap-2">
@@ -2007,11 +2245,40 @@ function SettingsContent() {
             {/* ─────────────────────────────────────────────────────────────────
                 TOOLS SECTION
                 ───────────────────────────────────────────────────────────────── */}
+            {userRole === 'admin' && (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 px-1">
+                  <span className="material-symbols-outlined text-secondary text-lg">palette</span>
+                  <h2 className="text-sm font-semibold text-text-primary">Capture Page Branding</h2>
+                </div>
+                <BrandingManager showToast={showToast} />
+              </div>
+            )}
+
+            {/* ─────────────────────────────────────────────────────────────────
+                TOOLS SECTION
+                ───────────────────────────────────────────────────────────────── */}
             <div className="space-y-4">
               <div className="flex items-center gap-2 px-1">
                 <span className="material-symbols-outlined text-tertiary text-lg">build</span>
                 <h2 className="text-sm font-semibold text-text-primary">Tools</h2>
               </div>
+
+             {/* Lead Capture */}
+             <Link href="/settings/lead-capture">
+               <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all cursor-pointer">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-primary">qr_code_2</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate">Lead Capture</p>
+                      <p className="text-xs text-text-secondary truncate">Share a link, QR code, or embed form to capture leads</p>
+                    </div>
+                  </div>
+                  <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+                </GlassCard>
+              </Link>
 
              {/* Approval Queue */}
              <Link href="/settings/automation">

@@ -122,6 +122,7 @@ function GettingStarted() {
       <Callout type="info">
         <p className="font-semibold mb-1">What&apos;s next?</p>
         <ul className="space-y-1">
+          <li>Collect leads with a link, QR code, or embed → <Link href="/docs/lead-capture" className="text-primary-light underline">Lead Capture</Link></li>
           <li>Connect a webhook from Make.com, Zapier, or your website → <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link></li>
           <li>Set up email for outreach → <Link href="/docs/email-setup" className="text-primary-light underline">Email Setup</Link></li>
           <li>Explore the API → <Link href="/docs/api-reference" className="text-primary-light underline">API Reference</Link></li>
@@ -267,6 +268,19 @@ function EmailSetup() {
       <h2 className="text-lg font-semibold mt-8 mb-3">Testing Your Connection</h2>
       <p className="text-sm text-text-secondary mb-2">After adding your email account, click the <strong>Test Connection</strong> button in the Email Accounts card. Select the account and enter a destination email to receive a test message.</p>
       <Callout type="tip">If the test fails, double-check your App Password and ensure your provider allows less-secure app access or SMTP connections.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Personalizing with Variables</h2>
+      <p className="text-sm text-text-secondary mb-2">When you write an email or save a custom template, you can drop in personalization tokens that are replaced with each lead&apos;s real details as the email sends:</p>
+      <ParamTable params={[
+        { name: "{{firstName}}", type: "text", desc: "The lead's first name" },
+        { name: "{{name}}", type: "text", desc: "The lead's full name" },
+        { name: "{{company}}", type: "text", desc: "The lead's company" },
+        { name: "{{title}}", type: "text", desc: "The lead's job title" },
+        { name: "{{senderName}}", type: "text", desc: "Your sender name" },
+        { name: "{{senderCompany}}", type: "text", desc: "Your company name" },
+      ]} />
+      <p className="text-sm text-text-secondary mb-2">Create and manage reusable templates under <strong>Settings → Templates</strong>. The editor lists every available variable and includes a worked example you can load with one click.</p>
+      <Callout type="info">A token that doesn&apos;t match a known variable is left untouched, so a typo stays visible instead of leaving a blank in your email.</Callout>
     </>
   );
 }
@@ -955,10 +969,51 @@ function Twitter() {
   );
 }
 
+function LeadCapture() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Lead Capture</h1>
+      <p className="text-text-secondary mb-6">Share a link, print a QR code, or embed a form on your site. Every submission becomes a lead in your pipeline and is automatically queued for AI enrichment.</p>
+
+      <p className="text-sm text-text-secondary mb-2">Open <strong>Lead Capture</strong> in the sidebar. You&apos;ll find three ways to collect leads, all pointing to your organization&apos;s public capture page.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Shareable link</h2>
+      <p className="text-sm text-text-secondary mb-2">Your capture page has a public URL that looks like:</p>
+      <CodeBlock>https://your-app.vercel.app/c/your-org-id</CodeBlock>
+      <p className="text-sm text-text-secondary mb-2">Click <strong>Copy link</strong> and drop it wherever your audience already is — a link-in-bio profile, an email signature, or a direct message. Anyone who opens it sees a simple form; a submission creates a lead instantly.</p>
+      <Callout type="tip">The link is safe to share publicly. It only accepts new lead submissions — it never exposes your existing leads or account data.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">QR code</h2>
+      <p className="text-sm text-text-secondary mb-2">The same page is available as a QR code, ready for print. Use <strong>Download PNG</strong> for slides and flyers, or <strong>Download SVG</strong> for large-format print that needs to stay sharp at any size.</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>Add it to event booths, business cards, or packaging</li>
+        <li>Scanning it opens your capture page on the visitor&apos;s phone</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Embed on your website</h2>
+      <p className="text-sm text-text-secondary mb-2">To add a capture form directly to your own site, copy the embed snippet and paste it just before the closing <code className="bg-bg-deep px-1 rounded">&lt;/body&gt;</code> tag:</p>
+      <CodeBlock title="HTML">{`<script src="https://your-app.vercel.app/embed.js" data-org="your-org-id" async></script>`}</CodeBlock>
+      <p className="text-sm text-text-secondary mb-2">This adds a floating capture button to your pages. Visitors submit without leaving your site, and their details flow straight into your pipeline.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">What happens to a captured lead</h2>
+      <p className="text-sm text-text-secondary mb-2">Every capture — link, QR, or embed — follows the same path:</p>
+      <ol className="text-sm text-text-secondary space-y-1.5 ml-4 list-decimal">
+        <li>The lead is created in your pipeline at the <code className="bg-bg-deep px-1.5 py-0.5 rounded text-xs">Inbound</code> stage.</li>
+        <li>It&apos;s queued for AI enrichment and intent scoring automatically.</li>
+        <li>Duplicate submissions from the same email are merged, so you won&apos;t get repeat leads.</li>
+      </ol>
+      <Callout type="info">
+        <p>Want to connect other sources too? See the <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link> for sending leads from Make.com, Zapier, or custom forms.</p>
+      </Callout>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
   "getting-started": GettingStarted,
+  "lead-capture": LeadCapture,
   "webhooks": Webhooks,
   "workflows": Workflows,
   "make-com": MakeCom,

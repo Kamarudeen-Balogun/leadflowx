@@ -30,6 +30,13 @@ model Organization {
   maxEmailAccounts Int      @default(1)
   maxSubAccounts  Int       @default(0)
 
+  // Public capture-page branding (link-in-bio / QR landing / embed widget)
+  brandLogoUrl     String?  // https URL to the business logo
+  brandColor       String?  // accent hex color, e.g. #3B82F6
+  brandHeadline    String?  // custom headline on the capture page
+  brandSubtext     String?  // custom supporting line under the headline
+  brandButtonLabel String?  // submit button label
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -344,6 +351,29 @@ model EmailReply {
   @@index([sequenceEmailId])
   @@index([analyzed])
   @@map("email_replies")
+}
+
+// One row per outbound email (lead outreach + test sends). Anchors reply
+// detection: we generate the RFC-822 Message-ID ourselves so a reply's
+// In-Reply-To/References header maps back to the exact email we sent —
+// independent of whether an email sequence exists.
+model SentEmail {
+  id             String   @id @default(cuid())
+  organizationId String
+  leadId         String?  // null for test emails (no lead)
+  emailAccountId String?
+  trackingId     String   @unique // trk_...
+  messageId      String   @unique // RFC-822 Message-ID we set: <trk_...@domain>
+  providerId     String?  // Gmail internal id / SMTP messageId, for debugging
+  subject        String?
+  toEmail        String
+  isTest         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([leadId])
+  @@index([messageId])
+  @@map("sent_emails")
 }
 
 model EmailAccount {

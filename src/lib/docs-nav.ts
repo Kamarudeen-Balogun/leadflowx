@@ -15,6 +15,7 @@ export const docsNav: { category: string; items: DocsNavItem[] }[] = [
   {
     category: "Guides",
     items: [
+      { slug: "lead-capture", title: "Lead Capture", icon: "qr_code_2" },
       { slug: "webhooks", title: "Webhooks & Integrations", icon: "webhook" },
       { slug: "workflows", title: "Workflows & Automation", icon: "account_tree" },
       { slug: "email-setup", title: "Email Setup", icon: "mail" },

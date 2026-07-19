@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { getCachedSettings } from "./settings-cache";
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://leadflowx-neon.vercel.app";
@@ -8,6 +9,35 @@ interface TelegramNotification {
   title: string;
   message: string;
   leadId?: string;
+}
+
+// Maps a notification type to the org setting that opts out of a Telegram push
+// for it. Types not listed here are always delivered. Reply notifications carry
+// a sentiment-specific type (reply_positive/negative) plus the generic
+// reply_received; we gate each on the matching toggle. Defaults match the
+// settings UI defaults (see src/app/settings/page.tsx).
+const TELEGRAM_SETTING_GATES: Record<string, { key: string; default: boolean }> = {
+  reply_received: { key: "notifyEmailReply", default: true },
+  reply_positive: { key: "notifyPositiveReply", default: true },
+  reply_negative: { key: "notifyNegativeReply", default: false },
+  reply_questions: { key: "notifyEmailReply", default: true },
+};
+
+// Returns false when the org has opted out of Telegram pushes for this type.
+async function isTelegramTypeEnabled(
+  type: string,
+  organizationId?: string
+): Promise<boolean> {
+  const gate = TELEGRAM_SETTING_GATES[type];
+  if (!gate || !organizationId) return true;
+  try {
+    const settings = await getCachedSettings(organizationId);
+    const raw = settings[gate.key];
+    if (raw === undefined) return gate.default;
+    return raw === "true" || raw === "1";
+  } catch {
+    return gate.default;
+  }
 }
 
 /**
@@ -64,6 +94,11 @@ export async function sendTelegramNotification(
   organizationId?: string
 ): Promise<boolean> {
   if (!TELEGRAM_BOT_TOKEN) return false;
+
+  // Respect the org's per-type Telegram opt-outs.
+  if (!(await isTelegramTypeEnabled(notification.type, organizationId))) {
+    return false;
+  }
 
   let chatIds: string[] = [];
 

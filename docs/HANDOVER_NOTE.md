@@ -1,88 +1,55 @@
 # LeadFlowX Handover Note
 
 ## Project Overview
-LeadFlowX is an AI-powered CRM platform built with Next.js 14+, Supabase, and Tailwind CSS. The project uses the App Router architecture and follows a dark-first design system with Material Symbols icons.
+LeadFlowX is an AI-powered CRM platform built with Next.js 14+ (App Router), Prisma + Supabase, and Tailwind CSS. It follows a dark-first design system driven by CSS variables and uses Material Symbols icons throughout.
 
-## Completed Work
+## Recent Work
 
-### Marketing Pages (Standalone Layout)
-- [x] **How-it-works page** (`src/app/how-it-works/page.tsx`) - Converted to standalone layout with own navigation
-- [x] **Industries page** (`src/app/industries/page.tsx`) - Converted to standalone layout with own navigation
-- [x] **About page** (`src/app/about/page.tsx`) - Converted to standalone layout with own navigation
-- [x] **Footer links** - Fixed and committed (privacy, terms, cookies pages)
+### Lead capture (public ingestion)
+- Public capture page at `src/app/c/[orgId]/page.tsx` (chromeless — see `CHROMELESS_PATHS` in `src/components/layout/AppChrome.tsx`).
+- In-app **Lead Capture** tool at `src/app/capture/page.tsx` exposes: a shareable link (`/c/<orgId>`), a printable QR code (PNG + SVG via `/api/capture/qr`), and an embed snippet (`embed.js` with `data-org`).
+- All lead entry now flows through a single shared library `src/lib/lead-ingest.ts` (`ingestLead()`): normalize → dedup/merge by source priority → create at `Inbound` → enqueue for AI enrichment. Three routes delegate to it: `api/capture/[orgId]`, `api/webhooks/lead`, `api/webhook/[token]`.
 
-### Key Technical Details
-- All marketing pages use `"use client"` directive for client-side interactivity
-- Theme toggling implemented with localStorage persistence
-- Pages have their own navigation (not using AppChrome layout wrapper)
-- ESLint entity escaping fixed using `'` for apostrophes in JSX
+### Email templates & personalization
+- New shared helper `src/lib/email-template.ts`: `renderTemplate()` substitutes `{{token}}` placeholders, `buildTemplateVars()` maps a lead + sender profile, `TEMPLATE_VARIABLES` is the user-facing token catalog, and `EXAMPLE_TEMPLATE` is a worked starter.
+- Per-lead send path (`src/app/api/leads/[id]/send-email/route.ts`) now substitutes tokens in subject + body before wrapping. `{{unsubscribeUrl}}` is preserved and resolved at send time in `src/lib/email-sender.ts`.
+- `wrapEmailHTML()` in `src/lib/email-styles.ts` upgraded: table-based, email-client-safe layout with a mobile media query and a working unsubscribe link in the footer.
+- Settings → Templates editor (`src/app/settings/page.tsx`, `EmailTemplatesManager`) shows a variables legend + one-click "Load example". The lead composer (`src/app/leads/[id]/page.tsx`) has a "Use template…" picker that reads saved templates from `/api/email-templates`.
 
-## Project Structure Notes
+### SEO / marketing
+- `src/app/sitemap.ts`, per-page `layout.tsx` metadata for `about`, `terms`, `privacy`, `cookies`, `how-it-works`.
+- Note: there is **no** `/industries` page (previous handover referenced one in error). `/terms` exists.
 
-### Design System
-- Uses CSS variables for theming: `bg-bg-deep`, `text-text-primary`, `bg-surface-container`, etc.
-- Material Symbols icons via `<span className="material-symbols-outlined">icon_name</span>`
-- Tailwind CSS with custom configuration in `tailwind.config.js`
+### Docs
+- New user-facing doc `lead-capture` (in `src/app/docs/[slug]/page.tsx`, registered in `src/lib/docs-nav.ts`) covering link / QR / embed capture.
+- `email-setup` doc extended with a personalization-variables section.
 
-### Authentication
-- Google OAuth: `src/app/api/auth/google/signin/route.ts` and `callback/route.ts`
-- Twitter OAuth: `src/app/api/auth/twitter/callback/route.ts`
-- LinkedIn OAuth: `src/app/api/auth/linkedin/callback/route.ts`
-- Login/Signup pages in `src/app/auth/`
+## Important Invariants
 
-### API Routes
-- Leads: `src/app/api/leads/` (CRUD, import, close)
-- Agents: `src/app/api/agents/run/route.ts`
-- Approvals: `src/app/api/approvals/`
-- Settings: `src/app/api/settings/`
-- Notifications: `src/app/api/notifications/route.ts`
+### Credit consumption
+Ad credits are consumed **only** when the subscription/trial has ended (`checkSubscriptionEnded()`), and only in the authenticated leads routes (`api/leads/route.ts`, `api/leads/import/route.ts`). The ingestion pipeline (capture, webhooks, enrichment) never charges credits. Do not add credit logic to the pipeline without a deliberate decision.
 
-### Key Components
-- `src/components/layout/` - AppChrome, Sidebar, TopNav
-- `src/components/ui/` - GlassCard, AdvancedChart, modals, mobile components
-- `src/components/modals/` - BaseModal, ApprovalModal, EmailPreviewModal
+## Design System
+- CSS variables for theming (`--color-*`, `--spacing-*`) mapped in `tailwind.config.js`: `bg-deep`, `text-primary`, `surface-container`, `primary`, `ai-purple`, etc.
+- Material Symbols icons via `<span className="material-symbols-outlined">icon_name</span>`.
+- App chrome: `src/components/layout/` (AppChrome, Sidebar with mobile bottom-nav, TopNav). UI kit in `src/components/ui/`; modals in `src/components/modals/` (BaseModal, EmailPreviewModal, etc.).
 
-## Next Steps / Pending Tasks
-
-### 1. Verify ESLint Fixes
-Run `npm run lint` to confirm all ESLint errors in marketing pages are resolved.
-
-### 2. Test Marketing Pages
-- Visit `/how-it-works`, `/industries`, `/about` to verify standalone layouts work correctly
-- Test theme toggle functionality
-- Verify navigation links work
-
-### 3. Potential Future Work
-- Add `/terms` page (currently linked in footer but may not exist)
-- Review and update SEO metadata for marketing pages
-- Consider adding structured data (Schema.org) for SEO
+## Roadmap (planned, not yet built)
+Phased reform plan is the source of truth. Order: (2) design-system + mobile-accessibility foundation, (3) branded capture pages, (4) generalized workflow triggers + durable scheduler, (5) Twitter capture automation. Notable known gaps: workflow auto-trigger functions are defined but never called; Twitter monitor scheduler is never invoked.
 
 ## Useful Commands
 ```bash
-# Run development server
-npm run dev
-
-# Run linting
-npm run lint
-
-# Build for production
-npm run build
-
-# Run database migrations
-npx prisma migrate dev
-
-# Push schema to Supabase
-npm run db:push
+npm run dev            # dev server
+npm run lint           # eslint
+npm run build          # production build
+npx tsc --noEmit       # typecheck
+npx prisma migrate dev # database migrations
+npm run db:push        # push schema to Supabase
 ```
 
 ## Environment Setup
 - Copy `.env.example` to `.env.local`
-- Configure Supabase credentials
-- Configure OAuth provider credentials (Google, Twitter, LinkedIn)
-- Set up Resend for email (optional)
-
-## Latest Commit
-`b3b9129c6d36232c884e062a617b830ca4d68444` - Footer links fixed and committed
+- Configure Supabase, OAuth (Google, Twitter, LinkedIn), and Resend/SMTP credentials
 
 ---
-*Generated: July 17, 2026*
+*Updated: July 2026*

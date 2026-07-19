@@ -12,6 +12,7 @@ import {
   sanitizeString,
   checkRateLimit,
 } from "@/lib/sanitize";
+import { createNotification } from "@/lib/notifications";
 
 // Credit costs for different actions
 const CREDIT_COSTS = {
@@ -253,6 +254,18 @@ export async function POST(request: NextRequest) {
       leadId: lead.id,
     },
   });
+
+  // Notify on manual lead creation (import/webhook/capture already notify via
+  // ingestLead). No throttle — new_lead is significant every time.
+  await createNotification({
+    type: "new_lead",
+    title: `New lead: ${lead.name}`,
+    message: lead.company
+      ? `${lead.name} from ${lead.company} was added.`
+      : `${lead.name} was added.`,
+    leadId: lead.id,
+    organizationId: auth.organizationId,
+  }).catch((err) => console.error("[Leads] new_lead notification failed:", err));
 
   return NextResponse.json(serializeLead(lead), { status: 201 });
 }

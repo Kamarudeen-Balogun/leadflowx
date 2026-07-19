@@ -106,6 +106,7 @@ function EmailSetupContent() {
 
   // Template style
   const [selectedStyle, setSelectedStyle] = useState("professional");
+  const [savingStyle, setSavingStyle] = useState(false);
 
   // Toast
   const [toast, setToast] = useState<{
@@ -160,6 +161,32 @@ function EmailSetupContent() {
       })
       .catch(() => {});
   }, [fetchAccounts]);
+
+  // Persist the chosen template style. Optimistically update the UI, then save;
+  // revert on failure so the picker never lies about what's stored.
+  const handleSelectStyle = useCallback(
+    async (key: string) => {
+      const previous = selectedStyle;
+      if (key === previous) return;
+      setSelectedStyle(key);
+      setSavingStyle(true);
+      try {
+        const res = await fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emailTemplateStyle: key }),
+        });
+        if (!res.ok) throw new Error("Failed to save");
+        setToast({ message: "Template style saved", variant: "success", icon: "check_circle" });
+      } catch {
+        setSelectedStyle(previous);
+        setToast({ message: "Couldn't save template style", variant: "info", icon: "error" });
+      } finally {
+        setSavingStyle(false);
+      }
+    },
+    [selectedStyle]
+  );
 
   // ── Add/Edit account ────────────────────────────────────────────────────
 
@@ -848,7 +875,8 @@ function EmailSetupContent() {
               return (
                 <button
                   key={key}
-                  onClick={() => setSelectedStyle(key)}
+                  onClick={() => handleSelectStyle(key)}
+                  disabled={savingStyle}
                   className={`text-left rounded-xl border-2 transition-all duration-200 overflow-hidden cursor-pointer ${
                     isSelected
                       ? "border-primary shadow-lg shadow-primary/10"

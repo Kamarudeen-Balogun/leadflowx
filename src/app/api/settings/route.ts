@@ -159,6 +159,7 @@ export async function PUT(request: NextRequest) {
     'imapUser', 'telegramBotToken', 'telegramChatId', 'slackWebhookUrl',
     'intentThreshold', 'highIntentTarget', 'enrichmentRateTarget', 'darkMode',
     'notifyEmailReply', 'notifyPositiveReply', 'notifyNegativeReply', 'notifySequenceComplete', 'notifyDailyDigest',
+    'emailTemplateStyle',
   ];
 
   for (const [key, value] of Object.entries(otherSettings)) {

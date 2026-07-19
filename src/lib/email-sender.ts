@@ -3,8 +3,20 @@ import { prisma } from './prisma';
 import { decrypt } from './encryption';
 import { getCachedSettings } from './settings-cache';
 import { wrapEmailHTML } from './email-styles';
+import { createNotification } from './notifications';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://chip-chaplain-tapeless.ngrok-free.dev';
+
+// Domain used in the RFC-822 Message-ID we generate for every outbound email.
+// Replies carry this id back in In-Reply-To/References, which is how we match
+// them to the exact email we sent (see resolveReplyTarget in email-listener).
+function messageIdDomain(): string {
+  try {
+    return new URL(APP_URL).hostname || 'leadflowx.app';
+  } catch {
+    return 'leadflowx.app';
+  }
+}
 
 interface SendEmailOptions {
   to: string;
@@ -12,6 +24,7 @@ interface SendEmailOptions {
   html: string;
   accountId?: string;
   leadId?: string;
+  organizationId?: string; // needed for SentEmail + notifications
   sequenceId?: string;
   sequenceEmailId?: string;
   trackingId?: string; // Unique ID to track replies
@@ -19,6 +32,7 @@ interface SendEmailOptions {
   senderTitle?: string;
   senderCompany?: string;
   templateStyle?: string;
+  isTest?: boolean; // test sends: track for reply round-trip, but don't notify
 }
 
 interface SendResult {
@@ -136,6 +150,10 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
     // Generate tracking ID if not provided
     const trackingId = options.trackingId || `trk_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
+    // RFC-822 Message-ID we control. This is the reliable reply anchor: the
+    // recipient's client echoes it in In-Reply-To/References when they reply.
+    const rfcMessageId = `<${trackingId}@${messageIdDomain()}>`;
+
     // Wrap in template if not already full HTML
     let html = options.html;
     if (!html.includes("<!DOCTYPE html>") && !html.includes("<body")) {
@@ -169,6 +187,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
         account.email,
         trackingId,
         options.leadId,
+        rfcMessageId,
       );
 
       if (!result.success) {
@@ -185,6 +204,8 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
         to: options.to,
         subject: options.subject,
         html: htmlWithUnsubscribe,
+        // Set our own Message-ID so replies map back to this exact email.
+        messageId: rfcMessageId,
         headers: {
           'X-LeadFlowX-Tracking': trackingId,
           'X-LeadFlowX-Lead': options.leadId || '',
@@ -205,6 +226,29 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
       });
     }
 
+    // Record the outbound email so replies can be matched back to it. This is
+    // independent of sequences — manual sends and test sends are tracked too.
+    const organizationId = options.organizationId || account.organizationId;
+    if (organizationId) {
+      try {
+        await prisma.sentEmail.create({
+          data: {
+            organizationId,
+            leadId: options.leadId || null,
+            emailAccountId: account.id,
+            trackingId,
+            messageId: rfcMessageId,
+            providerId: messageId || null,
+            subject: options.subject,
+            toEmail: options.to,
+            isTest: !!options.isTest,
+          },
+        });
+      } catch (err) {
+        console.error('[EmailSender] Failed to record SentEmail:', err);
+      }
+    }
+
     if (options.leadId) {
       await prisma.event.create({
         data: {
@@ -219,6 +263,22 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
           }),
         },
       });
+
+      // Notify on successful outreach (throttled). Skip for test sends.
+      if (!options.isTest && organizationId) {
+        try {
+          await createNotification({
+            type: 'email_sent',
+            title: 'Email sent',
+            message: `Outreach email sent to ${options.to}`,
+            leadId: options.leadId,
+            organizationId,
+            data: { subject: options.subject, trackingId },
+          });
+        } catch (err) {
+          console.error('[EmailSender] Failed to create email_sent notification:', err);
+        }
+      }
     }
 
     return { success: true, messageId, trackingId };
@@ -230,6 +290,24 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
         where: { id: options.sequenceEmailId },
         data: { status: 'failed' },
       });
+    }
+
+    // Surface send failures the user would otherwise never see. Skip test
+    // sends (the test UI already reports the error inline).
+    const failureOrgId = options.organizationId;
+    if (!options.isTest && failureOrgId) {
+      try {
+        await createNotification({
+          type: 'email_failed',
+          title: 'Email failed to send',
+          message: `Could not send to ${options.to}: ${error.message}`,
+          leadId: options.leadId || null,
+          organizationId: failureOrgId,
+          skipDedup: true,
+        });
+      } catch (err) {
+        console.error('[EmailSender] Failed to create email_failed notification:', err);
+      }
     }
 
     return { success: false, error: error.message };
