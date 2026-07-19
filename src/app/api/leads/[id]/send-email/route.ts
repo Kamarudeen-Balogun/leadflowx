@@ -5,6 +5,7 @@ import { sendEmail } from "@/lib/email-sender";
 import { wrapEmailHTML } from "@/lib/email-styles";
 import { renderTemplate, buildTemplateVars } from "@/lib/email-template";
 import { isPaidPlan } from "@/lib/branding";
+import { sanitizeUrl, sanitizeHexColor } from "@/lib/sanitize";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await getAuthContext();
@@ -46,22 +47,41 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // Body is HTML — escape substituted values so a lead field can't inject markup.
   const renderedBody = renderTemplate(htmlBody, vars, { escapeValues: true });
 
-  // Plan-aware footer: paid orgs get a subtle platform mark, free/trial keep
-  // the standard credit. Never removed (see src/lib/branding.ts).
+  // Plan-aware branding: paid orgs get their own name, logo, and accent color
+  // in the outreach email; free/trial keep the LeadFlowX header. The platform
+  // footer mark is subtle on paid and prominent on free — never removed
+  // (see src/lib/branding.ts).
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { plan: true, subscriptionEndsAt: true, name: true },
+    select: {
+      plan: true,
+      subscriptionEndsAt: true,
+      name: true,
+      brandLogoUrl: true,
+      brandColor: true,
+    },
   });
   const paid = !!org && isPaidPlan(org);
   const platformMark = paid ? "subtle" : "prominent";
   // Paid orgs get their own name in the header; free/trial keep LeadFlowX
   // prominent (header default) so the platform stays front-and-center.
   const brandName = paid ? senderCompany || org?.name || undefined : undefined;
+  // Re-sanitize branding at the email sink (defense in depth) — only applied
+  // for paid orgs so free/trial emails always carry the platform look.
+  const brandLogoUrl =
+    paid && org?.brandLogoUrl ? sanitizeUrl(org.brandLogoUrl) || undefined : undefined;
+  const accentColor =
+    paid && org?.brandColor ? sanitizeHexColor(org.brandColor) || undefined : undefined;
 
   // Wrap in template if not already full HTML
   let html = renderedBody;
   if (!html.includes("<!DOCTYPE html>") && !html.includes("<body")) {
-    html = wrapEmailHTML(html, templateStyle, { platformMark, brandName });
+    html = wrapEmailHTML(html, templateStyle, {
+      platformMark,
+      brandName,
+      logoUrl: brandLogoUrl,
+      accentColor,
+    });
   }
 
   const result = await sendEmail({

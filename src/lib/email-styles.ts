@@ -53,11 +53,24 @@ export interface EmailBrandingOptions {
    * Never removed, matching the capture-page rule (see src/lib/branding.ts).
    */
   platformMark?: "prominent" | "subtle";
+  /**
+   * Paid-only accent color (sanitized hex, e.g. "#7c3aed"). When set, it
+   * overrides the chosen style's header + accent so the email carries the
+   * business's brand color. Ignored for free/trial (resolved upstream).
+   */
+  accentColor?: string;
 }
 
 export function wrapEmailHTML(content: string, style: string, branding: EmailBrandingOptions = {}): string {
   const template = TEMPLATE_STYLES[style] || TEMPLATE_STYLES.professional;
-  const { header, accent, bg } = template.colors;
+  // A valid custom accent (paid orgs) overrides both the header and link accent.
+  const customAccent =
+    branding.accentColor && /^#[0-9a-fA-F]{6}$/.test(branding.accentColor)
+      ? branding.accentColor
+      : null;
+  const header = customAccent || template.colors.header;
+  const accent = customAccent || template.colors.accent;
+  const bg = template.colors.bg;
 
   const brandName = escapeHtml(branding.brandName || "LeadFlowX");
   const logoUrl = branding.logoUrl && /^https?:\/\//.test(branding.logoUrl)
