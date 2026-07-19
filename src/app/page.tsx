@@ -204,10 +204,6 @@ export default function LandingPage() {
         <div className="max-w-[1240px] mx-auto grid lg:grid-cols-[1fr_1.15fr] gap-12 lg:gap-16 items-center">
           {/* Left Content */}
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-primary bg-surface-container px-3 py-1.5 rounded-full mb-5 tracking-wide">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary"/>
-              AI-powered lead flow
-            </span>
             <h1 className="text-4xl sm:text-[48px] font-extrabold leading-[1.12] tracking-[-0.025em]">
               Capture, enrich, and close leads on <span className="text-primary">autopilot.</span>
             </h1>
