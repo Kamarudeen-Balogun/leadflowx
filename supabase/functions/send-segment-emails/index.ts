@@ -2,6 +2,12 @@
 // https://deno.land/manual/getting_started/setup_your_environment
 // This enables autocomplete, go to definition, etc.
 
+// ⚠️ DEPRECATED — not used by the current cron setup.
+// Scheduling now goes pg_cron -> Next.js /api/cron/* directly (see
+// supabase/migrations/058_cron_jobs_authoritative.sql). This function's default
+// NEXTJS_API_URL is a dev ngrok tunnel and its auth forwards the service-role
+// key, which the route rejects. Left only for reference. Do not schedule it.
+
 // Setup type definitions for built-in Supabase Runtime APIs
 /// <reference types="https://esm.sh/@supabase/functions-js@2.110.2" />
 

@@ -1,3 +1,9 @@
+-- ⚠️ SUPERSEDED BY 058_cron_jobs_authoritative.sql — DO NOT RUN.
+-- Kept for history only. The Edge Function path this file uses forwards the
+-- Supabase service-role key as the Bearer token, but the Next.js routes require
+-- Bearer <CRON_SECRET>, so these calls return 401. Use 058 (direct route calls)
+-- instead.
+--
 -- ───────────────────────────────────────────────────────────────────────────────
 -- LeadFlowX Cron Jobs Setup
 -- ───────────────────────────────────────────────────────────────────────────────

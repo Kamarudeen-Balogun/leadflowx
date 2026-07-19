@@ -1,3 +1,8 @@
+-- ⚠️ SUPERSEDED BY 058_cron_jobs_authoritative.sql — DO NOT RUN.
+-- Kept for history only. This file conflicts with 051 (same job names, different
+-- URLs) and does not schedule the operational process-queue / check-email-replies
+-- jobs. Use 058 instead.
+--
 -- ───────────────────────────────────────────────────────────────────────────────
 -- LeadFlowX Email Automation Cron Jobs
 -- ───────────────────────────────────────────────────────────────────────────────

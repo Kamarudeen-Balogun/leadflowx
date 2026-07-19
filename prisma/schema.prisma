@@ -65,6 +65,10 @@ model User {
   avatarUrl      String?
   lastLoginAt    DateTime?
 
+  // Marketing/lifecycle email preferences (transactional email is never gated).
+  marketingOptOut   Boolean  @default(false)
+  unsubscribeToken  String?  @unique // opaque token for one-click unsubscribe links
+
   // Telegram Integration
   telegramChatId       String?   @unique
   telegramUsername     String?
@@ -75,6 +79,8 @@ model User {
 
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  marketingEmails MarketingEmailLog[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -374,6 +380,24 @@ model SentEmail {
   @@index([leadId])
   @@index([messageId])
   @@map("sent_emails")
+}
+
+// One row per lifecycle/marketing email sent to an app user. Used to enforce
+// send cooldowns (no more than one marketing email per user per cooldown window)
+// and per-segment idempotency (don't repeat the same segment email too often).
+model MarketingEmailLog {
+  id       String   @id @default(cuid())
+  userId   String
+  segment  String
+  subject  String
+  sentAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, sentAt])
+  @@index([userId, segment, sentAt])
+  @@map("marketing_email_logs")
 }
 
 // A customizable public lead-capture form. `fields` holds an ordered JSON array

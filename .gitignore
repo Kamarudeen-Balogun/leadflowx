@@ -53,6 +53,9 @@ next-env.d.ts
 # Playwright auth (local only - NEVER push)
 .playwright-auth/
 
+# Playwright test artifacts (screenshots, traces, last-run marker)
+test-results/
+
 # Graphify output
 graphify-out/
 

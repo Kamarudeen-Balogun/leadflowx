@@ -15,6 +15,9 @@ interface EmailOptions {
   html: string;
   text?: string;
   useContactEmail?: boolean;
+  // When set, adds RFC 8058 List-Unsubscribe headers so mail clients render a
+  // native unsubscribe control. Only for marketing/lifecycle email.
+  listUnsubscribeUrl?: string;
 }
 
 // ── Security Utilities ────────────────────────────────────────────────────────
@@ -41,6 +44,12 @@ export async function sendEmail(options: EmailOptions): Promise<{ success: boole
 
   const senderEmail = options.useContactEmail ? CONTACT_EMAIL : NOREPLY_EMAIL;
 
+  const headers: Record<string, string> = {};
+  if (options.listUnsubscribeUrl) {
+    headers['List-Unsubscribe'] = `<${options.listUnsubscribeUrl}>`;
+    headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
+  }
+
   try {
     await resend.emails.send({
       from: `${SENDER_NAME} <${senderEmail}>`,
@@ -48,6 +57,7 @@ export async function sendEmail(options: EmailOptions): Promise<{ success: boole
       subject: options.subject,
       html: options.html,
       text: options.text || stripHtml(options.html),
+      ...(Object.keys(headers).length ? { headers } : {}),
     });
     console.log(`[Email] Successfully sent to ${options.to} from ${senderEmail}`);
     return { success: true };
@@ -128,10 +138,13 @@ function stripHtml(html: string): string {
 
 import { UserSegment } from './user-segmentation';
 
-export function getSegmentEmail(segment: UserSegment, name: string, metrics: { leadsCreated: number; daysSinceSignup: number; trialEndsAt?: Date | null }): Omit<EmailOptions, 'to'> {
+// Returns the marketing email for a segment, or `null` when that segment should
+// not receive a proactive email. `active_free_user` is the default fallthrough
+// of segmentUser(), so returning a template there would mail every engaged user
+// on every run — we deliberately send nothing and let them use the product.
+export function getSegmentEmail(segment: UserSegment, name: string, metrics: { leadsCreated: number; daysSinceSignup: number; trialEndsAt?: Date | null }): Omit<EmailOptions, 'to'> | null {
   switch (segment) {
     case 'new_onboarding': return onboardingEmail(name, metrics.daysSinceSignup);
-    case 'active_free_user': return activeFreeUserEmail(name, metrics.leadsCreated);
     case 'upgrade_candidate': return upgradeCandidateEmail(name, metrics.leadsCreated);
     case 'high_value_prospect': return highValueProspectEmail(name, metrics.leadsCreated);
     case 'trial_expired': return trialExpiredEmail(name);
@@ -139,7 +152,8 @@ export function getSegmentEmail(segment: UserSegment, name: string, metrics: { l
     case 're_engagement': return reEngagementEmail(name, metrics.leadsCreated);
     case 'at_risk_churn': return atRiskChurnEmail(name);
     case 'active_power_user': return powerUserAppreciationEmail(name, metrics.leadsCreated);
-    default: return activeFreeUserEmail(name, metrics.leadsCreated);
+    // active_free_user + any unmapped segment: no proactive marketing email.
+    default: return null;
   }
 }
 

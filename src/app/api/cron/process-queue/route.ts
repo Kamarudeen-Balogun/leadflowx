@@ -1,13 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { processQueue } from '@/lib/queue-processor';
+import { assertCronAuth } from '@/lib/cron-auth';
 
-// Called by Vercel Cron every 2 minutes
-export async function GET() {
-  // Verify this is a cron request (Vercel adds this header)
-  const authHeader = process.env.CRON_SECRET;
-  if (authHeader) {
-    // Optional: verify cron secret if set
-  }
+// Called by Supabase pg_cron every 2 minutes.
+export async function GET(request: NextRequest) {
+  const denied = assertCronAuth(request);
+  if (denied) return denied;
 
   try {
     const result = await processQueue();

@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendEmail, getSegmentEmail } from '@/lib/email-service';
 import { calculateUserMetrics, segmentUser, UserSegment } from '@/lib/user-segmentation';
+import { assertCronAuth } from '@/lib/cron-auth';
+import {
+  canSendMarketingEmail,
+  logMarketingEmail,
+  getOrCreateUnsubscribeToken,
+  unsubscribeUrl,
+} from '@/lib/marketing-email';
 
 // ── Segment Email Automation API ────────────────────────────────────────────────
 // This endpoint sends personalized emails to users based on their segment.
@@ -14,78 +21,87 @@ import { calculateUserMetrics, segmentUser, UserSegment } from '@/lib/user-segme
 // Cron jobs can call this to send targeted emails to specific user segments.
 
 export async function POST(request: NextRequest) {
-  // Verify cron secret
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-  
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = assertCronAuth(request);
+  if (denied) return denied;
 
   try {
     const body = await request.json().catch(() => ({}));
-    const { segment, all, dryRun } = body;
+    const { segment, dryRun } = body;
+    // Cap work per invocation so we stay under the serverless duration limit.
+    // A cursor could page across runs; for now we process the oldest-signup
+    // eligible users first and let the next scheduled run pick up the rest.
+    const limit = Math.min(Number(body.limit) || 200, 500);
 
-    // Get all verified users
+    // Only fetch the fields the eligibility + segmentation checks need.
     const users = await prisma.user.findMany({
-      where: {
-        emailVerified: true,
+      where: { emailVerified: true, marketingOptOut: false },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        marketingOptOut: true,
       },
-      include: {
-        organization: {
-          include: {
-            leads: true,
-            socialAccounts: true,
-          },
-        },
-      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
     });
 
     const results: Array<{
       email: string;
       segment: UserSegment;
       sent: boolean;
+      skipped?: string;
       error?: string;
     }> = [];
 
     for (const user of users) {
-      if (!user.organization) continue;
-
-      // Calculate user metrics
       const metrics = await calculateUserMetrics(user.id);
       if (!metrics) continue;
 
-      // Determine user segment
       const userSegment = segmentUser(metrics);
 
-      // Skip if filtering by specific segment
-      if (segment && userSegment !== segment) continue;
+      // Skip if filtering by a specific segment.
+      if (segment && segment !== 'all' && userSegment !== segment) continue;
 
-      // Get personalized email for this segment
+      // Some segments (e.g. active_free_user) get no proactive email.
       const emailTemplate = getSegmentEmail(userSegment, user.name || 'there', {
         leadsCreated: metrics.leadsCreated,
         daysSinceSignup: metrics.daysSinceSignup,
         trialEndsAt: metrics.trialEndsAt,
       });
-
-      if (dryRun) {
-        // Just log what would be sent
-        results.push({
-          email: user.email,
-          segment: userSegment,
-          sent: false,
-          error: 'Dry run - email not sent',
-        });
+      if (!emailTemplate) {
+        results.push({ email: user.email, segment: userSegment, sent: false, skipped: 'no_email_for_segment' });
         continue;
       }
 
-      // Send the email
+      // Enforce opt-out + cooldown + per-segment repeat guard.
+      const eligibility = await canSendMarketingEmail(user, userSegment);
+      if (!eligibility.ok) {
+        results.push({ email: user.email, segment: userSegment, sent: false, skipped: eligibility.reason });
+        continue;
+      }
+
+      if (dryRun) {
+        results.push({ email: user.email, segment: userSegment, sent: false, skipped: 'dry_run' });
+        continue;
+      }
+
+      // Every marketing email carries a working unsubscribe path.
+      const token = await getOrCreateUnsubscribeToken(user.id);
+
       const result = await sendEmail({
         to: user.email,
         subject: emailTemplate.subject,
         html: emailTemplate.html,
         text: emailTemplate.text,
+        useContactEmail: emailTemplate.useContactEmail,
+        listUnsubscribeUrl: unsubscribeUrl(token),
       });
+
+      // Only log a send that actually went out, so a failure doesn't start the
+      // cooldown clock and suppress the retry on the next run.
+      if (result.success) {
+        await logMarketingEmail(user.id, userSegment, emailTemplate.subject);
+      }
 
       results.push({
         email: user.email,
@@ -93,16 +109,13 @@ export async function POST(request: NextRequest) {
         sent: result.success,
         error: result.error,
       });
-
-      // Add small delay to avoid rate limiting
-      await new Promise(resolve => setTimeout(resolve, 100));
     }
 
-    // Summary statistics
     const summary = {
-      total: results.length,
+      processed: results.length,
       sent: results.filter(r => r.sent).length,
-      failed: results.filter(r => !r.sent).length,
+      skipped: results.filter(r => r.skipped).length,
+      failed: results.filter(r => !r.sent && !r.skipped).length,
       bySegment: {} as Record<UserSegment, number>,
     };
 
@@ -113,7 +126,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       summary,
-      results: dryRun ? results : results.map(r => ({ email: r.email, segment: r.segment, sent: r.sent })),
+      results: dryRun ? results : results.map(r => ({ email: r.email, segment: r.segment, sent: r.sent, skipped: r.skipped })),
     });
 
   } catch (error: any) {
@@ -127,13 +140,8 @@ export async function POST(request: NextRequest) {
 
 // GET endpoint to preview segment distribution
 export async function GET(request: NextRequest) {
-  // Verify cron secret
-  const authHeader = request.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-  
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const denied = assertCronAuth(request);
+  if (denied) return denied;
 
   try {
     const users = await prisma.user.findMany({
