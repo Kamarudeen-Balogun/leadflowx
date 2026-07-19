@@ -63,6 +63,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/email-setup",
     docsLabel: "Email Setup Guide",
   },
+  "/settings/connected-accounts": {
+    title: "Connected Accounts",
+    description: "Link Telegram and social accounts for alerts and outreach.",
+    tips: [
+      "Connect Telegram to get lead alerts in your chat — tap Start in the bot to finish linking",
+      "The page keeps checking for a minute after you open the bot, so give it a moment",
+      "Disconnect any time; you'll stop receiving alerts on that channel",
+    ],
+    docsLink: "/docs/getting-started",
+    docsLabel: "Quick Start Guide",
+  },
   "/settings": {
     title: "Settings",
     description: "Manage your profile, webhook URL, and app preferences.",
@@ -73,6 +84,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     ],
     docsLink: "/docs/webhooks",
     docsLabel: "Webhooks & Integrations",
+  },
+  "/notifications": {
+    title: "Notifications",
+    description: "Everything that needs your attention — replies, high-intent leads, and system alerts.",
+    tips: [
+      "High-intent leads and new replies show up here in real time",
+      "Link Telegram in Connected Accounts to also get these as chat messages",
+      "Click a notification to jump straight to the related lead",
+    ],
+    docsLink: "/docs/getting-started",
+    docsLabel: "Quick Start Guide",
   },
 };
 

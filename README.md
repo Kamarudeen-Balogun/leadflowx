@@ -13,8 +13,11 @@ B2B sales teams waste hours manually researching prospects, crafting personalize
 - **Intelligent Lead Enrichment** — AI analyzes your leads and extracts company insights automatically
 - **Smart Intent Scoring** — Evidence-based scoring (0-100) prioritizes your hottest prospects
 - **Personalized Outreach** — AI crafts hyper-personalized cold emails that convert
+- **Branded Sending** — Paid plans send outreach under your own logo and accent color
 - **Visual Pipeline** — Drag-and-drop Kanban board tracks leads through 5 stages
 - **Email Sequences** — Automated multi-touch sequences with reply tracking
+- **QR & Link Capture** — Share a link or QR code that drops new leads straight into your pipeline
+- **Multi-Channel Alerts** — Real-time notifications by email and Telegram for replies and high-intent leads
 - **Real-Time Dashboard** — KPIs, trends, and queue monitoring at a glance
 
 ---
@@ -65,6 +68,15 @@ AI analyzes leads first, only crawling websites when needed — saving costs whi
 ### ⚙️ Workflow Automation
 Visual workflow builder for automating repetitive tasks — trigger emails, status updates, and notifications based on lead behavior.
 
+### 📥 QR & Link Lead Capture
+Share a hosted capture link or QR code. Anyone who fills it in becomes a lead in your pipeline instantly — great for events, storefronts, and printed material.
+
+### 🔔 Multi-Channel Notifications
+Get alerted the moment a lead replies or turns high-intent. Notifications go to your dashboard, email, and (once linked) Telegram, so nothing slips through.
+
+### 🎨 Branded Outreach
+Paid plans rebrand outreach emails with your own logo and accent color. Every send still carries a subtle platform mark and one-click unsubscribe for compliance.
+
 ---
 
 ## Pricing
@@ -80,8 +92,8 @@ Visual workflow builder for automating repetitive tasks — trigger emails, stat
 ## Get Started
 
 1. **Sign up** at [leadflowx-neon.vercel.app](https://leadflowx-neon.vercel.app)
-2. **Connect your email** (Gmail or Outlook)
-3. **Add your leads** via CSV, webhook, or manual entry
+2. **Connect your email** (Gmail or Outlook) and, optionally, Telegram for alerts
+3. **Add your leads** via CSV, webhook, manual entry, or your QR/link capture page
 4. **Let AI enrich and score** your prospects
 5. **Launch email sequences** and close more deals
 
