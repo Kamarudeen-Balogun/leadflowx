@@ -15,8 +15,8 @@ import { TEMPLATE_VARIABLES, EXAMPLE_TEMPLATE } from "@/lib/email-template";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
 import { LifecycleEmailManager } from "@/components/settings/LifecycleEmailManager";
 
-// Settings tabs. 'templates' and 'lifecycle' are admin-only.
-type SettingsTab = 'general' | 'email' | 'templates' | 'lifecycle';
+// Settings tabs. 'lifecycle' (System Emails) is admin-only.
+type SettingsTab = 'general' | 'email' | 'lifecycle';
 
 // ── Interactive Slider Component with Tooltip ────────────────────────────────────
 
@@ -257,14 +257,13 @@ const defaultSettings: Settings = {
 // ── Tab Switcher ─────────────────────────────────────────────────────────────
 
 function TabSwitcher({ activeTab, onTabChange, showAdminTabs }: { activeTab: SettingsTab; onTabChange: (tab: SettingsTab) => void; showAdminTabs: boolean }) {
-  // Templates are the user's own outreach email templates (org-scoped), so every
-  // user gets that tab. Lifecycle emails are platform-wide and admin-only.
+  // The Email tab holds the user's own outreach templates (org-scoped). The
+  // System Emails tab configures platform-wide lifecycle mail and is admin-only.
   const tabs = [
     { id: 'general' as const, label: 'General', icon: 'settings' },
     { id: 'email' as const, label: 'Email', icon: 'mail', tourId: 'settings-email-tab' },
-    { id: 'templates' as const, label: 'Templates', icon: 'format_paint' },
     ...(showAdminTabs
-      ? [{ id: 'lifecycle' as const, label: 'Lifecycle', icon: 'campaign' }]
+      ? [{ id: 'lifecycle' as const, label: 'System Emails', icon: 'campaign' }]
       : []),
   ];
 
@@ -1380,6 +1379,9 @@ function SettingsContent() {
   useEffect(() => {
     const tab = searchParams.get('tab');
     if (tab === 'email') setActiveTab('email');
+    // 'lifecycle' is admin-only; the render guard enforces it, but don't even
+    // select the tab for non-admins so the UI stays consistent.
+    if (tab === 'lifecycle' && userRole === 'admin') setActiveTab('lifecycle');
     
     const gmailConnected = searchParams.get('gmail_connected');
     const twitterConnected = searchParams.get('twitter_connected');
@@ -2540,14 +2542,14 @@ function SettingsContent() {
                 })}
               </div>
             </GlassCard>
+
+            {/* User outreach templates live in the Email tab — these are the
+                templates a user sends to their own leads. */}
+            <EmailTemplatesManager showToast={showToast} />
           </>
         )}
 
-        {/* Templates Tab */}
-        {activeTab === 'templates' && (
-          <EmailTemplatesManager showToast={showToast} />
-        )}
-
+        {/* Admin-only: platform/system lifecycle emails. */}
         {activeTab === 'lifecycle' && userRole === 'admin' && (
           <LifecycleEmailManager showToast={showToast} />
         )}
