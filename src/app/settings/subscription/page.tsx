@@ -105,15 +105,19 @@ export default function SubscriptionPage() {
         return;
       }
 
-      supabase.from('users').select('*, organizations!inner(plan, trialEndsAt)').eq('id', user.id).single()
-        .then(({ data }) => {
+      // Read plan/trial/role from the server API (Prisma) rather than a direct
+      // anon-key table read, so RLS/locked-down grants don't block it.
+      fetch('/api/subscription')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
           if (data) {
-            setCurrentPlan((data as any).organizations?.plan || 'free');
-            setTrialEndsAt((data as any).organizations?.trialEndsAt || null);
-            setIsAdmin((data as any).role === 'admin');
+            setCurrentPlan(data.plan || 'free');
+            setTrialEndsAt(data.trialEndsAt || null);
+            setIsAdmin(data.isAdmin === true);
           }
           setLoading(false);
-        });
+        })
+        .catch(() => setLoading(false));
     });
   }, [router]);
 
