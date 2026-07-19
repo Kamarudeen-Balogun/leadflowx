@@ -122,6 +122,11 @@
 - [x] Twitter auto-engagement (like, follow, DM)
 - [x] Twitter lead generation from tweets
 
+### Recent Hardening (July 2026)
+- [x] Full **/notifications** page — category filter (Replies, Leads, Emails, Automation, Social, Billing, System), newest/oldest sort, read/unread filter; shared metadata in `src/lib/notification-meta.ts`; "View all" link from the panel
+- [x] Email reply detection scoped to **only mail we sent** (message-id match, or sender fallback gated on a prior `SentEmail`); Gmail never marks unrelated inbox mail read; test-reply path guarded on `isTest`
+- [x] Test email exercises the exact production send/receive path (parity documented in the send-test route)
+
 ---
 
 ## 🚧 CURRENT PRIORITY: Human Review System & Mobile-First UI
@@ -189,11 +194,12 @@
 
 ### PHASE 3: Lead Capture for Non-Technical Users (Weeks 7-10)
 
-#### 3.1 Business Type Selection (Onboarding)
-- [ ] Create `/components/onboarding/BusinessTypeSelector.tsx`
-- [ ] Add business types: Restaurant, Salon, Gym, Consultant, E-commerce, Real Estate, Other
-- [ ] Auto-generate appropriate templates based on selection
-- [ ] Create `/app/onboarding/business-type/page.tsx`
+#### 3.1 Business Type Selection (Onboarding) ✅
+- [x] Create `/components/onboarding/BusinessTypeSelector.tsx`
+- [x] Add business types (sourced from workflow template categories so a choice maps 1:1 to templates)
+- [x] Auto-generate appropriate templates based on selection (workflows gallery honors `?category=`)
+- [x] Create `/app/onboarding/business-type/page.tsx` + `/app/api/onboarding/business-type` (upserts `BusinessProfile`, mirrors to `app_settings`)
+- [x] Welcome flow routes new users into onboarding (skippable, non-blocking)
 
 #### 3.2 QR Code Generator (FREE)
 - [ ] Install `qrcode` package (free, open-source)
@@ -209,14 +215,20 @@
 - [ ] Add templates: Simple Form, Booking Page, Lead Magnet
 - [ ] Mobile-first design for all landing pages
 
-#### 3.4 Form Builder (FREE)
-- [ ] Create `/app/forms/builder/page.tsx` - Drag-and-drop form builder
-- [ ] Create `/components/form-builder/FormBuilder.tsx`
-- [ ] Create `/components/form-builder/FormFieldPalette.tsx`
-- [ ] Create `/components/form-builder/FormPreview.tsx`
-- [ ] Add field types: Name, Email, Phone, Dropdown, Date, File Upload
-- [ ] Create `/app/forms/[id]/page.tsx` - Public form view
-- [ ] Create `/app/api/forms/[id]/submit/route.ts` - Form submission
+#### 3.4 Form Builder (FREE) ✅
+- [x] Builder UI at `/settings/lead-capture/forms` (list) + `/settings/lead-capture/forms/[id]` (create/edit)
+- [x] Add/remove/reorder fields, edit labels, toggle required (Email locked on), accent color, active state
+- [x] Field types: Name, Email, Phone, Company, Job Title, Website, Location, Industry, Message
+      (each maps to a canonical lead field via `src/lib/form-schema.ts`; Dropdown/Date/File Upload deferred — not needed for lead capture)
+- [x] Create `/app/f/[slug]/page.tsx` - Public form view (reuses capture branding + theme)
+- [x] Create `/app/api/forms/submit/[slug]/route.ts` - Form submission (rate-limited, forced WEB_FORM source, delegates to `ingestLead`)
+- [x] Add `LeadForm` model + migration; CRUD API at `/api/forms` and `/api/forms/[id]`
+- [x] Surfaced from `/settings/lead-capture` via a "Custom forms" card
+
+> Note: implemented as a field-configuration builder (not drag-and-drop) and lives under
+> Settings rather than a top-level `/forms/builder`. A form is a presentation + validation
+> layer over the existing capture pipeline, so submissions flow through the same
+> deduplication/enrichment as QR and widget captures.
 
 #### 3.5 Copy-Paste Widget (FREE)
 - [ ] Create `/app/capture/widget/page.tsx` - Widget generator
@@ -468,5 +480,5 @@ Before committing ANY feature:
 
 ---
 
-*Last updated: July 17, 2026*
+*Last updated: July 19, 2026*
 *Author: Solo Developer Roadmap*
