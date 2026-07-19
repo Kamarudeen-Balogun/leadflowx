@@ -63,16 +63,36 @@ export function buildTemplateVars(source: TemplateVarSource): Record<string, str
   };
 }
 
+/** Escape a substituted value for safe insertion into HTML. */
+function escapeHtmlValue(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
+}
+
 /**
  * Replace {{token}} placeholders in `text` with values from `vars`.
  *
- * - Case-insensitive token matching, tolerant of internal whitespace
- *   (`{{ first_name }}` and `{{firstName}}` both resolve).
- * - Unknown tokens are left intact rather than blanked, so a typo is visible
- *   to the author instead of silently dropping content.
- * - Never throws; a nullish `text` yields an empty string.
+ * `opts.escapeValues` controls output escaping of the SUBSTITUTED VALUES only
+ * (never the surrounding template text):
+ *  - `true`  → HTML-escape each value. Use when the template is HTML (an email
+ *    body) so a lead field like `<img onerror=...>` can't inject markup. This
+ *    is the durable defense-in-depth for the email sink even if a bad value
+ *    somehow reached storage.
+ *  - `false` (default) → no escaping. Use for plain-text contexts (email
+ *    subject lines) where entities would render literally.
+ *
+ * Only the interpolated value is escaped; the author's own template HTML is
+ * left intact, so tags they wrote still work.
  */
-export function renderTemplate(text: string | null | undefined, vars: Record<string, string>): string {
+export function renderTemplate(
+  text: string | null | undefined,
+  vars: Record<string, string>,
+  opts: { escapeValues?: boolean } = {},
+): string {
   if (!text) return "";
 
   // Normalize the var map to lowercase, alphanumeric-only keys so that
@@ -87,7 +107,9 @@ export function renderTemplate(text: string | null | undefined, vars: Record<str
     // send time, in email-sender.ts against the real per-recipient URL.
     if (/^\s*unsubscribeurl\s*$/i.test(rawToken)) return match;
     const key = rawToken.toLowerCase().replace(/[^a-z0-9]/g, "");
-    return key in normalized ? normalized[key] : match;
+    if (!(key in normalized)) return match;
+    const value = normalized[key];
+    return opts.escapeValues ? escapeHtmlValue(value) : value;
   });
 }
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthContext } from '@/lib/auth';
-import { checkRateLimit } from '@/lib/sanitize';
+import { checkRateLimit, sanitizePlainText } from '@/lib/sanitize';
 
 // ─── Usage Telemetry Ingestion ───────────────────────────────────────────────
 // Lightweight, fire-and-forget product-usage events (page views, feature clicks)
@@ -23,7 +23,9 @@ const MAX_META = 1000;
 
 function clip(v: unknown, max: number): string | null {
   if (typeof v !== 'string') return null;
-  const t = v.trim();
+  // Strip control chars / tags / injection vectors before storing. These land
+  // in the admin analytics UI, so keep them plain text (store-clean-text).
+  const t = sanitizePlainText(v).trim();
   if (!t) return null;
   return t.slice(0, max);
 }

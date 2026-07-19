@@ -98,7 +98,7 @@ export async function getLifecycleEmailOverride(
   };
 
   const subject = renderTemplate(chosen.subject, tokenVars);
-  const renderedBody = renderTemplate(chosen.body, tokenVars);
+  const renderedBody = renderTemplate(chosen.body, tokenVars, { escapeValues: true });
   const html = wrapLifecycleEmail(renderedBody, subject);
 
   return {

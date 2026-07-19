@@ -2,6 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import {
+  sanitizeName,
+  sanitizeEmail,
+  sanitizePhone,
+  sanitizeTitle,
+  sanitizeLocation,
+  sanitizeLinkedIn,
+  sanitizeUrl,
+  sanitizeSource,
+  sanitizeIndustry,
+  sanitizeCompanySize,
+  sanitizeInterests,
+  sanitizePlainText,
+  sanitizeInteger,
+} from "@/lib/sanitize";
 
 export async function GET(
   _request: NextRequest,
@@ -44,25 +59,70 @@ export async function PUT(
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    const updateData: any = {};
-    const allowedFields = [
-      "name", "email", "phone", "title", "company", "location",
-      "linkedin", "source", "pipelineStage", "intentScore",
-      "aiContextSummary", "outreachSubject", "outreachBody",
-      "outreachConfidence", "aiProcessing", "companySize",
-      "revenue", "industry", "bio", "notes", "interests",
-      "companyWebsite",
-    ];
+    // Per-field sanitizers. Strategy (see the sanitize-plaintext-vs-string
+    // memory): STORE CLEAN TEXT — strip tags / control chars / injection
+    // vectors but do NOT HTML-entity-escape here. Escaping happens at each
+    // sink (React on display, escapeHtml in the email path), so storing clean
+    // text avoids double-encoding while still closing the stored-XSS hole that
+    // previously let raw body values reach outbound email HTML.
+    const stringSanitizers: Record<string, (v: string) => string> = {
+      name: sanitizeName,
+      email: sanitizeEmail,
+      phone: sanitizePhone,
+      title: sanitizeTitle,
+      company: sanitizeName,
+      location: sanitizeLocation,
+      linkedin: sanitizeLinkedIn,
+      source: sanitizeSource,
+      industry: sanitizeIndustry,
+      companySize: sanitizeCompanySize,
+      interests: sanitizeInterests,
+      companyWebsite: sanitizeUrl,
+      // Free-text / long fields: plain-text clean (no entity-escaping).
+      // NOTE: sanitizeBio/sanitizeNotes wrap sanitizeTextArea, which HTML-entity
+      // escapes — using them here would double-encode against the email/React
+      // sinks. Use sanitizePlainText to keep the store-clean-text invariant.
+      bio: sanitizePlainText,
+      notes: sanitizePlainText,
+      aiContextSummary: sanitizePlainText,
+      outreachSubject: sanitizePlainText,
+      outreachBody: sanitizePlainText,
+      revenue: sanitizePlainText,
+    };
+    const integerFields = new Set(["intentScore", "outreachConfidence"]);
+    const passthroughFields = new Set(["aiProcessing"]); // boolean, no sanitize
 
-    for (const field of allowedFields) {
+    const updateData: any = {};
+
+    for (const [field, sanitize] of Object.entries(stringSanitizers)) {
       const value = body[field];
-      // Only update if value is provided and not empty string (for strings)
-      if (value !== undefined && value !== "") {
-        updateData[field] = value;
-      } else if (value === null) {
-        // Allow explicit null to clear a field
+      if (value === null) {
         updateData[field] = null;
+      } else if (value !== undefined && value !== "") {
+        const clean = sanitize(String(value));
+        // pipelineStage handled separately below; only assign non-empty results
+        if (clean !== "") updateData[field] = clean;
       }
+    }
+
+    // pipelineStage: enum-clean to uppercase A-Z/underscore (mirrors POST).
+    if (body.pipelineStage !== undefined && body.pipelineStage !== null) {
+      const stage = String(body.pipelineStage).toUpperCase().replace(/[^A-Z_]/g, "");
+      if (stage) updateData.pipelineStage = stage;
+    }
+
+    for (const field of integerFields) {
+      const value = body[field];
+      if (value === null) {
+        updateData[field] = null;
+      } else if (value !== undefined && value !== "") {
+        const n = sanitizeInteger(value);
+        if (n !== null) updateData[field] = n;
+      }
+    }
+
+    for (const field of passthroughFields) {
+      if (body[field] !== undefined) updateData[field] = Boolean(body[field]);
     }
 
     if (body.aiSignals) updateData.aiSignals = JSON.stringify(body.aiSignals);
@@ -75,7 +135,10 @@ export async function PUT(
     // Check for duplicate email before updating
     if (updateData.email && updateData.email !== existing.email) {
       const duplicate = await prisma.lead.findFirst({
-        where: { email: updateData.email, id: { not: id } },
+        // Scope to the caller's org: without it, this both leaks whether an
+        // email exists in another org (409 vs success) and could spuriously
+        // block a legitimate update because of a different tenant's data.
+        where: { email: updateData.email, id: { not: id }, organizationId: auth.organizationId },
       });
       if (duplicate) {
         return NextResponse.json(

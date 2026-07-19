@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   }
 
   const subject = renderTemplate(subjectRaw, SAMPLE_VARS);
-  const renderedBody = renderTemplate(bodyRaw, SAMPLE_VARS);
+  const renderedBody = renderTemplate(bodyRaw, SAMPLE_VARS, { escapeValues: true });
   const html = wrapLifecycleEmail(renderedBody, subject);
 
   if (action === 'preview') {

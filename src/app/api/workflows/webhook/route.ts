@@ -4,27 +4,13 @@ import { executeWorkflow } from '@/lib/workflow-engine';
 
 // ── Webhook Secret ─────────────────────────────────────────────────────────────
 
-const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || 'your-secret-key-change-in-production';
+// Read the secret at call time (not module load) so it can never bind to a
+// public default. When WEBHOOK_SECRET is unset we fail closed — the previous
+// `|| 'your-secret-key-change-in-production'` default meant anyone who knew that
+// well-known literal could trigger workflows for any org.
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || '';
 
 // ── Helper Functions ──────────────────────────────────────────────────────────
-
-/**
- * Verify webhook signature
- */
-function verifyWebhookSignature(payload: string, signature: string | null): boolean {
-  if (!signature) return false;
-  
-  // Simple signature verification (in production, use HMAC)
-  // Expected format: "sha256=signature"
-  if (signature.startsWith('sha256=')) {
-    const providedSignature = signature.substring(7);
-    // For now, just check if signature exists
-    // In production, compute HMAC-SHA256 of payload and compare
-    return providedSignature.length > 0;
-  }
-  
-  return false;
-}
 
 /**
  * Parse webhook payload
@@ -67,7 +53,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { workflowId, triggerKey, secret, payload } = body;
 
-    // Verify secret
+    // Verify secret. Fail closed if the server has no secret configured, so an
+    // unset env var can't turn into an open, unauthenticated workflow trigger.
+    if (!WEBHOOK_SECRET) {
+      console.error('[workflows/webhook] WEBHOOK_SECRET is not set — refusing');
+      return NextResponse.json(
+        { error: 'Webhook is not configured' },
+        { status: 503 }
+      );
+    }
     if (secret !== WEBHOOK_SECRET) {
       return NextResponse.json(
         { error: 'Invalid webhook secret' },

@@ -43,7 +43,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     senderCompany,
   });
   const renderedSubject = renderTemplate(subject, vars);
-  const renderedBody = renderTemplate(htmlBody, vars);
+  // Body is HTML — escape substituted values so a lead field can't inject markup.
+  const renderedBody = renderTemplate(htmlBody, vars, { escapeValues: true });
 
   // Plan-aware footer: paid orgs get a subtle platform mark, free/trial keep
   // the standard credit. Never removed (see src/lib/branding.ts).

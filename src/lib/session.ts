@@ -1,4 +1,14 @@
-const SECRET = process.env.API_SECRET || 'dev-secret-change-in-production';
+// The session HMAC key. In production a missing key must fail closed — a public
+// default would let anyone forge `lfx_session` cookies. Outside production we
+// fall back to a dev constant so local/test runs work without extra setup.
+const SECRET = (() => {
+  const key = process.env.API_SECRET;
+  if (key) return key;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('API_SECRET is required in production (session signing key).');
+  }
+  return 'dev-secret-change-in-production';
+})();
 
 export interface SessionPayload {
   userId: string;

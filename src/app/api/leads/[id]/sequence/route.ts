@@ -178,10 +178,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     });
   }
 
-  // Update individual email
+  // Update individual email. Scope the update to THIS lead's sequence so a
+  // caller can't pass another org's sequenceEmail id and overwrite it — the
+  // parent lead/sequence was already org-verified above.
   if (body.emailId && body.updates) {
-    await prisma.sequenceEmail.update({
-      where: { id: body.emailId },
+    await prisma.sequenceEmail.updateMany({
+      where: { id: body.emailId, sequenceId: sequence.id },
       data: {
         ...(body.updates.subject !== undefined && { subject: body.updates.subject }),
         ...(body.updates.body !== undefined && { body: body.updates.body }),
