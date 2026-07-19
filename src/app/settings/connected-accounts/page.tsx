@@ -80,6 +80,35 @@ function ConnectedAccountsContent() {
     }
   }, []);
 
+  // Poll status for a window after the user opens Telegram, since completing
+  // the connection requires them to switch apps, tap Start, and wait for the
+  // webhook to arrive — usually longer than a single 2s check. Stops as soon as
+  // the account connects or the window elapses.
+  const pollTelegramUntilConnected = useCallback(async (): Promise<boolean> => {
+    const deadline = Date.now() + 90_000; // ~90s window
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 3000));
+      try {
+        const res = await fetch('/api/telegram/status');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.connected) {
+            setTelegramConnected(true);
+            setTelegramUsername(data.username);
+            setTelegramConnectedAt(data.connectedAt);
+            setTelegramPending(false);
+            return true;
+          }
+        }
+      } catch {
+        // transient; keep polling
+      }
+    }
+    // Window elapsed without connecting — leave pending state for a manual retry.
+    setTelegramPending(false);
+    return false;
+  }, []);
+
   // Fetch Telegram config
   useEffect(() => {
     fetch("/api/telegram/config")
@@ -192,11 +221,17 @@ function ConnectedAccountsContent() {
       
       window.open(data.authUrl, '_blank');
       setTelegramPending(true);
-      setToast({ message: "Opening Telegram... Please start the bot to complete connection.", variant: "success", icon: "send" });
-      
-      setTimeout(() => {
-        checkTelegramStatus();
-      }, 2000);
+      setToast({ message: "Opening Telegram... Tap Start in the bot to finish connecting.", variant: "success", icon: "send" });
+
+      // Poll for the connection to complete. The user has to switch to Telegram,
+      // tap Start, and let the webhook fire — usually longer than a single check
+      // allows, so poll for ~90s and stop as soon as we see it connected.
+      const connected = await pollTelegramUntilConnected();
+      if (connected) {
+        setToast({ message: "Telegram connected!", variant: "success", icon: "check_circle" });
+      } else {
+        setToast({ message: "Still waiting for Telegram. Tap Start in the bot, then Refresh.", variant: "info", icon: "info" });
+      }
     } catch (err: any) {
       setToast({ message: err.message || 'Failed to connect Telegram', variant: "info", icon: "error" });
     } finally {
