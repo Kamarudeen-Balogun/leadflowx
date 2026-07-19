@@ -50,6 +50,8 @@ export function toggleTheme(isDark: boolean) {
 export function getThemePreference(): boolean {
   if (typeof window === "undefined") return false;
   const saved = localStorage.getItem("theme");
-  // Default to light mode if no saved preference
-  return saved ? saved === "dark" : false;
+  if (saved === "dark" || saved === "light") return saved === "dark";
+  // No saved choice yet — honor the OS setting on first visit (matches the
+  // blocking script in layout.tsx).
+  return !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 }

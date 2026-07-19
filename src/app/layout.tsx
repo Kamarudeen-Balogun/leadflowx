@@ -69,14 +69,20 @@ export const metadata: Metadata = {
 };
 
 // Blocking script to prevent theme flash on initial load
-// This runs before React hydrates, ensuring correct theme immediately
-// Default to LIGHT mode - add 'light' class to override CSS :root dark defaults
+// This runs before React hydrates, ensuring correct theme immediately.
+// Precedence: explicit saved choice > OS preference (prefers-color-scheme) > light.
+// The 'light' class overrides the CSS :root dark defaults.
 const themeScript = `
 (function() {
   try {
-    const saved = localStorage.getItem('theme');
-    // Default to light mode (false) if no saved preference
-    const isDark = saved ? saved === 'dark' : false;
+    var saved = localStorage.getItem('theme');
+    var isDark;
+    if (saved === 'dark' || saved === 'light') {
+      isDark = saved === 'dark';
+    } else {
+      // No saved choice yet — honor the OS setting on first visit.
+      isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
     if (!isDark) {
       document.documentElement.classList.add('light');
     } else {
