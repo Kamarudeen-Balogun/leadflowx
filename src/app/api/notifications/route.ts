@@ -42,13 +42,18 @@ export async function GET(request: NextRequest) {
 
   const unreadOnly = request.nextUrl.searchParams.get("unread") === "true";
 
+  // Default to 50 (header dropdown); the full /notifications page requests more.
+  // Capped at 200 to keep the payload bounded.
+  const limitParam = parseInt(request.nextUrl.searchParams.get("limit") || "50", 10);
+  const take = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 200) : 50;
+
   const notifications = await prisma.notification.findMany({
     where: {
       organizationId: auth.organizationId,
       ...(unreadOnly ? { read: false } : {}),
     },
     orderBy: { createdAt: "desc" },
-    take: 50,
+    take,
   });
 
   const unreadCount = await prisma.notification.count({ where: { organizationId: auth.organizationId, read: false } });
