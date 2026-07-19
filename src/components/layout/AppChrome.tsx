@@ -18,6 +18,7 @@ const CHROMELESS_PATHS = [
   '/how-it-works',
   '/about',
   '/c',
+  '/f',
   '/onboarding',
 ];
 

@@ -89,6 +89,21 @@ export default function LeadCapturePage() {
       </div>
 
       <div className="space-y-6">
+        {/* Custom forms — build tailored capture forms with your own fields */}
+        <GlassCard>
+          <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
+            <span className="material-symbols-outlined text-primary text-lg">dynamic_form</span>
+            Custom forms
+          </h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            Build a tailored capture form with the exact fields you need, then share its
+            own link. Great for events, campaigns, and specific offers.
+          </p>
+          <Link href="/settings/lead-capture/forms">
+            <Button className="mt-3">Manage forms</Button>
+          </Link>
+        </GlassCard>
+
         {loading && (
           <GlassCard>
             <p className="text-sm text-text-secondary">Loading your capture tools...</p>

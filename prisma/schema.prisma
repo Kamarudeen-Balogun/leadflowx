@@ -376,6 +376,30 @@ model SentEmail {
   @@map("sent_emails")
 }
 
+// A customizable public lead-capture form. `fields` holds an ordered JSON array
+// of field definitions (see src/lib/form-schema.ts). Submissions POST to the
+// public capture pipeline, so a form is just a presentation + validation layer
+// on top of the existing ingestLead flow.
+model LeadForm {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  slug           String   @unique // public URL segment: /f/<slug>
+  description    String?
+  fields         String   @default("[]") // JSON: FormField[]
+  submitLabel    String   @default("Submit")
+  successMessage String   @default("Thanks! We'll be in touch shortly.")
+  accentColor    String   @default("#6366F1")
+  isActive       Boolean  @default(true)
+  submissionCount Int     @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId])
+  @@index([slug])
+  @@map("lead_forms")
+}
+
 model EmailAccount {
   id              String   @id @default(cuid())
   email           String
