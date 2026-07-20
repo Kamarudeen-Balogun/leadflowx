@@ -121,60 +121,16 @@ function isSubscriptionEnded(organization: any): boolean {
   return false;
 }
 
-// Add credits (via ad views)
-export async function POST(request: NextRequest) {
-  try {
-    const auth = await getAuthContext();
-    if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const body = await request.json();
-    const { credits, adPlatform = "unknown" } = body;
-
-    if (typeof credits !== "number" || credits <= 0) {
-      return NextResponse.json({ error: "Invalid credits amount" }, { status: 400 });
-    }
-
-    // Update or create credit entry
-    let credit = await prisma.credit.findFirst({
-      where: { organizationId: auth.organizationId },
-    });
-
-    if (!credit) {
-      credit = await prisma.credit.create({
-        data: {
-          organizationId: auth.organizationId,
-          credits: credits,
-        },
-      });
-    } else {
-      credit = await prisma.credit.update({
-        where: { id: credit.id },
-        data: {
-          credits: { increment: credits },
-        },
-      });
-    }
-
-    // Record ad credit
-    await prisma.adCredit.create({
-      data: {
-        organizationId: auth.organizationId,
-        creditId: credit.id,
-        adViews: 1, // Each credit addition represents one ad view
-        creditsEarned: credits,
-        adPlatform,
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      credits: credit.credits,
-      creditsAdded: credits,
-    });
-  } catch (error) {
-    console.error("[Credits POST]", error);
-    return NextResponse.json({ error: "Failed to add credits" }, { status: 500 });
-  }
+// Adding credits directly is intentionally NOT allowed from the client — that
+// was a mint-your-own-credits exploit. Credits are only added by the server-side
+// ad-claim flow (POST /api/ads/watch, gated by a signed AdSession) or by billing
+// on subscription. This handler is kept as an explicit 405 so the route is
+// documented rather than silently missing.
+export async function POST() {
+  return NextResponse.json(
+    { error: "Credits cannot be added directly. Watch an ad or subscribe." },
+    { status: 405 },
+  );
 }
 
 // Consume credits for an action

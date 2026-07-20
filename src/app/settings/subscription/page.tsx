@@ -7,6 +7,7 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
 import { AdModal, AdNotification } from '@/components/AdModal';
 import { AlertModal } from '@/components/ui/ConfirmModal';
+import { CREDITS_PER_AD } from '@/lib/ad-credits';
 
 const plans = [
   {
@@ -76,13 +77,6 @@ const CREDIT_COSTS = {
 };
 
 // Ad credit rates
-const AD_CREDIT_RATES = {
-  ADSENSE: 0.5,
-  PROPELLER: 0.3,
-  ADTHOR: 0.4,
-  CUSTOM: 0.25,
-};
-
 export default function SubscriptionPage() {
   const router = useRouter();
   const [currentPlan, setCurrentPlan] = useState('free');
@@ -90,7 +84,6 @@ export default function SubscriptionPage() {
   const [loading, setLoading] = useState(true);
   const [credits, setCredits] = useState(0);
   const [watchingAd, setWatchingAd] = useState(false);
-  const [adPlatform, setAdPlatform] = useState<'ADSENSE' | 'PROPELLER' | 'APPOLOVIN'>('ADSENSE');
   const [showAdModal, setShowAdModal] = useState(false);
   const [showLowCreditsNotification, setShowLowCreditsNotification] = useState(false);
   const [creditsNeeded, setCreditsNeeded] = useState(0);
@@ -156,21 +149,41 @@ export default function SubscriptionPage() {
   const handleWatchAd = async () => {
     setWatchingAd(true);
     try {
+      // 1. Ask the server to mint a single-use ad session (also enforces the
+      //    daily cap). Credits are only granted when we claim it back.
+      const beginRes = await fetch('/api/ads/begin', { method: 'POST' });
+      if (!beginRes.ok) {
+        const err = await beginRes.json().catch(() => ({}));
+        setAdResultModal({ success: false, message: err.error || 'Ads are unavailable right now. Please try again later.' });
+        return;
+      }
+      const { sessionId, minWatchSeconds = 15 } = await beginRes.json();
+
+      // 2. Show the ad. Until a rewarded-ad network is live for this account,
+      //    this is a timed placeholder; the server still enforces the wait.
+      setShowAdModal(true);
+      await new Promise((r) => setTimeout(r, (minWatchSeconds + 1) * 1000));
+      setShowAdModal(false);
+
+      // 3. Claim the session — server verifies watch time + single use.
       const res = await fetch('/api/ads/watch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adPlatform }),
+        body: JSON.stringify({ sessionId }),
       });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
         setCredits(data.credits || 0);
         setShowLowCreditsNotification(false);
         setAdResultModal({ success: true, message: data.message || 'Thanks for watching the ad! Credits added to your account.' });
+      } else {
+        setAdResultModal({ success: false, message: data.error || 'Failed to process ad view. Please try again.' });
       }
     } catch (err) {
       console.error('Failed to watch ad:', err);
       setAdResultModal({ success: false, message: 'Failed to process ad view. Please try again.' });
     } finally {
+      setShowAdModal(false);
       setWatchingAd(false);
     }
   };
@@ -314,8 +327,8 @@ export default function SubscriptionPage() {
             </p>
           </div>
           <div className="text-right" data-tour="subscription-watch-ad">
-            <Button 
-              onClick={() => setShowAdModal(true)} 
+            <Button
+              onClick={handleWatchAd}
               disabled={watchingAd || currentPlan !== 'free'}
               className="w-full"
             >
@@ -326,7 +339,7 @@ export default function SubscriptionPage() {
               )}
             </Button>
             <p className="text-[10px] text-text-secondary mt-2">
-              Earn {AD_CREDIT_RATES[adPlatform as keyof typeof AD_CREDIT_RATES]} credits per view
+              Earn {CREDITS_PER_AD} credits per ad watched
             </p>
           </div>
         </div>

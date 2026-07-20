@@ -954,6 +954,24 @@ model AdCredit {
   @@map("ad_credits")
 }
 
+// A server-issued, single-use rewarded-ad session. The server mints a row when
+// a user starts watching an ad, then grants credits only when the same session
+// is claimed back after the minimum watch time — so credits can't be minted by
+// replaying or looping a bare POST. `claimedAt` enforces single use.
+model AdSession {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  adPlatform     String   @default("none")
+  creditsToGrant Float    @default(0)
+  issuedAt       DateTime @default(now())
+  claimedAt      DateTime?
+
+  @@index([organizationId])
+  @@index([issuedAt])
+  @@map("ad_sessions")
+}
+
 model CreditConsumption {
   id             String   @id @default(cuid())
   organizationId String

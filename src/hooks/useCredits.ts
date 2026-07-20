@@ -83,21 +83,42 @@ export function useCredits() {
     fetchCredits();
   }, [fetchCredits]);
 
-  // Watch an ad and earn credits
-  const watchAd = async (platform: 'ADSENSE' | 'PROPELLER' | 'APPOLOVIN' = 'ADSENSE'): Promise<{ success: boolean; credits: number; creditsEarned: number }> => {
+  // Watch an ad and earn credits.
+  // Runs the secure begin -> wait -> claim flow: credits are only granted by the
+  // server for a valid, unclaimed session that is old enough to reflect a real
+  // watch. `onAdReady` lets the caller render the ad during the wait.
+  const watchAd = async (
+    onAdReady?: (minWatchSeconds: number) => Promise<void> | void,
+  ): Promise<{ success: boolean; credits: number; creditsEarned: number; error?: string }> => {
     try {
+      const beginRes = await fetch('/api/ads/begin', { method: 'POST' });
+      if (!beginRes.ok) {
+        const e = await beginRes.json().catch(() => ({}));
+        return { success: false, credits: creditData?.credits || 0, creditsEarned: 0, error: e.error };
+      }
+      const { sessionId, minWatchSeconds = 15 } = await beginRes.json();
+
+      // Let the caller show the ad; otherwise just wait out the minimum time.
+      if (onAdReady) {
+        await onAdReady(minWatchSeconds);
+      } else {
+        await new Promise((r) => setTimeout(r, (minWatchSeconds + 1) * 1000));
+      }
+
       const res = await fetch('/api/ads/watch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adPlatform: platform }),
+        body: JSON.stringify({ sessionId }),
       });
-      if (!res.ok) throw new Error('Failed to watch ad');
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       await fetchCredits(); // Refresh credits
+      if (!res.ok || !data.success) {
+        return { success: false, credits: creditData?.credits || 0, creditsEarned: 0, error: data.error };
+      }
       return data;
     } catch (err: any) {
       setError(err.message);
-      return { success: false, credits: creditData?.credits || 0, creditsEarned: 0 };
+      return { success: false, credits: creditData?.credits || 0, creditsEarned: 0, error: err.message };
     }
   };
 
