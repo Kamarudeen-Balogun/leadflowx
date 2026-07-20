@@ -44,6 +44,7 @@ const CREDIT_COSTS = {
   CREATE_SEQUENCE: 5,         // Create email sequence
   RUN_AUTOMATION: 3,          // Run automation rule
   INTEGRATION_WEBHOOK: 2,     // Webhook integration
+  SCHEDULE_MEETING: 3,        // Book a meeting/call with a lead
   API_RATE_LIMIT_EXCEEDED: 100, // Rate limit exceeded
 };
 

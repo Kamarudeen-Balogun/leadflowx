@@ -20,6 +20,7 @@ const CHROMELESS_PATHS = [
   '/about',
   '/c',
   '/f',
+  '/book',
   '/onboarding',
 ];
 

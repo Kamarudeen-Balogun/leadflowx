@@ -141,6 +141,7 @@ model Lead {
   workflowExecutions WorkflowExecution[]
   tags         LeadTagRelation[]
   activities   LeadActivity[]
+  meetings     Meeting[]
 
   @@unique([email, organizationId])
   @@index([organizationId])
@@ -466,6 +467,74 @@ model LeadForm {
   @@index([organizationId])
   @@index([slug])
   @@map("lead_forms")
+}
+
+// A user's public booking page + availability. One per user; `slug` powers the
+// public URL /book/<slug> where leads self-book. Availability is stored as a
+// weekly recurring template (JSON) plus a slot length + buffer, and bookings are
+// checked against it and against existing meetings server-side.
+model BookingProfile {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String   @unique
+  slug           String   @unique // public URL segment: /book/<slug>
+  title          String   @default("Book a meeting")
+  description    String?
+  timezone       String   @default("UTC")
+  slotMinutes    Int      @default(30) // length of each bookable slot
+  bufferMinutes  Int      @default(0)  // gap enforced after each meeting
+  // Weekly availability template: JSON array of { day: 0-6, start: "HH:MM", end: "HH:MM" }.
+  // Empty array = no public availability (page shows "not currently accepting bookings").
+  availability   String   @default("[]")
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  meetings Meeting[]
+
+  @@index([organizationId])
+  @@index([slug])
+  @@map("booking_profiles")
+}
+
+// A scheduled meeting/call between a user and a lead (or ad-hoc invitee).
+// Created either by a user from inside the app (costs credits) or by a lead
+// self-booking on the public page (free). Times are stored in UTC.
+model Meeting {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String   // the host
+  bookingProfileId String?
+  bookingProfile   BookingProfile? @relation(fields: [bookingProfileId], references: [id], onDelete: SetNull)
+
+  leadId    String?
+  lead      Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  // Invitee details (denormalized so a meeting stands alone even without a Lead).
+  inviteeName  String
+  inviteeEmail String
+
+  title    String
+  notes    String?
+  location String? // free text: video link, phone, address, etc.
+
+  startsAt DateTime
+  endsAt   DateTime
+
+  // pending | confirmed | cancelled | completed
+  status String @default("confirmed")
+  // who created it: "host" (user in app) or "invitee" (public self-book)
+  createdBy String @default("host")
+
+  cancelledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([leadId])
+  @@index([startsAt])
+  @@map("meetings")
 }
 
 model EmailAccount {

@@ -1,0 +1,221 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { checkRateLimit, sanitizeEmail, sanitizeName, sanitizeString } from "@/lib/sanitize";
+import { parseAvailability, generateSlotsForDay, isWithinAvailability, overlapsAny } from "@/lib/scheduling";
+import { ingestLead } from "@/lib/lead-ingest";
+import { sendMeetingConfirmations } from "@/lib/meeting-email";
+
+/**
+ * PUBLIC booking endpoint. Like the lead-capture form, this is intentionally
+ * UNAUTHENTICATED — anonymous leads hit it to see open slots (GET) and to book
+ * one (POST). It is hardened the same way: per-IP + per-profile rate limits, an
+ * active profile requirement, server-side validation of the requested time
+ * against the availability template AND existing meetings, and delegation to
+ * ingestLead so the booker is captured as a lead. Self-booking never costs the
+ * host credits.
+ */
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+function getClientIp(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return request.headers.get("x-real-ip") || "unknown";
+}
+
+// How far ahead the public page can browse for slots.
+const MAX_DAYS_AHEAD = 60;
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+// GET /api/book/[slug]?days=14 — return the profile summary + open slots grouped by day.
+export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const ip = getClientIp(request);
+  if (!checkRateLimit(`book_get_ip_${ip}`, 60, 60_000).allowed) {
+    return NextResponse.json({ error: "Too many requests." }, { status: 429, headers: CORS_HEADERS });
+  }
+
+  const profile = await prisma.bookingProfile.findUnique({ where: { slug } });
+  if (!profile || !profile.isActive) {
+    return NextResponse.json({ error: "This booking page is not available." }, { status: 404, headers: CORS_HEADERS });
+  }
+
+  const rules = parseAvailability(profile.availability);
+  const { searchParams } = new URL(request.url);
+  const days = Math.min(Math.max(parseInt(searchParams.get("days") || "14", 10) || 14, 1), MAX_DAYS_AHEAD);
+
+  const now = new Date();
+  const rangeStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const rangeEnd = new Date(rangeStart.getTime() + (days + 1) * 24 * 60 * 60_000);
+
+  // Existing meetings in range, for conflict removal.
+  const existing = await prisma.meeting.findMany({
+    where: {
+      userId: profile.userId,
+      status: { not: "cancelled" },
+      startsAt: { gte: new Date(rangeStart.getTime() - 24 * 60 * 60_000), lte: rangeEnd },
+    },
+    select: { startsAt: true, endsAt: true },
+  });
+
+  const slotsByDay: { date: string; slots: { start: string; end: string }[] }[] = [];
+  for (let i = 0; i < days; i++) {
+    const day = new Date(rangeStart.getTime() + i * 24 * 60 * 60_000);
+    const slots = generateSlotsForDay({
+      date: day,
+      rules,
+      slotMinutes: profile.slotMinutes,
+      bufferMinutes: profile.bufferMinutes,
+      existing,
+      now,
+    });
+    if (slots.length) {
+      slotsByDay.push({ date: day.toISOString().slice(0, 10), slots });
+    }
+  }
+
+  return NextResponse.json(
+    {
+      profile: {
+        title: profile.title,
+        description: profile.description,
+        timezone: profile.timezone,
+        slotMinutes: profile.slotMinutes,
+        hasAvailability: rules.length > 0,
+      },
+      days: slotsByDay,
+    },
+    { headers: CORS_HEADERS },
+  );
+}
+
+// POST /api/book/[slug] — self-book a slot.
+export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const ip = getClientIp(request);
+  if (!checkRateLimit(`book_post_ip_${ip}`, 8, 60_000).allowed) {
+    return NextResponse.json({ error: "Too many booking attempts. Try again shortly." }, { status: 429, headers: CORS_HEADERS });
+  }
+
+  const profile = await prisma.bookingProfile.findUnique({ where: { slug } });
+  if (!profile || !profile.isActive) {
+    return NextResponse.json({ error: "This booking page is not available." }, { status: 404, headers: CORS_HEADERS });
+  }
+  if (!checkRateLimit(`book_post_profile_${profile.id}`, 30, 60_000).allowed) {
+    return NextResponse.json({ error: "This page is receiving too many bookings right now." }, { status: 429, headers: CORS_HEADERS });
+  }
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400, headers: CORS_HEADERS });
+  }
+
+  const name = sanitizeName(String(body.name || ""));
+  const email = sanitizeEmail(String(body.email || ""));
+  const notes = body.notes ? sanitizeString(String(body.notes)).slice(0, 1000) : null;
+  if (!email) {
+    return NextResponse.json({ error: "A valid email is required." }, { status: 400, headers: CORS_HEADERS });
+  }
+
+  const startsAt = new Date(body.startsAt);
+  if (isNaN(startsAt.getTime())) {
+    return NextResponse.json({ error: "Invalid time slot." }, { status: 400, headers: CORS_HEADERS });
+  }
+  const endsAt = new Date(startsAt.getTime() + profile.slotMinutes * 60_000);
+
+  if (startsAt.getTime() < Date.now()) {
+    return NextResponse.json({ error: "That time has already passed." }, { status: 400, headers: CORS_HEADERS });
+  }
+
+  // The requested slot must fall within the availability template...
+  const rules = parseAvailability(profile.availability);
+  if (rules.length === 0 || !isWithinAvailability(startsAt, endsAt, rules)) {
+    return NextResponse.json({ error: "That time isn't available." }, { status: 409, headers: CORS_HEADERS });
+  }
+
+  // ...and must not collide with an existing meeting (buffer-padded).
+  const bufferMs = profile.bufferMinutes * 60_000;
+  const dayPad = 24 * 60 * 60_000;
+  const nearby = await prisma.meeting.findMany({
+    where: {
+      userId: profile.userId,
+      status: { not: "cancelled" },
+      startsAt: { gte: new Date(startsAt.getTime() - dayPad), lte: new Date(endsAt.getTime() + dayPad) },
+    },
+    select: { startsAt: true, endsAt: true },
+  });
+  if (overlapsAny(startsAt, endsAt, nearby, bufferMs)) {
+    return NextResponse.json({ error: "Sorry, that slot was just taken. Please pick another." }, { status: 409, headers: CORS_HEADERS });
+  }
+
+  // Capture the booker as a lead (dedupes by email within the org).
+  const inviteeName = name || email.split("@")[0];
+  let leadId: string | null = null;
+  try {
+    const result = await ingestLead(
+      { name: inviteeName, email, notes: notes || undefined },
+      {
+        organizationId: profile.organizationId,
+        defaultSource: "WEB_FORM",
+        allowedSources: ["WEB_FORM"],
+        requireName: false,
+        defaultName: "Booking Visitor",
+        validateCampaign: false,
+        newLeadNotificationType: "lead_imported",
+      },
+    );
+    if (result.ok) {
+      if (result.status === "created" || result.status === "merged") leadId = result.leadId;
+      else if (result.status === "duplicate_rejected") leadId = result.matchedLeadId;
+    }
+  } catch (e) {
+    console.error("[book] lead ingest failed (continuing):", (e as Error)?.message);
+  }
+
+  const title = profile.title || "Meeting";
+  const meeting = await prisma.meeting.create({
+    data: {
+      organizationId: profile.organizationId,
+      userId: profile.userId,
+      bookingProfileId: profile.id,
+      leadId,
+      inviteeName,
+      inviteeEmail: email,
+      title,
+      notes,
+      startsAt,
+      endsAt,
+      status: "confirmed",
+      createdBy: "invitee",
+    },
+  });
+
+  const host = await prisma.user.findUnique({ where: { id: profile.userId }, select: { name: true, email: true } });
+  void sendMeetingConfirmations({
+    meetingId: meeting.id,
+    organizationId: profile.organizationId,
+    title,
+    startsAt,
+    endsAt,
+    timezone: profile.timezone,
+    hostName: host?.name || "Your host",
+    hostEmail: host?.email || email,
+    inviteeName,
+    inviteeEmail: email,
+    notes,
+  });
+
+  return NextResponse.json(
+    { success: true, meetingId: meeting.id, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+    { status: 201, headers: CORS_HEADERS },
+  );
+}
