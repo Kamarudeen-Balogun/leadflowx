@@ -1437,7 +1437,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 {/* Template Style Picker */}
                 <div className="flex flex-col gap-2">
                   <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Template Style</label>
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                     {TEMPLATE_STYLES.map((style) => (
                       <button
                         key={style.value}
@@ -1506,7 +1506,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 {/* Sender Info */}
                 <div className="flex flex-col gap-2">
                   <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Sender Information</label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
                       type="text"
                       placeholder="Sender name"
@@ -1852,7 +1852,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                     {/* Email Style Selection */}
                     <div className="mb-4">
                       <p className="text-xs text-text-secondary font-semibold mb-2">Email Style:</p>
-                      <div className="grid grid-cols-5 gap-2">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                         {[
                           { id: "professional", name: "Professional", color: "#1e40af" },
                           { id: "minimal", name: "Minimal", color: "#0f172a" },

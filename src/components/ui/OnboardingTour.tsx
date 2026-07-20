@@ -294,8 +294,20 @@ export function OnboardingTour() {
     if (!step) return;
 
     const tryFind = (attemptCount = 0) => {
-      const el = document.querySelector(`[data-tour="${step.target}"]`);
-      
+      // A data-tour id (e.g. nav-pipeline) can exist twice: once on the mobile
+      // bottom bar and once on the desktop sidebar. Only one is visible at a
+      // time, so pick the element that is actually rendered (offsetParent set
+      // and a non-zero box) rather than blindly taking the first DOM match.
+      const candidates = Array.from(
+        document.querySelectorAll<HTMLElement>(`[data-tour="${step.target}"]`)
+      );
+      const el =
+        candidates.find((c) => {
+          if (c.offsetParent === null) return false; // display:none / hidden branch
+          const r = c.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        }) ?? candidates[0] ?? null;
+
       if (el) {
         // Force a reflow to ensure we have accurate dimensions
         el.getBoundingClientRect();
@@ -591,15 +603,29 @@ export function OnboardingTour() {
         onClick={() => handleDismiss(step.pageKey)}
       />
 
-      {/* Spotlight border */}
+      {/* Spotlight border - animates smoothly as it moves between steps */}
       <div
-        className="fixed z-[71] rounded-lg border-2 border-primary pointer-events-none animate-pulse"
+        className="fixed z-[71] rounded-lg border-2 border-primary pointer-events-none"
         style={{
           left: x1,
           top: y1,
           width: x2 - x1,
           height: y2 - y1,
           boxShadow: "0 0 20px rgba(59, 130, 246, 0.5), inset 0 0 20px rgba(59, 130, 246, 0.1)",
+          transition: "left 0.35s cubic-bezier(0.4, 0, 0.2, 1), top 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.35s cubic-bezier(0.4, 0, 0.2, 1), height 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+        }}
+      />
+
+      {/* Soft pulsing halo around the highlighted element */}
+      <div
+        className="fixed z-[70] rounded-lg pointer-events-none animate-pulse"
+        style={{
+          left: x1 - 2,
+          top: y1 - 2,
+          width: x2 - x1 + 4,
+          height: y2 - y1 + 4,
+          boxShadow: "0 0 0 3px rgba(59, 130, 246, 0.25)",
+          transition: "left 0.35s cubic-bezier(0.4, 0, 0.2, 1), top 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.35s cubic-bezier(0.4, 0, 0.2, 1), height 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
         }}
       />
 
@@ -629,11 +655,12 @@ export function OnboardingTour() {
       {/* Tooltip */}
       <div
         className="fixed z-[72] bg-surface-container-high border border-border-subtle rounded-xl shadow-2xl p-4 animate-fade-in"
-        style={{ 
-          left: tooltipPos.x, 
+        style={{
+          left: tooltipPos.x,
           top: tooltipPos.y,
           width: tooltipPos.width,
           maxWidth: isMobile ? "calc(100vw - 32px)" : undefined,
+          transition: "left 0.35s cubic-bezier(0.4, 0, 0.2, 1), top 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
         }}
       >
         {/* Progress dots */}

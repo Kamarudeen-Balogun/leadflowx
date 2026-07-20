@@ -165,7 +165,7 @@ export function QueueControl() {
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
           { label: "Pending", value: status?.pending || 0, color: "text-amber-400", icon: "schedule" },
           { label: "Processing", value: status?.processing || 0, color: "text-primary-light", icon: "sync" },
