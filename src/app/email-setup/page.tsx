@@ -164,29 +164,26 @@ function EmailSetupContent() {
 
   // Persist the chosen template style. Optimistically update the UI, then save;
   // revert on failure so the picker never lies about what's stored.
-  const handleSelectStyle = useCallback(
-    async (key: string) => {
-      const previous = selectedStyle;
-      if (key === previous) return;
-      setSelectedStyle(key);
-      setSavingStyle(true);
-      try {
-        const res = await fetch("/api/settings", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ emailTemplateStyle: key }),
-        });
-        if (!res.ok) throw new Error("Failed to save");
-        setToast({ message: "Template style saved", variant: "success", icon: "check_circle" });
-      } catch {
-        setSelectedStyle(previous);
-        setToast({ message: "Couldn't save template style", variant: "info", icon: "error" });
-      } finally {
-        setSavingStyle(false);
-      }
-    },
-    [selectedStyle]
-  );
+  const handleSelectStyle = async (key: string) => {
+    const previous = selectedStyle;
+    if (key === previous) return;
+    setSelectedStyle(key);
+    setSavingStyle(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailTemplateStyle: key }),
+      });
+      if (!res.ok) throw new Error("Failed to save");
+      setToast({ message: "Template style saved", variant: "success", icon: "check_circle" });
+    } catch {
+      setSelectedStyle(previous);
+      setToast({ message: "Couldn't save template style", variant: "info", icon: "error" });
+    } finally {
+      setSavingStyle(false);
+    }
+  };
 
   // ── Add/Edit account ────────────────────────────────────────────────────
 
