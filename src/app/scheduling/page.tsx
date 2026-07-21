@@ -42,6 +42,10 @@ export default function SchedulingPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; variant: "success" | "info"; icon: string } | null>(null);
+  // Reschedule editor: the meeting being edited plus a datetime-local buffer.
+  const [editing, setEditing] = useState<Meeting | null>(null);
+  const [editStart, setEditStart] = useState("");
+  const [rescheduling, setRescheduling] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -117,6 +121,48 @@ export default function SchedulingPage() {
     if (res.ok) {
       setMeetings((m) => m.filter((x) => x.id !== id));
       setToast({ message: "Meeting cancelled", variant: "success", icon: "check_circle" });
+    }
+  }
+
+  // Convert a Date to the value a <input type="datetime-local"> expects (local
+  // wall-clock, no timezone suffix).
+  function toLocalInput(d: Date): string {
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function openReschedule(m: Meeting) {
+    setEditing(m);
+    setEditStart(toLocalInput(new Date(m.startsAt)));
+  }
+
+  async function submitReschedule() {
+    if (!editing || !editStart) return;
+    setRescheduling(true);
+    try {
+      const start = new Date(editStart);
+      // Preserve the original duration.
+      const durationMs = new Date(editing.endsAt).getTime() - new Date(editing.startsAt).getTime();
+      const end = new Date(start.getTime() + durationMs);
+      const res = await fetch(`/api/meetings/${editing.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ startsAt: start.toISOString(), endsAt: end.toISOString() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setToast({ message: json.error || "Could not reschedule", variant: "info", icon: "error" });
+        return;
+      }
+      setMeetings((list) =>
+        list
+          .map((x) => (x.id === editing.id ? { ...x, startsAt: json.meeting.startsAt, endsAt: json.meeting.endsAt } : x))
+          .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()),
+      );
+      setEditing(null);
+      setToast({ message: "Meeting rescheduled — everyone notified", variant: "success", icon: "check_circle" });
+    } finally {
+      setRescheduling(false);
     }
   }
 
@@ -292,12 +338,54 @@ export default function SchedulingPage() {
                 {new Date(m.startsAt).toLocaleString()} · {m.inviteeName} ({m.inviteeEmail})
               </p>
             </div>
-            <Button variant="secondary" size="sm" onClick={() => cancelMeeting(m.id)}>
-              Cancel
-            </Button>
+            <div className="flex shrink-0 gap-2">
+              <Button variant="secondary" size="sm" onClick={() => openReschedule(m)}>
+                Reschedule
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => cancelMeeting(m.id)}>
+                Cancel
+              </Button>
+            </div>
           </div>
         ))}
       </GlassCard>
+
+      {/* Reschedule modal */}
+      {editing && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !rescheduling && setEditing(null)}
+        >
+          <GlassCard className="w-full max-w-md space-y-4 p-5" onClick={(e) => e.stopPropagation()}>
+            <div>
+              <h2 className="text-sm font-semibold text-primary">Reschedule meeting</h2>
+              <p className="mt-1 truncate text-xs text-secondary-light">
+                {editing.title} · {editing.inviteeName} ({editing.inviteeEmail})
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-secondary-light">New start time</label>
+              <input
+                type="datetime-local"
+                value={editStart}
+                onChange={(e) => setEditStart(e.target.value)}
+                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-primary"
+              />
+              <p className="text-xs text-secondary-light">
+                The meeting keeps its original length. Both you and {editing.inviteeName} will get an updated invite.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setEditing(null)} disabled={rescheduling}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={submitReschedule} disabled={rescheduling || !editStart}>
+                {rescheduling ? "Saving…" : "Reschedule"}
+              </Button>
+            </div>
+          </GlassCard>
+        </div>
+      )}
 
       {toast && <Toast message={toast.message} variant={toast.variant} icon={toast.icon} onClose={() => setToast(null)} />}
     </div>

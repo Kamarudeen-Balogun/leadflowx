@@ -4,6 +4,7 @@ import { checkRateLimit, sanitizeEmail, sanitizeName, sanitizeString } from "@/l
 import { parseAvailability, generateSlotsForDay, isWithinAvailability, overlapsAny } from "@/lib/scheduling";
 import { ingestLead } from "@/lib/lead-ingest";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
+import { allocateMeetingCodes, meetingManageUrl } from "@/lib/meeting-codes";
 
 /**
  * PUBLIC booking endpoint. Like the lead-capture form, this is intentionally
@@ -126,6 +127,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "A valid email is required." }, { status: 400, headers: CORS_HEADERS });
   }
 
+  // Per-email throttle. IP limits alone don't stop someone rotating IPs (or
+  // behind a shared NAT) from booking the same host over and over — each booking
+  // fires a confirmation from the HOST'S OWN email account, so a flood torches
+  // their sender reputation and lands them in spam. Cap a single address to a
+  // few bookings per hour on this profile.
+  const emailKey = email.toLowerCase();
+  if (!checkRateLimit(`book_post_email_${profile.id}_${emailKey}`, 3, 60 * 60_000).allowed) {
+    return NextResponse.json(
+      { error: "You've booked several times recently. Please wait a bit before booking again." },
+      { status: 429, headers: CORS_HEADERS },
+    );
+  }
+
   const startsAt = new Date(body.startsAt);
   if (isNaN(startsAt.getTime())) {
     return NextResponse.json({ error: "Invalid time slot." }, { status: 400, headers: CORS_HEADERS });
@@ -157,6 +171,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Sorry, that slot was just taken. Please pick another." }, { status: 409, headers: CORS_HEADERS });
   }
 
+  // One upcoming meeting per booker per host. Blocks the common abuse pattern of
+  // the same person booking many future slots (each of which would email the
+  // host and the booker). They must cancel/attend the existing one first.
+  const existingUpcoming = await prisma.meeting.findFirst({
+    where: {
+      userId: profile.userId,
+      inviteeEmail: email,
+      status: "confirmed",
+      startsAt: { gte: new Date() },
+    },
+    select: { id: true },
+  });
+  if (existingUpcoming) {
+    return NextResponse.json(
+      { error: "You already have an upcoming meeting booked. Please cancel it before booking another time." },
+      { status: 409, headers: CORS_HEADERS },
+    );
+  }
+
   // Capture the booker as a lead (dedupes by email within the org).
   const inviteeName = name || email.split("@")[0];
   let leadId: string | null = null;
@@ -182,6 +215,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const title = profile.title || "Meeting";
+  const codes = await allocateMeetingCodes();
   const meeting = await prisma.meeting.create({
     data: {
       organizationId: profile.organizationId,
@@ -196,6 +230,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       endsAt,
       status: "confirmed",
       createdBy: "invitee",
+      manageToken: codes?.manageToken ?? null,
+      bookingCode: codes?.bookingCode ?? null,
     },
   });
 
@@ -212,6 +248,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     inviteeName,
     inviteeEmail: email,
     notes,
+    manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
+    bookingCode: codes?.bookingCode,
   });
 
   return NextResponse.json(

@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { consumeCredits, CREDIT_COSTS } from "@/lib/credits";
 import { overlapsAny } from "@/lib/scheduling";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
+import { allocateMeetingCodes, meetingManageUrl } from "@/lib/meeting-codes";
 import { sanitizeEmail, sanitizeName, sanitizeString, checkRateLimit } from "@/lib/sanitize";
 
 // GET /api/meetings — list the current user's meetings (optionally by window).
@@ -111,6 +112,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const codes = await allocateMeetingCodes();
   const meeting = await prisma.meeting.create({
     data: {
       organizationId: auth.organizationId,
@@ -125,6 +127,8 @@ export async function POST(request: NextRequest) {
       endsAt,
       status: "confirmed",
       createdBy: "host",
+      manageToken: codes?.manageToken ?? null,
+      bookingCode: codes?.bookingCode ?? null,
     },
   });
 
@@ -144,6 +148,8 @@ export async function POST(request: NextRequest) {
     inviteeName,
     inviteeEmail,
     notes,
+    manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
+    bookingCode: codes?.bookingCode,
   });
 
   return NextResponse.json({ meeting }, { status: 201 });

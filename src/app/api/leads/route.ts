@@ -167,15 +167,9 @@ export async function GET(request: NextRequest) {
     ];
   }
 
-  // Consume credits for viewing leads
-  try {
-    const result = await consumeCredits(auth.organizationId, 'GET_LEADS', 'Viewed leads list');
-    if (!result.success) {
-      console.warn('Credit consumption failed:', result.message);
-    }
-  } catch (creditError) {
-    console.warn('Credit consumption failed, continuing with lead fetch:', creditError);
-  }
+  // Viewing leads is a READ — never consume credits or block it. When a trial
+  // lapses we restrict writes (create/import/send), not the ability to see data
+  // the user already owns.
 
   const leads = await prisma.lead.findMany({
     where,
@@ -222,14 +216,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Valid name is required" }, { status: 400 });
   }
 
-  // Consume credits for creating a lead
-  try {
-    const result = await consumeCredits(auth.organizationId, 'CREATE_LEAD', `Created lead: ${name || email}`);
-    if (!result.success) {
-      console.warn('Credit consumption failed:', result.message);
+  // Creating a lead is a WRITE. Once the trial/subscription has lapsed and the
+  // org is out of credits, block it with 402 instead of silently continuing.
+  // Admins have unlimited access and skip the charge entirely.
+  if (auth.userRole !== 'admin') {
+    try {
+      const result = await consumeCredits(auth.organizationId, 'CREATE_LEAD', `Created lead: ${name || email}`);
+      if (!result.success) {
+        return NextResponse.json(
+          {
+            error: "Your free trial has ended. Watch an ad to earn credits or upgrade to keep adding leads.",
+            reason: "insufficient_credits",
+          },
+          { status: 402 },
+        );
+      }
+    } catch (creditError) {
+      console.warn('Credit consumption error, allowing lead creation:', creditError);
     }
-  } catch (creditError) {
-    console.warn('Credit consumption failed, continuing with lead creation:', creditError);
   }
 
   const lead = await prisma.lead.create({

@@ -64,6 +64,20 @@ export async function processSequences(): Promise<{
 
     const htmlBody = nextEmail.htmlBody || `<p>${nextEmail.body.replace(/\n/g, '<br>')}</p>`;
 
+    // Atomically claim this email before sending. `updateMany` with a status
+    // guard is a compare-and-set: only one worker can flip 'ready' -> 'sending'.
+    // Without this, two overlapping cron runs would each find the same 'ready'
+    // email and send it twice.
+    const claim = await prisma.sequenceEmail.updateMany({
+      where: { id: nextEmail.id, status: 'ready' },
+      data: { status: 'sending' },
+    });
+    if (claim.count === 0) {
+      // Another run already claimed it; don't send.
+      stats.skipped++;
+      continue;
+    }
+
     const result = await sendEmail({
       to: lead.email,
       subject: nextEmail.subject,
@@ -72,10 +86,22 @@ export async function processSequences(): Promise<{
       leadId: lead.id,
       sequenceId: sequence.id,
       sequenceEmailId: nextEmail.id,
+      senderName: sequence.senderName || undefined,
+      senderTitle: sequence.senderTitle || undefined,
+      senderCompany: sequence.senderCompany || undefined,
+      templateStyle: sequence.templateStyle || 'professional',
     });
 
     if (result.success) {
       stats.sent++;
+
+      // Mark the email we just sent as 'sent'. This was previously missing, so
+      // the email stayed 'ready' with a past scheduledAt and was re-sent on
+      // EVERY subsequent cron tick — the source of the duplicate sends.
+      await prisma.sequenceEmail.update({
+        where: { id: nextEmail.id },
+        data: { status: 'sent', sentAt: new Date() },
+      });
 
       const sentStep = nextEmail.step;
 const followingEmail = sequence.emails.find(
@@ -107,6 +133,11 @@ const allDone = sequence.emails.every(
       }
     } else {
       stats.failed++;
+      // Release the claim as 'failed' so it isn't retried in a tight loop.
+      await prisma.sequenceEmail.update({
+        where: { id: nextEmail.id },
+        data: { status: 'failed' },
+      });
       console.error(`Failed to send email for sequence ${sequence.id}:`, result.error);
     }
   }

@@ -4,13 +4,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
   variant?: "primary" | "secondary" | "ai";
   size?: "sm" | "md";
+  loading?: boolean;
 }
 
 export function Button({
   children,
   variant = "primary",
   size = "md",
+  loading = false,
   className = "",
+  disabled,
   ...props
 }: ButtonProps) {
   const variants = {
@@ -25,9 +28,13 @@ export function Button({
 
   return (
     <button
-      className={`inline-flex items-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 ${variants[variant]} ${sizes[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-all duration-150 active:scale-[0.96] cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 ${variants[variant]} ${sizes[size]} ${className}`}
+      disabled={disabled || loading}
       {...props}
     >
+      {loading && (
+        <span className="material-symbols-outlined text-[1em] animate-spin">progress_activity</span>
+      )}
       {children}
     </button>
   );

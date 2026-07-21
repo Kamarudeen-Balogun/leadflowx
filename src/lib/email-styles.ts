@@ -119,7 +119,7 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
             <td class="lfx-header-pad" style="background:${header};padding:26px 32px;">
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="padding-right:12px;vertical-align:middle;"><img src="${logoUrl}" width="32" height="32" alt="" style="display:block;width:32px;height:32px;border:0;" /></td>
+                  <td style="padding-right:14px;vertical-align:middle;"><img src="${logoUrl}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border:0;border-radius:8px;object-fit:contain;" /></td>
                   <td style="vertical-align:middle;"><span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">${brandName}</span></td>
                 </tr>
               </table>

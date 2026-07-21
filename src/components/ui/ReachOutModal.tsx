@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "./Button";
 import { Toast } from "./Toast";
+import { TEMPLATE_STYLES } from "@/lib/email-styles";
 
 interface ReachOutModalProps {
   lead: any;
@@ -24,16 +25,13 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const styles = [
-    { id: "professional", name: "Professional", color: "#1e40af" },
-    { id: "minimal", name: "Minimal", color: "#0f172a" },
-    { id: "bold", name: "Bold", color: "#b91c1c" },
-    { id: "elegant", name: "Elegant", color: "#0f0f1a" },
-    { id: "friendly", name: "Friendly", color: "#059669" },
-    { id: "modern", name: "Modern", color: "#1e1b4b" },
-    { id: "creative", name: "Creative", color: "#db2777" },
-    { id: "trust", name: "Trust", color: "#0c4a6e" },
-  ];
+  // Derived from the canonical style map so this picker matches what actually
+  // renders at send time (professional, minimal, bold, elegant).
+  const styles = Object.entries(TEMPLATE_STYLES).map(([id, s]) => ({
+    id,
+    name: s.name,
+    color: s.colors.accent,
+  }));
 
   useEffect(() => {
     fetch("/api/email-accounts")
@@ -151,10 +149,8 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
               placeholder="e.g., Follow up about our last conversation, schedule a demo..."
               className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
             />
-            <Button variant="ai" size="sm" onClick={handleGenerate} disabled={generating}>
-              <span className={`material-symbols-outlined text-sm ${generating ? "animate-spin" : ""}`}>
-                {generating ? "progress_activity" : "auto_awesome"}
-              </span>
+            <Button variant="ai" size="sm" onClick={handleGenerate} loading={generating}>
+              <span className="material-symbols-outlined text-sm">auto_awesome</span>
               {generating ? "Generating..." : "Generate"}
             </Button>
           </div>
@@ -252,10 +248,8 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
         {/* Actions */}
         <div className="flex gap-3 pt-2">
           <Button variant="secondary" onClick={onClose} disabled={sending}>Cancel</Button>
-          <Button variant="ai" className="flex-1 justify-center" onClick={handleSend} disabled={sending}>
-            <span className={`material-symbols-outlined text-base ${sending ? "animate-spin" : ""}`}>
-              {sending ? "progress_activity" : "send"}
-            </span>
+          <Button variant="ai" className="flex-1 justify-center" onClick={handleSend} loading={sending}>
+            <span className="material-symbols-outlined text-base">send</span>
             {sending ? "Sending..." : "Send Email"}
           </Button>
         </div>

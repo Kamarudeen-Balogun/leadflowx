@@ -589,14 +589,24 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Consume credits for import
-    try {
-      const result = await consumeCredits(auth.organizationId, 'IMPORT_LEADS', `Imported ${valid.length} leads`);
-      if (!result.success) {
-        console.warn('Credit consumption failed:', result.message);
+    // Importing is a WRITE. Once the trial/subscription has lapsed and the org
+    // is out of credits, block it with 402 (admins are exempt). Only a genuine
+    // consumption error (not "insufficient") falls through and allows the import.
+    if (auth.userRole !== 'admin') {
+      try {
+        const result = await consumeCredits(auth.organizationId, 'IMPORT_LEADS', `Imported ${valid.length} leads`);
+        if (!result.success) {
+          return NextResponse.json(
+            {
+              error: "Your free trial has ended. Watch an ad to earn credits or upgrade to keep importing leads.",
+              reason: "insufficient_credits",
+            },
+            { status: 402 },
+          );
+        }
+      } catch (creditError) {
+        console.warn('Credit consumption error, allowing import:', creditError);
       }
-    } catch (creditError) {
-      console.warn('Credit consumption failed, continuing with import:', creditError);
     }
 
     // EFFICIENT DUPLICATE CHECK: Batch query all emails at once

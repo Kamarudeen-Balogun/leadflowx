@@ -526,6 +526,12 @@ model Meeting {
   // who created it: "host" (user in app) or "invitee" (public self-book)
   createdBy String @default("host")
 
+  // Public self-service. `manageToken` is a long random secret embedded in the
+  // manage link; `bookingCode` is a short human-friendly code the invitee can
+  // type. Either identifies the booking without a login. Both are unique.
+  manageToken String? @unique
+  bookingCode String? @unique
+
   cancelledAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt

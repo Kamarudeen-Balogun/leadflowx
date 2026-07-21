@@ -36,7 +36,11 @@ export async function GET() {
   if (!profile) {
     const user = await prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true, email: true } });
     const base = normalizeSlug(user?.name || user?.email?.split("@")[0] || "meet");
-    const slug = await uniqueSlug(base, auth.userId);
+    // Append a short random suffix so the default public URL isn't guessable
+    // from someone's name and can't collide. Users can set a clean custom slug
+    // later via PUT.
+    const suffix = Math.random().toString(36).slice(2, 8);
+    const slug = await uniqueSlug(`${base}-${suffix}`, auth.userId);
     profile = await prisma.bookingProfile.create({
       data: {
         organizationId: auth.organizationId,

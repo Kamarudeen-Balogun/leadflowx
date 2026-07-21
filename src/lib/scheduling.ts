@@ -4,6 +4,33 @@
  * `timezone` is used only for display/labeling on the client.
  */
 
+import { randomBytes } from "crypto";
+
+/**
+ * A long, URL-safe secret embedded in the public manage link. Anyone with this
+ * token can manage the booking, so it must be unguessable (not derived from any
+ * public value like the invitee name).
+ */
+export function generateManageToken(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+/**
+ * A short, human-friendly booking code the invitee can read from their email and
+ * type to find their booking. Avoids ambiguous characters (0/O, 1/I). Format:
+ * XXXX-XXXX. Callers must ensure uniqueness against existing rows.
+ */
+export function generateBookingCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(8);
+  let out = "";
+  for (let i = 0; i < 8; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+    if (i === 3) out += "-";
+  }
+  return out;
+}
+
 export interface AvailabilityRule {
   day: number; // 0 = Sunday ... 6 = Saturday
   start: string; // "HH:MM" 24h

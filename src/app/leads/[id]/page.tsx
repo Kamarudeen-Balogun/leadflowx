@@ -83,16 +83,14 @@ interface EmailAccount {
 
 import { TEMPLATE_STYLES as EMAIL_TEMPLATE_STYLES } from "@/lib/email-styles";
 
-const TEMPLATE_STYLES = [
-  { name: "Professional", value: "professional", color: "#1e40af" },
-  { name: "Minimal", value: "minimal", color: "#0f172a" },
-  { name: "Bold", value: "bold", color: "#b91c1c" },
-  { name: "Elegant", value: "elegant", color: "#0f0f1a" },
-  { name: "Friendly", value: "friendly", color: "#059669" },
-  { name: "Modern", value: "modern", color: "#1e1b4b" },
-  { name: "Creative", value: "creative", color: "#db2777" },
-  { name: "Trust", value: "trust", color: "#0c4a6e" },
-] as const;
+// Derive the style picker from the single source of truth in email-styles so the
+// leads page never drifts from the styles actually rendered at send time. The
+// swatch uses the style's accent colour.
+const TEMPLATE_STYLES = Object.entries(EMAIL_TEMPLATE_STYLES).map(([value, s]) => ({
+  value,
+  name: s.name,
+  color: s.colors.accent,
+}));
 
 function getInitials(name: string): string {
   return name
@@ -195,6 +193,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [editSubject, setEditSubject] = useState<string>("");
   const [editBody, setEditBody] = useState<string>("");
   const [savingEmailId, setSavingEmailId] = useState<string | null>(null);
+  const [sendingEmailId, setSendingEmailId] = useState<string | null>(null);
   const [showActivateModal, setShowActivateModal] = useState(false);
   const [showCancelSequenceModal, setShowCancelSequenceModal] = useState(false);
   const [showPreviewEmail, setShowPreviewEmail] = useState<number | null>(null);
@@ -690,18 +689,29 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "activate", sendMode }),
       });
-      if (!res.ok) throw new Error("Failed to activate sequence");
+      const data = await res.json().catch(() => ({}));
+
+      if (data.alreadyActive) {
+        await fetchSequence();
+        setShowActivateModal(false);
+        setToast({ message: "Sequence is already active", icon: "check_circle", variant: "success" });
+        return;
+      }
+
+      if (!res.ok) throw new Error(data.error || "Failed to activate sequence");
       await fetchSequence();
       setShowActivateModal(false);
       setToast({ message: sendMode === "automated" ? "Sequence activated — first email sending now" : "Sequence activated — send emails manually", icon: "schedule_send", variant: "success" });
     } catch {
       setToast({ message: "Failed to activate sequence", icon: "error", variant: "info" });
+      setShowActivateModal(false);
     } finally {
       setSequenceLoading(false);
     }
   };
 
   const handleSendSequenceEmail = async (emailId: string) => {
+    setSendingEmailId(emailId);
     try {
       const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
         method: "PUT",
@@ -713,10 +723,13 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: "Email sent successfully", icon: "send", variant: "success" });
     } catch {
       setToast({ message: "Failed to send email", icon: "error", variant: "info" });
+    } finally {
+      setSendingEmailId(null);
     }
   };
 
   const handleRetrySequenceEmail = async (emailId: string) => {
+    setSendingEmailId(emailId);
     try {
       const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
         method: "PUT",
@@ -728,6 +741,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: "Email retry sent successfully", icon: "replay", variant: "success" });
     } catch {
       setToast({ message: "Failed to retry email", icon: "error", variant: "info" });
+    } finally {
+      setSendingEmailId(null);
     }
   };
 
@@ -1532,7 +1547,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 </div>
 
                 {/* Generate Button */}
-                <Button variant="ai" size="sm" onClick={handleGenerateSequence} disabled={sequenceLoading} className="self-start">
+                <Button variant="ai" size="sm" onClick={handleGenerateSequence} loading={sequenceLoading} className="self-start">
                   <span className="material-symbols-outlined text-sm">auto_awesome</span>
                   {sequenceLoading ? "Generating..." : "Generate with AI"}
                 </Button>
@@ -1564,7 +1579,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                           <option value="hours">hrs</option>
                           <option value="days">days</option>
                         </select>
-                        <button onClick={handleUpdateInterval} disabled={savingInterval} className="text-xs text-primary hover:text-primary-light disabled:opacity-50">
+                        <button onClick={handleUpdateInterval} disabled={savingInterval} className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary-light disabled:opacity-50">
+                          {savingInterval && <span className="material-symbols-outlined text-xs animate-spin">progress_activity</span>}
                           {savingInterval ? "Saving..." : "Save"}
                         </button>
                         <button onClick={() => setEditingInterval(false)} className="text-xs text-text-secondary hover:text-text-primary">
@@ -1616,7 +1632,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                             />
                           </div>
                           <div className="flex gap-2">
-                            <Button variant="primary" size="sm" onClick={() => handleSaveEmail(email.id)} disabled={savingEmailId === email.id}>
+                            <Button variant="primary" size="sm" onClick={() => handleSaveEmail(email.id)} loading={savingEmailId === email.id}>
                               <span className="material-symbols-outlined text-sm">save</span>
                               {savingEmailId === email.id ? "Saving..." : "Save"}
                             </Button>
@@ -1678,7 +1694,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
 
                 {/* Action buttons */}
                 <div className="flex gap-3 pt-2">
-                  <Button variant="ai" size="sm" onClick={handleRegenerateSequence} disabled={sequenceLoading}>
+                  <Button variant="ai" size="sm" onClick={handleRegenerateSequence} loading={sequenceLoading}>
                     <span className="material-symbols-outlined text-sm">auto_awesome</span>
                     {sequenceLoading ? "Regenerating..." : "Regenerate with AI"}
                   </Button>
@@ -1715,7 +1731,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                           <option value="hours">hrs</option>
                           <option value="days">days</option>
                         </select>
-                        <button onClick={handleUpdateInterval} disabled={savingInterval} className="text-xs text-primary hover:text-primary-light disabled:opacity-50">
+                        <button onClick={handleUpdateInterval} disabled={savingInterval} className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary-light disabled:opacity-50">
+                          {savingInterval && <span className="material-symbols-outlined text-xs animate-spin">progress_activity</span>}
                           {savingInterval ? "Saving..." : "Save"}
                         </button>
                         <button onClick={() => setEditingInterval(false)} className="text-xs text-text-secondary hover:text-text-primary">
@@ -1772,15 +1789,15 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                           </p>
                         </div>
                         {email.status === "ready" && (
-                          <Button variant="primary" size="sm" onClick={() => handleSendSequenceEmail(email.id)}>
+                          <Button variant="primary" size="sm" onClick={() => handleSendSequenceEmail(email.id)} loading={sendingEmailId === email.id}>
                             <span className="material-symbols-outlined text-sm">send</span>
-                            Send Now
+                            {sendingEmailId === email.id ? "Sending..." : "Send Now"}
                           </Button>
                         )}
                         {email.status === "failed" && (
-                          <Button variant="secondary" size="sm" onClick={() => handleRetrySequenceEmail(email.id)} className="text-red-400 border-red-400/30 hover:bg-red-500/10">
+                          <Button variant="secondary" size="sm" onClick={() => handleRetrySequenceEmail(email.id)} loading={sendingEmailId === email.id} className="text-red-400 border-red-400/30 hover:bg-red-500/10">
                             <span className="material-symbols-outlined text-sm">replay</span>
-                            Retry
+                            {sendingEmailId === email.id ? "Retrying..." : "Retry"}
                           </Button>
                         )}
                       </div>

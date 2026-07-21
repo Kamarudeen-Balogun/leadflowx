@@ -11,6 +11,7 @@ import {
   incrementTrialBrandedSendCount,
 } from "@/lib/trial-branding";
 import { sanitizeUrl, sanitizeHexColor } from "@/lib/sanitize";
+import { consumeCredits } from "@/lib/credits";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await getAuthContext();
@@ -33,6 +34,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     where: { id: emailAccountId, organizationId: auth.organizationId },
   });
   if (!account) return NextResponse.json({ error: "Email account not found" }, { status: 404 });
+
+  // Sending outreach is a WRITE. Once the trial/subscription lapses and the org
+  // is out of credits, block it with 402. Admins bypass entirely.
+  if (auth.userRole !== "admin") {
+    const charge = await consumeCredits(auth.organizationId, "SEND_EMAIL", undefined, `Outreach to ${lead.email}`);
+    if (!charge.success) {
+      return NextResponse.json(
+        {
+          error: "Your free trial has ended. Watch an ad to earn credits or upgrade to keep sending emails.",
+          reason: "insufficient_credits",
+        },
+        { status: 402 },
+      );
+    }
+  }
 
   // Substitute {{token}} placeholders against this lead + sender profile.
   // {{unsubscribeUrl}} is intentionally preserved here and resolved later in

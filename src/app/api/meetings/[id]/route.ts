@@ -1,8 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import { sendMeetingConfirmations } from "@/lib/meeting-email";
+import { meetingManageUrl } from "@/lib/meeting-codes";
+import { overlapsAny } from "@/lib/scheduling";
 
-// PATCH /api/meetings/[id] — update status (e.g. cancel/complete). Owner only.
+// PATCH /api/meetings/[id] — update a meeting. Owner only.
+// Supports two kinds of change:
+//   • status only (confirmed/cancelled/completed)
+//   • reschedule / edit details (startsAt, endsAt, title, location, notes)
+// When the schedule or details change, both host and invitee are re-notified
+// with the updated .ics so everyone involved stays in sync.
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -14,16 +22,104 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!meeting) return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
 
   const body = await request.json().catch(() => ({}));
-  const status = String(body.status || "");
-  const allowed = ["confirmed", "cancelled", "completed"];
-  if (!allowed.includes(status)) {
-    return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+  const data: any = {};
+  let scheduleOrDetailsChanged = false;
+
+  // ── Status change ─────────────────────────────────────────────────────────
+  if (body.status != null) {
+    const status = String(body.status);
+    const allowed = ["confirmed", "cancelled", "completed"];
+    if (!allowed.includes(status)) {
+      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    }
+    data.status = status;
+    data.cancelledAt = status === "cancelled" ? new Date() : null;
+  }
+
+  // ── Reschedule (time change) ──────────────────────────────────────────────
+  let startsAt = meeting.startsAt;
+  let endsAt = meeting.endsAt;
+  if (body.startsAt != null || body.endsAt != null) {
+    const newStart = body.startsAt != null ? new Date(body.startsAt) : meeting.startsAt;
+    const newEnd = body.endsAt != null ? new Date(body.endsAt) : meeting.endsAt;
+    if (isNaN(newStart.getTime()) || isNaN(newEnd.getTime())) {
+      return NextResponse.json({ error: "Invalid start/end time" }, { status: 400 });
+    }
+    if (newEnd <= newStart) {
+      return NextResponse.json({ error: "End time must be after start time" }, { status: 400 });
+    }
+
+    // Guard against double-booking the host (ignore this meeting itself).
+    const others = await prisma.meeting.findMany({
+      where: {
+        userId: auth.userId,
+        organizationId: auth.organizationId,
+        status: "confirmed",
+        id: { not: meeting.id },
+      },
+      select: { startsAt: true, endsAt: true },
+    });
+    if (overlapsAny(newStart, newEnd, others)) {
+      return NextResponse.json({ error: "This time overlaps another meeting on your calendar" }, { status: 409 });
+    }
+
+    data.startsAt = newStart;
+    data.endsAt = newEnd;
+    startsAt = newStart;
+    endsAt = newEnd;
+    scheduleOrDetailsChanged = true;
+  }
+
+  // ── Detail edits ──────────────────────────────────────────────────────────
+  if (typeof body.title === "string" && body.title.trim()) {
+    data.title = body.title.trim().slice(0, 200);
+    scheduleOrDetailsChanged = true;
+  }
+  if (typeof body.location === "string") {
+    data.location = body.location.trim().slice(0, 500) || null;
+    scheduleOrDetailsChanged = true;
+  }
+  if (typeof body.notes === "string") {
+    data.notes = body.notes.trim().slice(0, 2000) || null;
+    scheduleOrDetailsChanged = true;
+  }
+
+  if (Object.keys(data).length === 0) {
+    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   }
 
   const updated = await prisma.meeting.update({
     where: { id: meeting.id },
-    data: { status, cancelledAt: status === "cancelled" ? new Date() : null },
+    data,
   });
+
+  // Notify everyone when something material changed. A reschedule/detail edit
+  // sends an "updated" confirmation; a cancellation sends a cancellation notice.
+  // Both go to host + invitee so calendars stay in sync. Best-effort.
+  const justCancelled = data.status === "cancelled" && meeting.status !== "cancelled";
+  if ((scheduleOrDetailsChanged && updated.status === "confirmed") || justCancelled) {
+    const host = await prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true, email: true } });
+    const profile = await prisma.bookingProfile.findUnique({ where: { userId: auth.userId }, select: { timezone: true } });
+    void sendMeetingConfirmations({
+      meetingId: updated.id,
+      organizationId: auth.organizationId,
+      title: updated.title,
+      startsAt,
+      endsAt,
+      timezone: profile?.timezone || "UTC",
+      location: updated.location,
+      hostName: host?.name || "Your host",
+      hostEmail: host?.email || updated.inviteeEmail,
+      inviteeName: updated.inviteeName,
+      inviteeEmail: updated.inviteeEmail,
+      notes: updated.notes,
+      kind: justCancelled ? "cancelled" : "updated",
+      // Keep the invitee's self-manage link/code on reschedules (not cancellations).
+      manageUrl: !justCancelled && updated.manageToken ? meetingManageUrl(updated.manageToken) : undefined,
+      bookingCode: !justCancelled ? updated.bookingCode ?? undefined : undefined,
+    });
+  }
+
   return NextResponse.json({ meeting: updated });
 }
 
