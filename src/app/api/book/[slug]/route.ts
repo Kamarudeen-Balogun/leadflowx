@@ -5,6 +5,7 @@ import { parseAvailability, generateSlotsForDay, isWithinAvailability, overlapsA
 import { ingestLead } from "@/lib/lead-ingest";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { allocateMeetingCodes, meetingManageUrl } from "@/lib/meeting-codes";
+import { createNotification } from "@/lib/notifications";
 
 /**
  * PUBLIC booking endpoint. Like the lead-capture form, this is intentionally
@@ -251,6 +252,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
     bookingCode: codes?.bookingCode,
   });
+
+  // In-app notification so the host sees the booking in their notification panel.
+  void createNotification({
+    type: "meeting_booked",
+    title: "New Booking",
+    message: `${inviteeName} booked "${title}" for ${startsAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at ${startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.`,
+    leadId,
+    organizationId: profile.organizationId,
+    data: { meetingId: meeting.id, inviteeName, inviteeEmail: email, startsAt: startsAt.toISOString() },
+  }).catch(() => {});
 
   return NextResponse.json(
     { success: true, meetingId: meeting.id, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },

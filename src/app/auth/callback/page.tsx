@@ -10,77 +10,93 @@ export default function AuthCallbackPage() {
   const [status, setStatus] = useState('Completing authentication...');
 
   useEffect(() => {
-    const handleAuth = async () => {
-      const supabase = createClient();
-      
-      // Get the session from the URL hash
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-      
-      if (sessionError) {
-        setError(sessionError.message);
-        return;
-      }
+    const supabase = createClient();
+    let handled = false;
 
-      if (session?.user) {
-        setStatus('Setting up your account...');
-        
-        // Check if user already exists in our database
-        const checkRes = await fetch(`/api/auth/check-user?userId=${session.user.id}`);
-        const { exists } = await checkRes.json();
-        
-        if (!exists) {
-          // New user - create organization and user record
-          setStatus('Creating your workspace...');
-          
-          const name = session.user.user_metadata?.full_name || 
-                       session.user.user_metadata?.name || 
-                       session.user.email?.split('@')[0] || 'User';
-          const company = session.user.user_metadata?.company || 'My Company';
-          
-          const res = await fetch('/api/auth/onboard', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              userId: session.user.id,
-              name,
-              company,
-              email: session.user.email,
-            }),
-          });
-          
-          if (!res.ok) {
-            setError('Failed to create account. Please try again.');
-            return;
-          }
+    // Once Supabase processes the hash fragment (magic-link tokens) or detects
+    // an existing session, this fires with event === "SIGNED_IN".  Using the
+    // listener avoids the race where `getSession()` runs before the SDK has
+    // had a chance to parse the URL hash.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        // Recovery links (password-reset magic links) set type=recovery in the
+        // hash.  Detect and redirect before doing anything else.
+        if (event === 'PASSWORD_RECOVERY') {
+          handled = true;
+          router.push('/auth/reset-password');
+          return;
         }
-        
-        // Set the app session cookie
-        setStatus('Finalizing...');
+
+        if (handled) return;
+        if (!session?.user) return;
+        handled = true;
+
         try {
-          await fetch('/api/auth/set-session', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ accessToken: session.access_token }),
-          });
-        } catch {
-          // Cookie set may fail in some contexts
+          setStatus('Setting up your account...');
+
+          // Check if user already exists in our database
+          const checkRes = await fetch(`/api/auth/check-user?userId=${session.user.id}`);
+          const { exists } = await checkRes.json();
+
+          if (!exists) {
+            // New user — create organization and user record
+            setStatus('Creating your workspace...');
+
+            const name = session.user.user_metadata?.full_name ||
+                         session.user.user_metadata?.name ||
+                         session.user.email?.split('@')[0] || 'User';
+            const company = session.user.user_metadata?.company || 'My Company';
+
+            const res = await fetch('/api/auth/onboard', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                userId: session.user.id,
+                name,
+                company,
+                email: session.user.email,
+              }),
+            });
+
+            if (!res.ok) {
+              setError('Failed to create account. Please try again.');
+              return;
+            }
+          }
+
+          // Set the app session cookie
+          setStatus('Finalizing...');
+          try {
+            await fetch('/api/auth/set-session', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ accessToken: session.access_token }),
+            });
+          } catch {
+            // Cookie set may fail in some contexts
+          }
+
+          router.push('/dashboard');
+        } catch (err) {
+          setError('Something went wrong. Please try again.');
         }
-        
-        router.push('/dashboard');
+      },
+    );
+
+    // Timeout fallback — if nothing happens within 10 seconds, redirect to
+    // login so the user isn't stuck on a spinner forever.
+    const timeout = setTimeout(() => {
+      if (!handled) {
+        handled = true;
+        setError('Authentication timed out. Redirecting to login...');
+        setTimeout(() => router.push('/auth/login'), 1500);
       }
+    }, 10_000);
+
+    return () => {
+      subscription.unsubscribe();
+      clearTimeout(timeout);
     };
-
-    handleAuth();
-
-    // Handle hash params from email confirmation link
-    const hashParams = new URLSearchParams(window.location.hash.substring(1));
-    const type = hashParams.get('type');
-
-    if (type === 'recovery') {
-      router.push('/auth/reset-password');
-    } else if (type === 'invite') {
-      router.push('/dashboard');
-    }
   }, [router]);
 
   return (

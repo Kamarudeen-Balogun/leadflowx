@@ -9,6 +9,7 @@ import {
 } from "@/lib/scheduling";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { meetingManageUrl } from "@/lib/meeting-codes";
+import { createNotification } from "@/lib/notifications";
 
 /**
  * PUBLIC self-service management for a single booking, authorized by the secret
@@ -166,6 +167,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       notes: updated.notes,
       kind: "cancelled",
     });
+
+    void createNotification({
+      type: "meeting_cancelled",
+      title: "Meeting Cancelled",
+      message: `${updated.inviteeName} cancelled "${updated.title}" (was ${updated.startsAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}).`,
+      leadId: updated.leadId,
+      organizationId: updated.organizationId,
+      data: { meetingId: updated.id, inviteeName: updated.inviteeName, cancelledBy: "invitee" },
+    }).catch(() => {});
+
     return NextResponse.json({ success: true, status: "cancelled" }, { headers: CORS_HEADERS });
   }
 
@@ -230,6 +241,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       manageUrl: updated.manageToken ? meetingManageUrl(updated.manageToken) : undefined,
       bookingCode: updated.bookingCode ?? undefined,
     });
+
+    void createNotification({
+      type: "meeting_rescheduled",
+      title: "Meeting Rescheduled",
+      message: `${updated.inviteeName} rescheduled "${updated.title}" to ${startsAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at ${startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.`,
+      leadId: updated.leadId,
+      organizationId: updated.organizationId,
+      data: { meetingId: updated.id, inviteeName: updated.inviteeName, rescheduledBy: "invitee", startsAt: startsAt.toISOString() },
+    }).catch(() => {});
+
     return NextResponse.json(
       { success: true, status: "confirmed", startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
       { headers: CORS_HEADERS },

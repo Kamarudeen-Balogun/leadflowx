@@ -82,6 +82,7 @@ export default function AgentsPage() {
   // to avoid cascading renders from setState in effect
   useEffect(() => {
     void fetchConfigs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleToggle = async (agentType: string, enabled: boolean) => {

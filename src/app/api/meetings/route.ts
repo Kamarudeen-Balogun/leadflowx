@@ -16,7 +16,10 @@ export async function GET(request: NextRequest) {
   const scope = searchParams.get("scope"); // "upcoming" | "past" | null(all)
   const where: any = { organizationId: auth.organizationId, userId: auth.userId };
   const now = new Date();
-  if (scope === "upcoming") where.startsAt = { gte: now };
+  if (scope === "upcoming") {
+    where.startsAt = { gte: now };
+    where.status = { not: "cancelled" };
+  }
   if (scope === "past") where.startsAt = { lt: now };
 
   const meetings = await prisma.meeting.findMany({

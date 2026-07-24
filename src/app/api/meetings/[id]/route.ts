@@ -4,6 +4,7 @@ import { getAuthContext } from "@/lib/auth";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { meetingManageUrl } from "@/lib/meeting-codes";
 import { overlapsAny } from "@/lib/scheduling";
+import { createNotification } from "@/lib/notifications";
 
 // PATCH /api/meetings/[id] — update a meeting. Owner only.
 // Supports two kinds of change:
@@ -118,6 +119,27 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       manageUrl: !justCancelled && updated.manageToken ? meetingManageUrl(updated.manageToken) : undefined,
       bookingCode: !justCancelled ? updated.bookingCode ?? undefined : undefined,
     });
+
+    // In-app notification for the host's own record.
+    if (justCancelled) {
+      void createNotification({
+        type: "meeting_cancelled",
+        title: "Meeting Cancelled",
+        message: `"${updated.title}" with ${updated.inviteeName} has been cancelled.`,
+        leadId: updated.leadId,
+        organizationId: auth.organizationId,
+        data: { meetingId: updated.id, cancelledBy: "host" },
+      }).catch(() => {});
+    } else {
+      void createNotification({
+        type: "meeting_rescheduled",
+        title: "Meeting Rescheduled",
+        message: `"${updated.title}" with ${updated.inviteeName} moved to ${startsAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at ${startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.`,
+        leadId: updated.leadId,
+        organizationId: auth.organizationId,
+        data: { meetingId: updated.id, rescheduledBy: "host", startsAt: startsAt.toISOString() },
+      }).catch(() => {});
+    }
   }
 
   return NextResponse.json({ meeting: updated });

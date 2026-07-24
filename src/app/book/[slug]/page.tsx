@@ -67,6 +67,15 @@ export default async function PublicBookingPage({ params }: PageProps) {
 
         <BookingWidget slug={profile.slug} accentColor={accent} />
 
+        <div className="mt-4 text-center">
+          <a
+            href="/book/manage"
+            className="lfx-capture-subtext text-xs hover:underline underline-offset-2"
+          >
+            Already have a booking? Find it here
+          </a>
+        </div>
+
         <p className="lfx-mark-subtle mt-6 text-center text-[10px]">
           Powered by{" "}
           <a

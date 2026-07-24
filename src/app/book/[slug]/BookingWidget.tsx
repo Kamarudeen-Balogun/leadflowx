@@ -21,6 +21,112 @@ interface ProfileInfo {
 const inputClass =
   "lfx-capture-input w-full rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 transition-all duration-200";
 
+function MiniCalendar({
+  availableDates,
+  selectedDate,
+  onSelect,
+  accentColor,
+}: {
+  availableDates: Set<string>;
+  selectedDate: string | null;
+  onSelect: (date: string) => void;
+  accentColor: string;
+}) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(
+    new Date(viewYear, viewMonth, 1)
+  );
+
+  const canGoPrev = viewYear > today.getFullYear() || (viewYear === today.getFullYear() && viewMonth > today.getMonth());
+
+  const prevMonth = () => {
+    if (!canGoPrev) return;
+    if (viewMonth === 0) { setViewYear((y) => y - 1); setViewMonth(11); }
+    else setViewMonth((m) => m - 1);
+  };
+  const nextMonth = () => {
+    if (viewMonth === 11) { setViewYear((y) => y + 1); setViewMonth(0); }
+    else setViewMonth((m) => m + 1);
+  };
+
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < firstDow; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  return (
+    <div>
+      {/* Month navigation */}
+      <div className="flex items-center justify-between mb-3">
+        <button
+          type="button"
+          onClick={prevMonth}
+          disabled={!canGoPrev}
+          className="w-8 h-8 flex items-center justify-center rounded-full lfx-capture-subtext hover:bg-black/5 disabled:opacity-30 transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M10.354 3.354L5.707 8l4.647 4.646-.708.708L4.293 8l5.353-5.354.708.708z"/></svg>
+        </button>
+        <span className="lfx-capture-title text-sm font-semibold">{monthLabel}</span>
+        <button
+          type="button"
+          onClick={nextMonth}
+          className="w-8 h-8 flex items-center justify-center rounded-full lfx-capture-subtext hover:bg-black/5 transition-colors"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M5.646 3.354L10.293 8l-4.647 4.646.708.708L11.707 8 6.354 2.646l-.708.708z"/></svg>
+        </button>
+      </div>
+
+      {/* Weekday headers */}
+      <div className="grid grid-cols-7 mb-1">
+        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
+          <div key={d} className="lfx-capture-subtext text-center text-[10px] font-medium py-1">{d}</div>
+        ))}
+      </div>
+
+      {/* Day cells */}
+      <div className="grid grid-cols-7 gap-0.5">
+        {cells.map((day, i) => {
+          if (day === null) return <div key={`e-${i}`} />;
+          const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+          const isAvailable = availableDates.has(dateStr);
+          const isSelected = selectedDate === dateStr;
+          const isToday = viewYear === today.getFullYear() && viewMonth === today.getMonth() && day === today.getDate();
+
+          return (
+            <button
+              key={dateStr}
+              type="button"
+              disabled={!isAvailable}
+              onClick={() => onSelect(dateStr)}
+              className={`relative w-full aspect-square flex items-center justify-center rounded-full text-sm font-medium transition-all duration-150 ${
+                isSelected
+                  ? "text-white shadow-md"
+                  : isAvailable
+                    ? "lfx-capture-title hover:bg-black/5 cursor-pointer"
+                    : "lfx-capture-subtext opacity-30 cursor-default"
+              }`}
+              style={isSelected ? { backgroundColor: accentColor } : undefined}
+            >
+              {day}
+              {isToday && !isSelected && (
+                <span
+                  className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full"
+                  style={{ backgroundColor: accentColor }}
+                />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function BookingWidget({
   slug,
   accentColor,
@@ -31,12 +137,12 @@ export function BookingWidget({
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<ProfileInfo | null>(null);
   const [days, setDays] = useState<DaySlots[]>([]);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<Slot | null>(null);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [confirmed, setConfirmed] = useState<{ start: string; meetingId: string } | null>(null);
 
-  // The viewer's own timezone drives all slot labels so times aren't ambiguous.
   const viewerTz = useMemo(() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -49,7 +155,7 @@ export function BookingWidget({
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`/api/book/${slug}?days=21`);
+        const res = await fetch(`/api/book/${slug}?days=30`);
         const json = await res.json().catch(() => ({}));
         if (!active) return;
         if (!res.ok) {
@@ -58,6 +164,10 @@ export function BookingWidget({
         } else {
           setProfile(json.profile);
           setDays(json.days || []);
+          // Auto-select the first available date
+          if (json.days?.length > 0) {
+            setSelectedDate(json.days[0].date);
+          }
         }
       } catch {
         if (active) {
@@ -68,20 +178,15 @@ export function BookingWidget({
         if (active) setLoading(false);
       }
     })();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [slug]);
 
-  function fmtDayHeading(dateStr: string): string {
-    const d = new Date(`${dateStr}T12:00:00Z`);
-    return new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(d);
-  }
+  const availableDates = useMemo(() => new Set(days.map((d) => d.date)), [days]);
+
+  const slotsForDate = useMemo(() => {
+    if (!selectedDate) return [];
+    return days.find((d) => d.date === selectedDate)?.slots || [];
+  }, [days, selectedDate]);
 
   function fmtSlot(iso: string): string {
     return new Intl.DateTimeFormat("en-US", {
@@ -89,6 +194,16 @@ export function BookingWidget({
       minute: "2-digit",
       timeZone: viewerTz,
     }).format(new Date(iso));
+  }
+
+  function fmtSelectedDate(dateStr: string): string {
+    const d = new Date(`${dateStr}T12:00:00Z`);
+    return new Intl.DateTimeFormat("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(d);
   }
 
   async function submitBooking(e: React.FormEvent<HTMLFormElement>) {
@@ -243,37 +358,53 @@ export function BookingWidget({
     );
   }
 
-  // Step 1: pick a slot.
+  // Step 1: calendar date picker + time slots for the selected date.
   return (
     <div className="lfx-capture-card rounded-xl p-6">
       <p className="lfx-capture-subtext mb-4 text-center text-xs">
         Times shown in your timezone ({viewerTz}). Each meeting is {profile.slotMinutes} minutes.
       </p>
-      <div className="max-h-[420px] space-y-5 overflow-y-auto pr-1">
-        {days.map((day) => (
-          <div key={day.date}>
-            <h3 className="lfx-capture-title mb-2 text-sm font-semibold">{fmtDayHeading(day.date)}</h3>
-            <div className="grid grid-cols-3 gap-2">
-              {day.slots.map((slot) => (
-                <button
-                  key={slot.start}
-                  type="button"
-                  onClick={() => {
-                    setSelected(slot);
-                    setStatus("idle");
-                  }}
-                  className="rounded-lg border py-2 text-sm font-medium transition-colors hover:text-white"
-                  style={{ borderColor: accentColor, color: accentColor }}
-                  onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = accentColor)}
-                  onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                >
-                  {fmtSlot(slot.start)}
-                </button>
-              ))}
-            </div>
+
+      {/* Calendar */}
+      <MiniCalendar
+        availableDates={availableDates}
+        selectedDate={selectedDate}
+        onSelect={setSelectedDate}
+        accentColor={accentColor}
+      />
+
+      {/* Time slots for the selected date */}
+      {selectedDate && slotsForDate.length > 0 && (
+        <div className="mt-5">
+          <h3 className="lfx-capture-title mb-3 text-sm font-semibold">{fmtSelectedDate(selectedDate)}</h3>
+          <div className="grid grid-cols-3 gap-2 max-h-[200px] overflow-y-auto pr-1">
+            {slotsForDate.map((slot) => (
+              <button
+                key={slot.start}
+                type="button"
+                onClick={() => {
+                  setSelected(slot);
+                  setStatus("idle");
+                }}
+                className="rounded-lg border py-2.5 text-sm font-medium transition-all duration-150 hover:text-white"
+                style={{ borderColor: accentColor, color: accentColor }}
+                onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = accentColor)}
+                onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
+              >
+                {fmtSlot(slot.start)}
+              </button>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
+      )}
+
+      {selectedDate && slotsForDate.length === 0 && (
+        <p className="lfx-capture-subtext mt-5 text-center text-xs">No available times on this date.</p>
+      )}
+
+      {status === "error" && (
+        <p role="alert" className="mt-3 text-center text-sm text-red-400">{errorMsg}</p>
+      )}
     </div>
   );
 }

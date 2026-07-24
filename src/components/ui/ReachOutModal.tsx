@@ -24,6 +24,15 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
   const [senderCompany, setSenderCompany] = useState("");
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
+  const [includeBookingLink, setIncludeBookingLink] = useState(false);
+  const [bookingSlug, setBookingSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/booking-profile")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => { if (data?.profile?.slug) setBookingSlug(data.profile.slug); })
+      .catch(() => {});
+  }, []);
 
   // Derived from the canonical style map so this picker matches what actually
   // renders at send time (professional, minimal, bold, elegant).
@@ -86,7 +95,15 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
 
     setSending(true);
     try {
-      const htmlBody = `<p>${body.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
+      let finalBody = body;
+
+      // Append booking link CTA if enabled and slug is available
+      if (includeBookingLink && bookingSlug) {
+        const bookingUrl = `${window.location.origin}/book/${bookingSlug}`;
+        finalBody += `\n\nP.S. Feel free to book time on my calendar: ${bookingUrl}`;
+      }
+
+      const htmlBody = `<p>${finalBody.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
       const res = await fetch(`/api/leads/${lead.id}/send-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -179,6 +196,23 @@ export function ReachOutModal({ lead, onClose, onSent }: ReachOutModalProps) {
             className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-3 text-sm text-text-primary focus:outline-none focus:border-primary-container resize-none leading-relaxed min-h-[200px]"
           />
         </div>
+
+        {/* Booking link toggle */}
+        {bookingSlug && (
+          <div className="mb-4 flex items-center gap-3 p-3 rounded-lg border border-border-subtle bg-bg-deep/50">
+            <button
+              type="button"
+              onClick={() => setIncludeBookingLink((v) => !v)}
+              className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${includeBookingLink ? "bg-primary" : "bg-border-subtle"}`}
+            >
+              <span className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${includeBookingLink ? "translate-x-4" : ""}`} />
+            </button>
+            <div>
+              <p className="text-xs font-medium text-text-primary">Include booking link</p>
+              <p className="text-[10px] text-text-secondary">/book/{bookingSlug}</p>
+            </div>
+          </div>
+        )}
 
         {/* Style Selection */}
         <div className="mb-4">

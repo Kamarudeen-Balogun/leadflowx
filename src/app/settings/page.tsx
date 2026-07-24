@@ -2327,6 +2327,22 @@ function SettingsContent() {
                   <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
                 </GlassCard>
               </Link>
+
+              {/* Booking & Scheduling */}
+              <Link href="/scheduling">
+                <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all cursor-pointer">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                      <span className="material-symbols-outlined text-primary">event</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold truncate">Booking & Scheduling</p>
+                      <p className="text-xs text-text-secondary truncate">Manage your public booking page, availability, and meetings</p>
+                    </div>
+                  </div>
+                  <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+                </GlassCard>
+              </Link>
              </div>
           </>
         )}

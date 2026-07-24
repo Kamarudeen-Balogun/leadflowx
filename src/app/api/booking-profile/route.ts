@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { isValidAvailability } from "@/lib/scheduling";
-import { sanitizeString } from "@/lib/sanitize";
+import { sanitizePlainText } from "@/lib/sanitize";
 
 // A conservative slug: lowercase alnum + single hyphens, 3–40 chars.
 function normalizeSlug(input: string): string {
@@ -67,8 +67,8 @@ export async function PUT(request: NextRequest) {
 
   const data: any = {};
 
-  if (typeof body.title === "string") data.title = sanitizeString(body.title).slice(0, 120) || "Book a meeting";
-  if (typeof body.description === "string") data.description = sanitizeString(body.description).slice(0, 1000);
+  if (typeof body.title === "string") data.title = sanitizePlainText(body.title).slice(0, 120) || "Book a meeting";
+  if (typeof body.description === "string") data.description = sanitizePlainText(body.description).slice(0, 1000);
   if (typeof body.timezone === "string") data.timezone = body.timezone.slice(0, 64);
   if (typeof body.isActive === "boolean") data.isActive = body.isActive;
 

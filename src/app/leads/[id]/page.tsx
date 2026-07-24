@@ -11,6 +11,7 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { ResponseViewer } from "@/components/ui/ResponseViewer";
 import { ReachOutModal } from "@/components/ui/ReachOutModal";
 import { EmailPreviewModal } from "@/components/ui/EmailPreviewModal";
+import { ScheduleMeetingModal } from "@/components/ui/ScheduleMeetingModal";
 
 interface LeadData {
   id: string;
@@ -133,6 +134,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [showResponses, setShowResponses] = useState(false);
   const [showEngageModal, setShowEngageModal] = useState(false);
   const [showReachOutModal, setShowReachOutModal] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState("professional");
   const [selectedAccount, setSelectedAccount] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
@@ -966,6 +968,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               <Button variant="ai" size="sm" onClick={() => setShowReachOutModal(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Send outreach email"}>
                 <span className="material-symbols-outlined text-sm">send</span>
                 <span className="hidden sm:inline">Reach Out</span>
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setShowScheduleModal(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Schedule a meeting with this lead"}>
+                <span className="material-symbols-outlined text-sm">calendar_month</span>
+                <span className="hidden sm:inline">Schedule</span>
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setIsEditing(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Edit lead details"}>
                 <span className="material-symbols-outlined text-sm">edit</span>
@@ -1944,6 +1950,14 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 setShowReachOutModal(false);
                 fetchLead();
               }}
+            />
+          )}
+
+          {/* Schedule Meeting Modal */}
+          {showScheduleModal && (
+            <ScheduleMeetingModal
+              lead={lead}
+              onClose={() => setShowScheduleModal(false)}
             />
           )}
 

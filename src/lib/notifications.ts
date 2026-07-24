@@ -30,6 +30,9 @@ const THROTTLED_TYPES: Record<string, number> = {
   lead_imported: 0,          // No throttle - always notify for imports
   duplicate_detected: 60000, // 1 minute - don't spam for duplicates
   import_warning: 60000,     // 1 minute - don't spam for warnings
+  meeting_booked: 0,         // No throttle - always notify for new bookings
+  meeting_cancelled: 0,      // No throttle - always notify for cancellations
+  meeting_rescheduled: 0,    // No throttle - always notify for reschedules
 };
 
 // Types that should only have ONE unread notification at a time
