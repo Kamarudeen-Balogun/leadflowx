@@ -66,6 +66,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     data.startsAt = newStart;
     data.endsAt = newEnd;
+    data.rescheduledAt = new Date();
     startsAt = newStart;
     endsAt = newEnd;
     scheduleOrDetailsChanged = true;

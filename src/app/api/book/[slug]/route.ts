@@ -231,6 +231,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       endsAt,
       status: "confirmed",
       createdBy: "invitee",
+      bookedAt: new Date(),
       manageToken: codes?.manageToken ?? null,
       bookingCode: codes?.bookingCode ?? null,
     },

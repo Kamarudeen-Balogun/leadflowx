@@ -532,9 +532,11 @@ model Meeting {
   manageToken String? @unique
   bookingCode String? @unique
 
-  cancelledAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  cancelledAt    DateTime?
+  rescheduledAt  DateTime?
+  bookedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([organizationId])
   @@index([userId])

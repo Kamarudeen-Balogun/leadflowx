@@ -130,6 +130,7 @@ export async function POST(request: NextRequest) {
       endsAt,
       status: "confirmed",
       createdBy: "host",
+      bookedAt: new Date(),
       manageToken: codes?.manageToken ?? null,
       bookingCode: codes?.bookingCode ?? null,
     },

@@ -222,7 +222,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const updated = await prisma.meeting.update({
       where: { id: meeting.id },
-      data: { startsAt, endsAt },
+      data: { startsAt, endsAt, rescheduledAt: new Date() },
     });
     void sendMeetingConfirmations({
       meetingId: updated.id,
