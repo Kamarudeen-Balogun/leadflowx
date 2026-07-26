@@ -14,6 +14,8 @@
 import { prisma } from "@/lib/prisma";
 import { LeadSource } from "@prisma/client";
 import { triggerEnrichment } from "@/lib/make-webhooks";
+import { triggerWorkflowsForNewLead } from "@/lib/workflow-engine";
+import { scoreLeadRelevance } from "@/lib/ai-relevance";
 import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
 import { createNotification } from "@/lib/notifications";
 import {
@@ -337,6 +339,12 @@ export async function ingestLead(
   // ── Kick off processing pipeline ──────────────────────────────────────────
   await enqueueLead(lead.id, lead.intentScore >= 80 ? 10 : 5);
   triggerAutoProcess();
+  triggerWorkflowsForNewLead(lead.id, orgId!).catch((err) =>
+    console.error("[lead-ingest] workflow trigger failed:", err)
+  );
+  scoreLeadRelevance(lead.id, orgId!).catch((err) =>
+    console.error("[lead-ingest] relevance scoring failed:", err)
+  );
 
   // Make.com enrichment — external fallback (only fires if configured).
   triggerEnrichment({

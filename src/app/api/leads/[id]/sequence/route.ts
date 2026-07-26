@@ -12,7 +12,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const { id } = await params;
 
-  // Verify lead belongs to org
   const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
@@ -23,30 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   if (!sequence) return NextResponse.json([]);
 
-  return NextResponse.json({
-    id: sequence.id,
-    status: sequence.status,
-    sendMode: sequence.sendMode,
-    templateStyle: sequence.templateStyle,
-    intervalValue: sequence.intervalValue,
-    intervalUnit: sequence.intervalUnit,
-    emailAccountId: sequence.emailAccountId,
-    senderName: sequence.senderName,
-    senderTitle: sequence.senderTitle,
-    senderCompany: sequence.senderCompany,
-    emails: sequence.emails.map((e: any) => ({
-      id: e.id,
-      step: e.step,
-      subject: e.subject,
-      body: e.body,
-      htmlBody: e.htmlBody,
-      status: e.status,
-      intervalValue: e.intervalValue,
-      intervalUnit: e.intervalUnit,
-      scheduledAt: e.scheduledAt?.toISOString(),
-      sentAt: e.sentAt?.toISOString(),
-    })),
-  });
+  return NextResponse.json(formatSequence(sequence));
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -62,10 +38,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const existing = await prisma.emailSequence.findFirst({ where: { leadId: id } });
   if (existing) return NextResponse.json({ error: "Sequence already exists", sequenceId: existing.id }, { status: 409 });
 
-  // Fetch sender info from settings and user profile
   const settingsMap = await getCachedSettings(auth.organizationId);
 
-  // Get user profile for better fallbacks
   const supabase = await createClient();
   const { data: userProfile } = await supabase
     .from('users')
@@ -83,12 +57,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     senderCompany = settingsMap.senderCompany || auth.organizationName || 'Company',
     useAI = true,
     customEmails,
+    stepCount = 5,
+    businessHoursOnly = false,
+    timezone = "UTC",
   } = body;
+
+  const emailCount = Math.max(2, Math.min(stepCount, 10));
 
   let emailsData: Array<{ step: number; subject: string; body: string }>;
 
   if (useAI && !customEmails) {
-    emailsData = await generateAISequence(lead, { senderName, senderTitle, senderCompany });
+    emailsData = await generateAISequence(lead, { senderName, senderTitle, senderCompany }, emailCount);
   } else if (customEmails && Array.isArray(customEmails)) {
     emailsData = customEmails.map((e: any, i: number) => ({
       step: i + 1,
@@ -96,11 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       body: e.body || "",
     }));
   } else {
-    emailsData = [
-      { step: 1, subject: `Quick idea for ${lead.company}`, body: `Hi ${lead.name},\n\nI came across ${lead.company} and was impressed by what your team is building.\n\nBest,\n${senderName}` },
-      { step: 2, subject: `Re: Quick idea for ${lead.company}`, body: `Hi ${lead.name},\n\nFollowing up on my earlier note.\n\nBest,\n${senderName}` },
-      { step: 3, subject: `Last note from me`, body: `Hi ${lead.name},\n\nI don't want to fill your inbox, so this will be my last note.\n\nBest,\n${senderName}` },
-    ];
+    emailsData = generateFallbackEmails(lead, senderName, emailCount);
   }
 
   const intervalMs = getIntervalMs(intervalValue, intervalUnit);
@@ -117,6 +92,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       senderName,
       senderTitle,
       senderCompany,
+      businessHoursOnly,
+      timezone,
       organizationId: auth.organizationId,
       emails: {
         create: emailsData.map((e, i) => ({
@@ -125,7 +102,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           body: e.body,
           status: "draft",
           intervalValue: i === 0 ? 0 : intervalValue,
-          intervalUnit: i === 0 ? intervalUnit : intervalUnit,
+          intervalUnit,
           scheduledAt: new Date(now.getTime() + i * intervalMs),
         })),
       },
@@ -133,18 +110,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     include: { emails: { orderBy: { step: "asc" } } },
   });
 
-  return NextResponse.json({
-    id: sequence.id,
-    status: sequence.status,
-    sendMode: sequence.sendMode,
-    templateStyle: sequence.templateStyle,
-    intervalValue: sequence.intervalValue,
-    intervalUnit: sequence.intervalUnit,
-    emails: sequence.emails.map((e: any) => ({
-      id: e.id, step: e.step, subject: e.subject, body: e.body, status: e.status,
-      intervalValue: e.intervalValue, intervalUnit: e.intervalUnit, scheduledAt: e.scheduledAt?.toISOString(),
-    })),
-  });
+  return NextResponse.json(formatSequence(sequence));
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -154,15 +120,17 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   const body = await request.json();
 
-  // Verify lead belongs to org
   const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
-  const sequence = await prisma.emailSequence.findFirst({ where: { leadId: id } });
+  const sequence = await prisma.emailSequence.findFirst({
+    where: { leadId: id },
+    include: { emails: { orderBy: { step: "asc" } } },
+  });
   if (!sequence) return NextResponse.json({ error: "No sequence found" }, { status: 404 });
 
   // Update sequence settings
-  if (body.templateStyle || body.intervalValue || body.intervalUnit || body.emailAccountId || body.senderName || body.sendMode) {
+  if (body.templateStyle || body.intervalValue || body.intervalUnit || body.emailAccountId || body.senderName || body.sendMode || body.businessHoursOnly !== undefined || body.timezone) {
     await prisma.emailSequence.update({
       where: { id: sequence.id },
       data: {
@@ -174,51 +142,113 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         ...(body.senderTitle && { senderTitle: body.senderTitle }),
         ...(body.senderCompany && { senderCompany: body.senderCompany }),
         ...(body.sendMode && { sendMode: body.sendMode }),
+        ...(body.businessHoursOnly !== undefined && { businessHoursOnly: body.businessHoursOnly }),
+        ...(body.timezone && { timezone: body.timezone }),
       },
     });
   }
 
-  // Update individual email. Scope the update to THIS lead's sequence so a
-  // caller can't pass another org's sequenceEmail id and overwrite it — the
-  // parent lead/sequence was already org-verified above.
+  // Update individual email
   if (body.emailId && body.updates) {
     await prisma.sequenceEmail.updateMany({
       where: { id: body.emailId, sequenceId: sequence.id },
       data: {
         ...(body.updates.subject !== undefined && { subject: body.updates.subject }),
         ...(body.updates.body !== undefined && { body: body.updates.body }),
+        ...(body.updates.conditionType !== undefined && { conditionType: body.updates.conditionType || null }),
+        ...(body.updates.conditionParentStep !== undefined && { conditionParentStep: body.updates.conditionParentStep || null }),
+        ...(body.updates.intervalValue !== undefined && { intervalValue: body.updates.intervalValue }),
+        ...(body.updates.intervalUnit !== undefined && { intervalUnit: body.updates.intervalUnit }),
       },
     });
   }
 
+  // Add a new step
+  if (body.action === "addStep") {
+    const maxStep = Math.max(...sequence.emails.map((e: any) => e.step), 0);
+    const newStep = maxStep + 1;
+    if (newStep > 10) {
+      return NextResponse.json({ error: "Maximum 10 steps allowed" }, { status: 400 });
+    }
+    await prisma.sequenceEmail.create({
+      data: {
+        sequenceId: sequence.id,
+        step: newStep,
+        subject: body.subject || `Follow-up ${newStep}`,
+        body: body.body || `Hi ${lead.name},\n\nJust following up on my previous message.\n\nBest,\n${sequence.senderName || 'User'}`,
+        status: "draft",
+        intervalValue: body.intervalValue || sequence.intervalValue,
+        intervalUnit: body.intervalUnit || sequence.intervalUnit,
+        conditionType: body.conditionType || null,
+        conditionParentStep: body.conditionParentStep || null,
+      },
+    });
+  }
+
+  // Add an A/B variant for a step
+  if (body.action === "addVariant" && body.emailId) {
+    const parentEmail = await prisma.sequenceEmail.findFirst({
+      where: { id: body.emailId, sequenceId: sequence.id },
+    });
+    if (parentEmail) {
+      await prisma.sequenceEmail.create({
+        data: {
+          sequenceId: sequence.id,
+          step: parentEmail.step,
+          subject: body.subject || `${parentEmail.subject} (B)`,
+          body: body.body || parentEmail.body,
+          status: "draft",
+          intervalValue: parentEmail.intervalValue,
+          intervalUnit: parentEmail.intervalUnit,
+          variantOf: parentEmail.id,
+          sendWeight: body.sendWeight || 50,
+        },
+      });
+      // Update parent weight to 50 if it was 100
+      if (parentEmail.sendWeight === 100) {
+        await prisma.sequenceEmail.update({
+          where: { id: parentEmail.id },
+          data: { sendWeight: 50 },
+        });
+      }
+    }
+  }
+
+  // Remove a step
+  if (body.action === "removeStep" && body.emailId) {
+    const email = await prisma.sequenceEmail.findFirst({
+      where: { id: body.emailId, sequenceId: sequence.id, status: { in: ["draft", "ready"] } },
+    });
+    if (email) {
+      // Also delete any B variants
+      await prisma.sequenceEmail.deleteMany({
+        where: { variantOf: email.id },
+      });
+      await prisma.sequenceEmail.delete({ where: { id: email.id } });
+      // Re-number remaining steps
+      const remaining = await prisma.sequenceEmail.findMany({
+        where: { sequenceId: sequence.id, variantOf: null },
+        orderBy: { step: "asc" },
+      });
+      for (let i = 0; i < remaining.length; i++) {
+        if (remaining[i].step !== i + 1) {
+          await prisma.sequenceEmail.update({
+            where: { id: remaining[i].id },
+            data: { step: i + 1 },
+          });
+        }
+      }
+    }
+  }
+
   // Activate sequence
   if (body.action === "activate") {
-    // Idempotency guard. If it's already active (or finished), do NOT re-activate
-    // or re-send the first email — just return the current state flagged so the
-    // client can close the modal and refresh instead of retrying. This is what
-    // stops a double-click / retry-after-timeout from sending step 1 twice.
     if (sequence.status === "active" || sequence.status === "completed") {
       const current = await prisma.emailSequence.findUnique({
         where: { id: sequence.id },
         include: { emails: { orderBy: { step: "asc" } } },
       });
-      return NextResponse.json({
-        alreadyActive: true,
-        id: current!.id,
-        status: current!.status,
-        templateStyle: current!.templateStyle,
-        intervalValue: current!.intervalValue,
-        intervalUnit: current!.intervalUnit,
-        emailAccountId: current!.emailAccountId,
-        senderName: current!.senderName,
-        senderTitle: current!.senderTitle,
-        senderCompany: current!.senderCompany,
-        emails: current!.emails.map((e: any) => ({
-          id: e.id, step: e.step, subject: e.subject, body: e.body, htmlBody: e.htmlBody,
-          status: e.status, intervalValue: e.intervalValue, intervalUnit: e.intervalUnit,
-          scheduledAt: e.scheduledAt?.toISOString(), sentAt: e.sentAt?.toISOString(),
-        })),
-      });
+      return NextResponse.json({ alreadyActive: true, ...formatSequence(current!) });
     }
 
     const sendMode = body.sendMode || sequence.sendMode || "automated";
@@ -229,12 +259,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     });
 
     const firstEmail = await prisma.sequenceEmail.findFirst({
-      where: { sequenceId: sequence.id, step: 1 },
+      where: { sequenceId: sequence.id, step: 1, variantOf: null },
     });
 
     if (firstEmail && sendMode === "automated") {
-      // Atomically claim step 1 before sending so a concurrent retry can't send
-      // it twice. Only the caller that flips draft/ready -> "sending" delivers.
       const claim = await prisma.sequenceEmail.updateMany({
         where: { id: firstEmail.id, status: { in: ["draft", "ready"] } },
         data: { status: "sending" },
@@ -257,7 +285,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
         if (result.success) {
           await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "sent", sentAt: new Date() } });
-          const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: sequence.id, step: 2, status: "draft" } });
+          const nextEmail = await prisma.sequenceEmail.findFirst({
+            where: { sequenceId: sequence.id, step: 2, status: "draft", variantOf: null },
+            orderBy: { step: "asc" },
+          });
           if (nextEmail) {
             const intervalMs = getIntervalMs(nextEmail.intervalValue || sequence.intervalValue, nextEmail.intervalUnit || sequence.intervalUnit);
             await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
@@ -266,20 +297,16 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
           await prisma.sequenceEmail.update({ where: { id: firstEmail.id }, data: { status: "failed" } });
         }
       }
-      // claim.count === 0 → already sent/claimed by another request; skip.
     } else if (firstEmail) {
-      // Manual mode: mark ready (guarded so we never clobber an already-sent one).
       await prisma.sequenceEmail.updateMany({ where: { id: firstEmail.id, status: "draft" }, data: { status: "ready" } });
     }
   }
 
-  // Send specific email (manual send — actually delivers via SMTP)
+  // Send specific email (manual mode)
   if (body.action === "send" && body.emailId) {
     const email = await prisma.sequenceEmail.findUnique({ where: { id: body.emailId } });
     const seq = email ? await prisma.emailSequence.findUnique({ where: { id: email.sequenceId } }) : null;
 
-    // Scope to THIS org's sequence for this lead, and only send if not already
-    // sent. The atomic claim (draft/ready -> sending) blocks a double "send".
     if (email && seq && seq.organizationId === auth.organizationId && seq.leadId === id) {
       const claim = await prisma.sequenceEmail.updateMany({
         where: { id: email.id, status: { in: ["draft", "ready"] } },
@@ -304,7 +331,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         if (result.success) {
           await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "sent", sentAt: new Date() } });
           if (seq.sendMode === "automated") {
-            const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: seq.id, step: { gt: email.step }, status: "draft" }, orderBy: { step: "asc" } });
+            const nextEmail = await prisma.sequenceEmail.findFirst({
+              where: { sequenceId: seq.id, step: { gt: email.step }, status: "draft", variantOf: null },
+              orderBy: { step: "asc" },
+            });
             if (nextEmail) {
               const intervalMs = getIntervalMs(nextEmail.intervalValue || seq.intervalValue, nextEmail.intervalUnit || seq.intervalUnit);
               await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
@@ -325,7 +355,6 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const seq = email ? await prisma.emailSequence.findUnique({ where: { id: email.sequenceId } }) : null;
 
     if (email && seq && seq.organizationId === auth.organizationId && seq.leadId === id) {
-      // Atomically claim the failed email so two retries can't both send it.
       const claim = await prisma.sequenceEmail.updateMany({
         where: { id: email.id, status: "failed" },
         data: { status: "sending" },
@@ -349,7 +378,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         if (result.success) {
           await prisma.sequenceEmail.update({ where: { id: email.id }, data: { status: "sent", sentAt: new Date() } });
           if (seq.sendMode === "automated") {
-            const nextEmail = await prisma.sequenceEmail.findFirst({ where: { sequenceId: seq.id, step: { gt: email.step }, status: "draft" }, orderBy: { step: "asc" } });
+            const nextEmail = await prisma.sequenceEmail.findFirst({
+              where: { sequenceId: seq.id, step: { gt: email.step }, status: "draft", variantOf: null },
+              orderBy: { step: "asc" },
+            });
             if (nextEmail) {
               const intervalMs = getIntervalMs(nextEmail.intervalValue || seq.intervalValue, nextEmail.intervalUnit || seq.intervalUnit);
               await prisma.sequenceEmail.update({ where: { id: nextEmail.id }, data: { status: "ready", scheduledAt: new Date(Date.now() + intervalMs) } });
@@ -379,11 +411,12 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   // Regenerate with AI
   if (body.action === "regenerate") {
     if (lead) {
+      const emailCount = body.stepCount || sequence.emails.filter((e: any) => !e.variantOf).length || 5;
       const aiEmails = await generateAISequence(lead, {
         senderName: sequence.senderName || "User",
         senderTitle: sequence.senderTitle || "Sales Representative",
         senderCompany: sequence.senderCompany || "Company",
-      });
+      }, emailCount);
 
       await prisma.sequenceEmail.deleteMany({ where: { sequenceId: sequence.id } });
 
@@ -412,22 +445,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     include: { emails: { orderBy: { step: "asc" } } },
   });
 
-  return NextResponse.json({
-    id: updated!.id,
-    status: updated!.status,
-    templateStyle: updated!.templateStyle,
-    intervalValue: updated!.intervalValue,
-    intervalUnit: updated!.intervalUnit,
-    emailAccountId: updated!.emailAccountId,
-    senderName: updated!.senderName,
-    senderTitle: updated!.senderTitle,
-    senderCompany: updated!.senderCompany,
-    emails: updated!.emails.map((e: any) => ({
-      id: e.id, step: e.step, subject: e.subject, body: e.body, htmlBody: e.htmlBody,
-      status: e.status, intervalValue: e.intervalValue, intervalUnit: e.intervalUnit,
-      scheduledAt: e.scheduledAt?.toISOString(), sentAt: e.sentAt?.toISOString(),
-    })),
-  });
+  return NextResponse.json(formatSequence(updated!));
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -436,7 +454,6 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   const { id } = await params;
 
-  // Verify lead belongs to org
   const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
@@ -445,6 +462,39 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
 
   await prisma.emailSequence.delete({ where: { id: sequence.id } });
   return NextResponse.json({ deleted: true });
+}
+
+function formatSequence(seq: any) {
+  return {
+    id: seq.id,
+    status: seq.status,
+    sendMode: seq.sendMode,
+    templateStyle: seq.templateStyle,
+    intervalValue: seq.intervalValue,
+    intervalUnit: seq.intervalUnit,
+    emailAccountId: seq.emailAccountId,
+    senderName: seq.senderName,
+    senderTitle: seq.senderTitle,
+    senderCompany: seq.senderCompany,
+    businessHoursOnly: seq.businessHoursOnly,
+    timezone: seq.timezone,
+    emails: seq.emails.map((e: any) => ({
+      id: e.id,
+      step: e.step,
+      subject: e.subject,
+      body: e.body,
+      htmlBody: e.htmlBody,
+      status: e.status,
+      intervalValue: e.intervalValue,
+      intervalUnit: e.intervalUnit,
+      scheduledAt: e.scheduledAt?.toISOString(),
+      sentAt: e.sentAt?.toISOString(),
+      conditionType: e.conditionType,
+      conditionParentStep: e.conditionParentStep,
+      variantOf: e.variantOf,
+      sendWeight: e.sendWeight,
+    })),
+  };
 }
 
 function getIntervalMs(value: number, unit: string): number {
@@ -456,9 +506,26 @@ function getIntervalMs(value: number, unit: string): number {
   }
 }
 
+function generateFallbackEmails(lead: any, senderName: string, count: number) {
+  const emails = [];
+  emails.push({ step: 1, subject: `Quick idea for ${lead.company || 'your team'}`, body: `Hi ${lead.name},\n\nI came across ${lead.company || 'your company'} and was impressed by what your team is building.\n\nBest,\n${senderName}` });
+  if (count >= 2) {
+    emails.push({ step: 2, subject: `Re: Quick idea for ${lead.company || 'your team'}`, body: `Hi ${lead.name},\n\nFollowing up on my earlier note.\n\nBest,\n${senderName}` });
+  }
+  for (let i = 3; i <= count; i++) {
+    if (i === count) {
+      emails.push({ step: i, subject: `Last note from me`, body: `Hi ${lead.name},\n\nI don't want to fill your inbox, so this will be my last note.\n\nBest,\n${senderName}` });
+    } else {
+      emails.push({ step: i, subject: `Follow-up ${i - 1}`, body: `Hi ${lead.name},\n\nJust wanted to circle back on my previous message.\n\nBest,\n${senderName}` });
+    }
+  }
+  return emails;
+}
+
 async function generateAISequence(
   lead: any,
-  sender: { senderName: string; senderTitle: string; senderCompany: string }
+  sender: { senderName: string; senderTitle: string; senderCompany: string },
+  emailCount: number,
 ): Promise<Array<{ step: number; subject: string; body: string }>> {
   const context = lead.aiContextSummary || `Lead from ${lead.company || "unknown company"}. Source: ${lead.source}.`;
   const signals = lead.aiSignals ? (typeof lead.aiSignals === "string" ? JSON.parse(lead.aiSignals) : lead.aiSignals) : [];
@@ -466,23 +533,24 @@ async function generateAISequence(
   const result = await callAI([
     {
       role: "system",
-      content: `You are an expert B2B sales email writer. Write a 3-email outreach sequence for a lead.
+      content: `You are an expert B2B sales email writer. Write a ${emailCount}-email outreach sequence for a lead.
 
 Rules:
 - Email 1: Professional intro, reference something specific about their company/role, clear low-pressure CTA
-- Email 2: Follow-up 2 days later, add value (insight, case study reference), softer CTA
-- Email 3: Final note 4 days later, respectful close, leave door open for future contact
+- Middle emails: Add value (insights, case study references), follow up naturally, softer CTAs
+- Final email: Respectful close, leave door open for future contact
 - Each email builds on the previous one
 - Subject lines are specific and under 50 chars
 - Keep emails concise (3-4 short paragraphs max)
 - Sign off as ${sender.senderName}, ${sender.senderTitle} at ${sender.senderCompany}
 
 Respond in valid JSON:
-{"emails": [{"step": 1, "subject": "...", "body": "..."}, {"step": 2, "subject": "...", "body": "..."}, {"step": 3, "subject": "...", "body": "..."}]}`,
+{"emails": [{"step": 1, "subject": "...", "body": "..."}, ...]}
+Generate exactly ${emailCount} emails with steps numbered 1 through ${emailCount}.`,
     },
     {
       role: "user",
-      content: `Write a 3-email sequence for:
+      content: `Write a ${emailCount}-email sequence for:
 Name: ${lead.name}
 Title: ${lead.title || "Unknown"}
 Company: ${lead.company || "Unknown"}
@@ -496,10 +564,6 @@ Signals: ${signals.join(", ") || "None"}`,
     const parsed = JSON.parse(cleaned);
     return parsed.emails || [];
   } catch {
-    return [
-      { step: 1, subject: `Quick idea for ${lead.company}`, body: `Hi ${lead.name},\n\nI came across ${lead.company} and was impressed. Would love to connect.\n\nBest,\n${sender.senderName}` },
-      { step: 2, subject: `Following up`, body: `Hi ${lead.name},\n\nWanted to follow up on my earlier note.\n\nBest,\n${sender.senderName}` },
-      { step: 3, subject: `Last note`, body: `Hi ${lead.name},\n\nI don't want to fill your inbox. Wishing you and the team all the best.\n\nBest,\n${sender.senderName}` },
-    ];
+    return generateFallbackEmails(lead, sender.senderName, emailCount);
   }
 }

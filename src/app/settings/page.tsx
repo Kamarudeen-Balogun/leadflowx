@@ -2124,6 +2124,22 @@ function SettingsContent() {
                </GlassCard>
              </Link>
 
+             {/* Team Management */}
+             <Link href="/settings/team">
+               <GlassCard className="flex items-center justify-between gap-3 hover:border-primary/20 transition-all cursor-pointer">
+                 <div className="flex items-center gap-3 min-w-0 flex-1">
+                   <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-secondary/10 flex items-center justify-center">
+                     <span className="material-symbols-outlined text-secondary">groups</span>
+                   </div>
+                   <div className="min-w-0 flex-1">
+                     <p className="text-sm font-semibold truncate">Team & Sub-Accounts</p>
+                     <p className="text-xs text-text-secondary truncate">Invite team members, manage roles and permissions</p>
+                   </div>
+                 </div>
+                 <span className="material-symbols-outlined text-text-secondary flex-shrink-0">chevron_right</span>
+               </GlassCard>
+             </Link>
+
              {/* Webhook */}
              <GlassCard data-tour="settings-webhook">
                <h2 className="text-base font-semibold mb-4 flex items-center gap-2">

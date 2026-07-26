@@ -13,6 +13,7 @@ import {
   checkRateLimit,
 } from "@/lib/sanitize";
 import { createNotification } from "@/lib/notifications";
+import { triggerWorkflowsForNewLead } from "@/lib/workflow-engine";
 
 // Credit costs for different actions
 const CREDIT_COSTS = {
@@ -270,6 +271,10 @@ export async function POST(request: NextRequest) {
     leadId: lead.id,
     organizationId: auth.organizationId,
   }).catch((err) => console.error("[Leads] new_lead notification failed:", err));
+
+  triggerWorkflowsForNewLead(lead.id, auth.organizationId).catch((err) =>
+    console.error("[Leads] workflow trigger failed:", err)
+  );
 
   return NextResponse.json(serializeLead(lead), { status: 201 });
 }

@@ -240,7 +240,7 @@ function extractFromName(parsed: any): string {
 }
 
 interface ReplyTarget {
-  sentEmail: { id: string; leadId: string | null; organizationId: string; isTest: boolean } | null;
+  sentEmail: { id: string; leadId: string | null; organizationId: string; isTest: boolean; trackingId: string } | null;
   lead: { id: string; name: string; company: string | null; organizationId: string } | null;
   matchedBy: 'message-id' | 'sender' | 'none';
 }
@@ -364,6 +364,20 @@ export async function processIncomingEmail(parsed: any, accountId: string): Prom
       body: replyBody,
     },
   });
+
+  // ── Pause active sequences on ANY reply ─────────────────────────────────────
+  // A reply means engagement — stop automated follow-ups until a human decides.
+  await prisma.emailSequence.updateMany({
+    where: { leadId: lead.id, status: 'active' },
+    data: { status: 'paused' },
+  });
+
+  // Record an EmailEvent for the tracking pipeline
+  if (sentEmail?.trackingId) {
+    await prisma.emailEvent.create({
+      data: { trackingId: sentEmail.trackingId, type: 'reply' },
+    }).catch(() => {}); // non-critical
+  }
 
   try {
     const analysis = await analyzeReplySentiment(replyBody, subject || '', lead.name, lead.company || '');

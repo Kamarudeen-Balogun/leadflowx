@@ -59,8 +59,12 @@ interface SequenceEmail {
   stepNumber: number;
   subject: string;
   body: string;
-  status: "draft" | "scheduled" | "ready" | "sent" | "cancelled" | "failed";
+  status: "draft" | "scheduled" | "ready" | "sent" | "cancelled" | "failed" | "skipped" | "sending";
   scheduledDate: string;
+  conditionType: string | null;
+  conditionParentStep: number | null;
+  variantOf: string | null;
+  sendWeight: number;
 }
 
 interface SequenceData {
@@ -73,6 +77,8 @@ interface SequenceData {
   senderTitle: string | null;
   senderCompany: string | null;
   emailAccountId: string | null;
+  businessHoursOnly: boolean;
+  timezone: string;
   emails: SequenceEmail[];
 }
 
@@ -187,6 +193,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [builderSenderName, setBuilderSenderName] = useState<string>("");
   const [builderSenderTitle, setBuilderSenderTitle] = useState<string>("");
   const [builderSenderCompany, setBuilderSenderCompany] = useState<string>("");
+  const [builderStepCount, setBuilderStepCount] = useState<number>(5);
+  const [builderBizHours, setBuilderBizHours] = useState<boolean>(false);
+  const [builderTimezone, setBuilderTimezone] = useState<string>("UTC");
   const [emailAccounts, setEmailAccounts] = useState<EmailAccount[]>([]);
   const [emailAccountsLoading, setEmailAccountsLoading] = useState(false);
 
@@ -201,6 +210,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [showPreviewEmail, setShowPreviewEmail] = useState<number | null>(null);
   const [showEmailPreviewModal, setShowEmailPreviewModal] = useState(false);
   const [previewEmailData, setPreviewEmailData] = useState<{ subject: string; body: string; style: string } | null>(null);
+  const [editConditionType, setEditConditionType] = useState<string>("");
+  const [editConditionParentStep, setEditConditionParentStep] = useState<number>(1);
 
   // Saved email templates (Settings → Templates) available to prefill the composer
   const [savedTemplates, setSavedTemplates] = useState<{ id: string; template_name: string; subject: string; body: string }[]>([]);
@@ -291,6 +302,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             body: e.body,
             status: e.status,
             scheduledDate: e.scheduledAt ?? e.scheduledDate,
+            conditionType: e.conditionType ?? null,
+            conditionParentStep: e.conditionParentStep ?? null,
+            variantOf: e.variantOf ?? null,
+            sendWeight: e.sendWeight ?? 100,
           }));
           setSequence({
             id: data.id ?? "sequence",
@@ -302,6 +317,8 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             senderTitle: data.senderTitle ?? null,
             senderCompany: data.senderCompany ?? null,
             emailAccountId: data.emailAccountId ?? null,
+            businessHoursOnly: data.businessHoursOnly ?? false,
+            timezone: data.timezone ?? "UTC",
             emails,
           });
         }
@@ -606,12 +623,15 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           senderName: builderSenderName || undefined,
           senderTitle: builderSenderTitle || undefined,
           senderCompany: builderSenderCompany || undefined,
+          stepCount: builderStepCount,
+          businessHoursOnly: builderBizHours,
+          timezone: builderTimezone,
           useAI: true,
         }),
       });
       if (!res.ok) throw new Error("Failed to generate sequence");
       await fetchSequence();
-      setToast({ message: "3-email sequence generated with AI", icon: "auto_awesome", variant: "ai" });
+      setToast({ message: `${builderStepCount}-email sequence generated with AI`, icon: "auto_awesome", variant: "ai" });
     } catch {
       setToast({ message: "Failed to generate sequence", icon: "error", variant: "info" });
     } finally {
@@ -625,7 +645,15 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ emailId, updates: { subject: editSubject, body: editBody } }),
+        body: JSON.stringify({
+          emailId,
+          updates: {
+            subject: editSubject,
+            body: editBody,
+            conditionType: editConditionType || null,
+            conditionParentStep: editConditionType ? editConditionParentStep : null,
+          },
+        }),
       });
       if (!res.ok) throw new Error("Failed to save email");
       await fetchSequence();
@@ -764,10 +792,57 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     }
   };
 
+  const handleAddStep = async () => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "addStep" }),
+      });
+      if (!res.ok) throw new Error("Failed to add step");
+      await fetchSequence();
+      setToast({ message: "New step added", icon: "add_circle", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to add step", icon: "error", variant: "info" });
+    }
+  };
+
+  const handleRemoveStep = async (emailId: string) => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "removeStep", emailId }),
+      });
+      if (!res.ok) throw new Error("Failed to remove step");
+      await fetchSequence();
+      setToast({ message: "Step removed", icon: "delete", variant: "info" });
+    } catch {
+      setToast({ message: "Failed to remove step", icon: "error", variant: "info" });
+    }
+  };
+
+  const handleAddVariant = async (emailId: string) => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/sequence`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "addVariant", emailId }),
+      });
+      if (!res.ok) throw new Error("Failed to add variant");
+      await fetchSequence();
+      setToast({ message: "A/B variant added — edit variant B content", icon: "science", variant: "success" });
+    } catch {
+      setToast({ message: "Failed to add variant", icon: "error", variant: "info" });
+    }
+  };
+
   const startEditingEmail = (email: SequenceEmail) => {
     setEditingEmailId(email.id);
     setEditSubject(email.subject);
     setEditBody(email.body);
+    setEditConditionType(email.conditionType || "");
+    setEditConditionParentStep(email.conditionParentStep || Math.max(1, email.stepNumber - 1));
   };
 
   const intervalLabel = (value: number | null, unit: string | null) => {
@@ -1552,6 +1627,59 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   </div>
                 </div>
 
+                {/* Step Count */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Number of Emails</label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      min={2}
+                      max={10}
+                      value={builderStepCount}
+                      onChange={(e) => setBuilderStepCount(Number(e.target.value))}
+                      className="flex-1 accent-primary"
+                    />
+                    <span className="text-sm font-bold text-text-primary w-8 text-center">{builderStepCount}</span>
+                  </div>
+                  <p className="text-xs text-text-secondary">AI will generate {builderStepCount} personalized emails for this sequence</p>
+                </div>
+
+                {/* Business Hours & Timezone */}
+                <div className="flex flex-col gap-2">
+                  <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Scheduling</label>
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={builderBizHours}
+                        onChange={(e) => setBuilderBizHours(e.target.checked)}
+                        className="w-4 h-4 rounded border-border-subtle text-primary focus:ring-primary accent-primary"
+                      />
+                      <span className="text-sm text-text-primary">Business hours only</span>
+                      <span className="text-xs text-text-secondary">(Mon-Fri, 9am-5pm)</span>
+                    </label>
+                    {builderBizHours && (
+                      <select
+                        value={builderTimezone}
+                        onChange={(e) => setBuilderTimezone(e.target.value)}
+                        className="bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                      >
+                        <option value="UTC">UTC</option>
+                        <option value="America/New_York">Eastern (ET)</option>
+                        <option value="America/Chicago">Central (CT)</option>
+                        <option value="America/Denver">Mountain (MT)</option>
+                        <option value="America/Los_Angeles">Pacific (PT)</option>
+                        <option value="Europe/London">London (GMT/BST)</option>
+                        <option value="Europe/Berlin">Berlin (CET)</option>
+                        <option value="Asia/Tokyo">Tokyo (JST)</option>
+                        <option value="Asia/Shanghai">Shanghai (CST)</option>
+                        <option value="Australia/Sydney">Sydney (AEST)</option>
+                        <option value="Africa/Lagos">Lagos (WAT)</option>
+                      </select>
+                    )}
+                  </div>
+                </div>
+
                 {/* Generate Button */}
                 <Button variant="ai" size="sm" onClick={handleGenerateSequence} loading={sequenceLoading} className="self-start">
                   <span className="material-symbols-outlined text-sm">auto_awesome</span>
@@ -1561,10 +1689,16 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             ) : sequence.status === "draft" ? (
               /* ---- Draft: Preview & Edit Page ---- */
               <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex flex-wrap items-center gap-2 mb-1">
                   <StatusBadge label="Draft" color="gray" />
                   {sequence.templateStyle && (
                     <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded capitalize">{sequence.templateStyle}</span>
+                  )}
+                  {sequence.businessHoursOnly && (
+                    <span className="text-xs text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded flex items-center gap-1">
+                      <span className="material-symbols-outlined text-xs">schedule</span>
+                      Biz hours ({sequence.timezone})
+                    </span>
                   )}
                   {sequence.intervalValue && sequence.intervalUnit && (
                     editingInterval ? (
@@ -1602,78 +1736,177 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                   )}
                 </div>
 
-                {/* Email list */}
-                <div className="flex flex-col gap-3">
-                  {sequence.emails.map((email) => (
-                    <div key={email.id} className="bg-bg-deep rounded-lg border border-border-subtle p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-semibold text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded">
-                          Step {email.stepNumber}
-                        </span>
-                        <StatusBadge
-                          label={email.status.charAt(0).toUpperCase() + email.status.slice(1)}
-                          color={email.status === "sent" ? "green" : email.status === "ready" ? "blue" : "gray"}
-                        />
+                {/* Email list — vertical flow builder */}
+                <div className="flex flex-col gap-1">
+                  {sequence.emails.filter(e => !e.variantOf).map((email, idx) => {
+                    const variants = sequence.emails.filter(e => e.variantOf === email.id);
+                    return (
+                      <div key={email.id}>
+                        {/* Connector line between steps */}
+                        {idx > 0 && (
+                          <div className="flex items-center gap-2 pl-5 py-1 text-text-secondary">
+                            <div className="w-px h-3 bg-border-subtle" />
+                            <span className="material-symbols-outlined text-[10px]">arrow_downward</span>
+                            <span className="text-[10px]">{intervalLabel(email.stepNumber > 1 ? (sequence.intervalValue || 2) : 0, sequence.intervalUnit || "days")}</span>
+                          </div>
+                        )}
+
+                        <div className="bg-bg-deep rounded-lg border border-border-subtle p-4">
+                          <div className="flex items-center gap-2 mb-2 flex-wrap">
+                            <span className="text-xs font-semibold text-text-secondary bg-surface-container-highest px-2 py-0.5 rounded">
+                              Step {email.stepNumber}
+                            </span>
+                            <StatusBadge
+                              label={email.status.charAt(0).toUpperCase() + email.status.slice(1)}
+                              color={email.status === "sent" ? "green" : email.status === "ready" ? "blue" : "gray"}
+                            />
+                            {/* Condition badge */}
+                            {email.conditionType && (
+                              <span className="text-[10px] font-medium text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <span className="material-symbols-outlined text-[10px]">call_split</span>
+                                {email.conditionType.replace(/_/g, " ")} (step {email.conditionParentStep})
+                              </span>
+                            )}
+                            {/* A/B indicator */}
+                            {variants.length > 0 && (
+                              <span className="text-[10px] font-medium text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <span className="material-symbols-outlined text-[10px]">science</span>
+                                A/B test ({variants.length + 1} variants)
+                              </span>
+                            )}
+                          </div>
+
+                          {editingEmailId === email.id ? (
+                            <div className="flex flex-col gap-3">
+                              <div className="flex flex-col gap-1">
+                                <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Subject</label>
+                                <input
+                                  type="text"
+                                  value={editSubject}
+                                  onChange={(e) => setEditSubject(e.target.value)}
+                                  className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
+                                />
+                              </div>
+                              <div className="flex flex-col gap-1">
+                                <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Body</label>
+                                <textarea
+                                  value={editBody}
+                                  onChange={(e) => setEditBody(e.target.value)}
+                                  rows={6}
+                                  className="w-full min-h-[120px] bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all resize-none"
+                                />
+                              </div>
+                              {/* Condition editor */}
+                              <div className="flex flex-col gap-1">
+                                <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Condition (optional)</label>
+                                <div className="flex gap-2">
+                                  <select
+                                    value={editConditionType}
+                                    onChange={(e) => setEditConditionType(e.target.value)}
+                                    className="flex-1 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                                  >
+                                    <option value="">Always send</option>
+                                    <option value="if_opened">If previous opened</option>
+                                    <option value="if_not_opened">If previous NOT opened</option>
+                                    <option value="if_clicked">If previous clicked</option>
+                                    <option value="if_not_clicked">If previous NOT clicked</option>
+                                    <option value="if_replied">If previous replied</option>
+                                    <option value="if_not_replied">If previous NOT replied</option>
+                                  </select>
+                                  {editConditionType && (
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      max={email.stepNumber - 1}
+                                      value={editConditionParentStep}
+                                      onChange={(e) => setEditConditionParentStep(Number(e.target.value))}
+                                      placeholder="Step #"
+                                      className="w-20 bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex gap-2">
+                                <Button variant="primary" size="sm" onClick={() => handleSaveEmail(email.id)} loading={savingEmailId === email.id}>
+                                  <span className="material-symbols-outlined text-sm">save</span>
+                                  {savingEmailId === email.id ? "Saving..." : "Save"}
+                                </Button>
+                                <Button variant="secondary" size="sm" onClick={() => setEditingEmailId(null)}>Cancel</Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col gap-1">
+                              <p className="text-sm font-medium text-text-primary">{email.subject}</p>
+                              <p className="text-xs text-text-secondary line-clamp-3">{email.body}</p>
+                              <div className="flex flex-wrap gap-2 mt-2">
+                                <Button variant="secondary" size="sm" onClick={() => startEditingEmail(email)}>
+                                  <span className="material-symbols-outlined text-sm">edit</span>
+                                  Edit
+                                </Button>
+                                <Button variant="secondary" size="sm" onClick={() => {
+                                  setPreviewEmailData({
+                                    subject: email.subject,
+                                    body: email.body,
+                                    style: sequence.templateStyle || "professional"
+                                  });
+                                  setShowEmailPreviewModal(true);
+                                }}>
+                                  <span className="material-symbols-outlined text-sm">visibility</span>
+                                  Preview
+                                </Button>
+                                {email.stepNumber > 1 && email.status === "draft" && (
+                                  <Button variant="secondary" size="sm" onClick={() => handleRemoveStep(email.id)} className="text-red-400 hover:text-red-300">
+                                    <span className="material-symbols-outlined text-sm">delete</span>
+                                    Remove
+                                  </Button>
+                                )}
+                                {!variants.length && email.status === "draft" && (
+                                  <Button variant="secondary" size="sm" onClick={() => handleAddVariant(email.id)}>
+                                    <span className="material-symbols-outlined text-sm">science</span>
+                                    A/B Test
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* B variants */}
+                          {variants.map((v, vi) => (
+                            <div key={v.id} className="mt-3 pt-3 border-t border-border-subtle/50">
+                              <div className="flex items-center gap-2 mb-2">
+                                <span className="text-[10px] font-bold text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded">Variant {String.fromCharCode(66 + vi)}</span>
+                                <span className="text-[10px] text-text-secondary">{v.sendWeight}% traffic</span>
+                              </div>
+                              <p className="text-sm font-medium text-text-primary">{v.subject}</p>
+                              <p className="text-xs text-text-secondary line-clamp-2 mt-0.5">{v.body}</p>
+                              <div className="flex gap-2 mt-2">
+                                <Button variant="secondary" size="sm" onClick={() => startEditingEmail(v)}>
+                                  <span className="material-symbols-outlined text-sm">edit</span>
+                                  Edit
+                                </Button>
+                                <Button variant="secondary" size="sm" onClick={() => handleRemoveStep(v.id)} className="text-red-400 hover:text-red-300">
+                                  <span className="material-symbols-outlined text-sm">delete</span>
+                                  Remove
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
                       </div>
+                    );
+                  })}
 
-                      {editingEmailId === email.id ? (
-                        /* Editing mode */
-                        <div className="flex flex-col gap-3">
-                          <div className="flex flex-col gap-1">
-                            <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Subject</label>
-                            <input
-                              type="text"
-                              value={editSubject}
-                              onChange={(e) => setEditSubject(e.target.value)}
-                              className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all"
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <label className="text-text-secondary text-xs uppercase tracking-wider font-semibold">Body</label>
-                            <textarea
-                              value={editBody}
-                              onChange={(e) => setEditBody(e.target.value)}
-                              rows={6}
-                              className="w-full min-h-[120px] bg-bg-deep border border-border-subtle rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container/30 transition-all resize-none"
-                            />
-                          </div>
-                          <div className="flex gap-2">
-                            <Button variant="primary" size="sm" onClick={() => handleSaveEmail(email.id)} loading={savingEmailId === email.id}>
-                              <span className="material-symbols-outlined text-sm">save</span>
-                              {savingEmailId === email.id ? "Saving..." : "Save"}
-                            </Button>
-                            <Button variant="secondary" size="sm" onClick={() => setEditingEmailId(null)}>Cancel</Button>
-                          </div>
-                        </div>
-                      ) : (
-                        /* View mode */
-                        <div className="flex flex-col gap-1">
-                          <p className="text-sm font-medium text-text-primary">{email.subject}</p>
-                          <p className="text-xs text-text-secondary line-clamp-3">{email.body}</p>
-                           <div className="flex gap-2 mt-2">
-                             <Button variant="secondary" size="sm" onClick={() => startEditingEmail(email)}>
-                               <span className="material-symbols-outlined text-sm">edit</span>
-                               Edit
-                             </Button>
-                             <Button variant="secondary" size="sm" onClick={() => {
-                               setPreviewEmailData({
-                                 subject: email.subject,
-                                 body: email.body,
-                                 style: sequence.templateStyle || "professional"
-                               });
-                               setShowEmailPreviewModal(true);
-                             }}>
-                               <span className="material-symbols-outlined text-sm">visibility</span>
-                               Preview
-                             </Button>
-                           </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                  {/* Add Step button */}
+                  {sequence.emails.filter(e => !e.variantOf).length < 10 && (
+                    <button
+                      onClick={handleAddStep}
+                      className="mt-2 flex items-center justify-center gap-2 py-3 rounded-lg border-2 border-dashed border-border-subtle hover:border-primary/40 hover:bg-primary/5 transition-all text-text-secondary hover:text-primary cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-lg">add</span>
+                      <span className="text-sm font-medium">Add Step</span>
+                    </button>
+                  )}
                 </div>
-
-                {/* Template Style Preview - Removed, using EmailPreviewModal instead */}
 
                 {/* Send mode toggle */}
                 <div className="flex items-center gap-3 bg-bg-deep rounded-lg border border-border-subtle p-3">

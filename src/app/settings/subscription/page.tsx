@@ -9,7 +9,32 @@ import { AdModal, AdNotification } from '@/components/AdModal';
 import { AlertModal } from '@/components/ui/ConfirmModal';
 import { CREDITS_PER_AD } from '@/lib/ad-credits';
 
-const plans = [
+const individualPlans = [
+  {
+    name: 'Free Trial',
+    price: '$0',
+    period: '7 days',
+    features: ['50 leads/month', '1 email account', 'AI enrichment & scoring', 'Email sequences', 'Basic workflows'],
+    plan: 'free',
+  },
+  {
+    name: 'Starter',
+    price: '$15',
+    period: '/month',
+    features: ['200 leads/month', '1 email account', 'AI enrichment & scoring', 'Email sequences', 'Workflow automation', 'Email tracking'],
+    plan: 'monthly',
+    highlight: true,
+  },
+  {
+    name: 'Starter Annual',
+    price: '$129',
+    period: '/year',
+    features: ['Unlimited leads', '2 email accounts', 'Everything in Starter', 'Priority AI processing', 'Analytics dashboard'],
+    plan: 'yearly',
+  },
+];
+
+const orgPlans = [
   {
     name: 'Free Trial',
     price: '$0',
@@ -18,18 +43,18 @@ const plans = [
     plan: 'free',
   },
   {
-    name: 'Monthly',
+    name: 'Team Monthly',
     price: '$29',
     period: '/month',
-    features: ['500 leads/month', '3 email accounts', '3 sub-accounts', 'Priority AI processing', 'Advanced analytics', 'Webhook integrations'],
+    features: ['500 leads/month', '3 email accounts', '3 sub-accounts', 'Team invites & roles', 'Priority AI processing', 'Advanced analytics', 'Webhook integrations'],
     plan: 'monthly',
     highlight: true,
   },
   {
-    name: 'Yearly',
+    name: 'Team Annual',
     price: '$249',
     period: '/year',
-    features: ['Unlimited leads', '10 email accounts', '10 sub-accounts', 'Priority support', 'Custom integrations', 'Advanced analytics', 'API access'],
+    features: ['Unlimited leads', '10 email accounts', '10 sub-accounts', 'Team invites & roles', 'Priority support', 'Custom integrations', 'Advanced analytics', 'API access'],
     plan: 'yearly',
   },
 ];
@@ -81,6 +106,7 @@ const CREDIT_COSTS = {
 export default function SubscriptionPage() {
   const router = useRouter();
   const [currentPlan, setCurrentPlan] = useState('free');
+  const [accountType, setAccountType] = useState<'individual' | 'organization'>('organization');
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [credits, setCredits] = useState(0);
@@ -107,6 +133,7 @@ export default function SubscriptionPage() {
           if (data) {
             setCurrentPlan(data.plan || 'free');
             setTrialEndsAt(data.trialEndsAt || null);
+            setAccountType(data.accountType || 'organization');
             setIsAdmin(data.isAdmin === true);
           }
           setLoading(false);
@@ -374,9 +401,44 @@ export default function SubscriptionPage() {
         </details>
       </GlassCard>
 
+      {/* Upgrade to Organization — shown only for individual accounts */}
+      {accountType === 'individual' && (
+        <GlassCard className="mb-6 border-primary/30 bg-gradient-to-r from-primary/5 to-transparent">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-primary text-2xl">groups</span>
+            </div>
+            <div className="flex-1">
+              <h3 className="text-sm font-bold text-text-primary">Need team features?</h3>
+              <p className="text-xs text-text-secondary mt-0.5">
+                Upgrade to an Organization account for team invites, roles, sub-accounts, and higher limits.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={async () => {
+                try {
+                  const res = await fetch('/api/subscription', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ accountType: 'organization' }),
+                  });
+                  if (res.ok) {
+                    setAccountType('organization');
+                  }
+                } catch {}
+              }}
+            >
+              Upgrade
+            </Button>
+          </div>
+        </GlassCard>
+      )}
+
       {/* Plans */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4" data-tour="subscription-plans">
-        {plans.map((plan) => {
+        {(accountType === 'individual' ? individualPlans : orgPlans).map((plan) => {
           const isCurrent = plan.plan === currentPlan;
           return (
             <GlassCard key={plan.plan} className={`flex flex-col ${plan.highlight ? 'border-primary/40 ring-1 ring-primary/20' : ''} ${isCurrent ? 'opacity-60' : ''}`}>

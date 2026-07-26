@@ -21,6 +21,12 @@ model Organization {
   location    String?
   description String?
 
+  // Onboarding
+  accountType          String    @default("organization") // individual | organization
+  useCases             String    @default("[]") // JSON array: ["lead_capture","email_outreach","scheduling","crm","analytics"]
+  teamSize             String?   // 1, 2-5, 6-20, 21-50, 50+
+  onboardingCompleted  Boolean   @default(false)
+
   // Subscription
   plan            String    @default("free") // free, monthly, yearly
   stripeCustomerId String?  @unique
@@ -90,6 +96,24 @@ model User {
   @@map("users")
 }
 
+model TeamInvite {
+  id             String   @id @default(cuid())
+  organizationId String
+  email          String
+  role           String   @default("viewer") // owner, admin, viewer
+  token          String   @unique @default(cuid())
+  status         String   @default("pending") // pending, accepted, expired, revoked
+  invitedBy      String   // userId of the person who sent the invite
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime @default(now())
+
+  @@unique([email, organizationId])
+  @@index([organizationId])
+  @@index([token])
+  @@map("team_invites")
+}
+
 // ── Lead Management ─────────────────────────────────────────────────────────
 
 model Lead {
@@ -110,6 +134,7 @@ model Lead {
   source           LeadSource    @default(WEB_FORM)
   pipelineStage    PipelineStage @default(INBOUND)
   intentScore      Int           @default(0)
+  relevanceScore   Int           @default(0)
   aiContextSummary String?
   aiSignals        String        @default("[]")
   aiResearchData   String?
@@ -298,6 +323,8 @@ model EmailSequence {
   senderName      String?
   senderTitle     String?
   senderCompany   String?
+  businessHoursOnly Boolean @default(false)
+  timezone        String   @default("UTC")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -324,6 +351,10 @@ model SequenceEmail {
   scheduledAt DateTime?
   sentAt      DateTime?
   trackingId  String?   @unique
+  conditionType String?
+  conditionParentStep Int?
+  variantOf   String?
+  sendWeight  Int       @default(100)
   createdAt   DateTime  @default(now())
 
   sequence EmailSequence @relation(fields: [sequenceId], references: [id], onDelete: Cascade)
@@ -331,6 +362,7 @@ model SequenceEmail {
 
   @@index([sequenceId])
   @@index([trackingId])
+  @@index([variantOf])
   @@map("sequence_emails")
 }
 
@@ -381,6 +413,21 @@ model SentEmail {
   @@index([leadId])
   @@index([messageId])
   @@map("sent_emails")
+}
+
+// Tracks email opens (pixel loads) and link clicks per sent email.
+model EmailEvent {
+  id         String   @id @default(cuid())
+  trackingId String
+  type       String   // open | click
+  url        String?  // For clicks — the destination URL
+  ip         String?
+  userAgent  String?
+  occurredAt DateTime @default(now())
+
+  @@index([trackingId])
+  @@index([type])
+  @@map("email_events")
 }
 
 // One row per lifecycle/marketing email sent to an app user. Used to enforce
@@ -732,6 +779,7 @@ model WorkflowExecution {
   completedAt     DateTime?
   pausedAt        DateTime?
   resumedAt       DateTime?
+  resumeAt        DateTime? // When a `wait` step should resume (cron picks these up)
   error           String?
   context         String?  // JSON - stores execution context/variables
 
@@ -743,6 +791,7 @@ model WorkflowExecution {
   @@index([workflowId])
   @@index([leadId])
   @@index([status])
+  @@index([status, resumeAt])
   @@map("workflow_executions")
 }
 

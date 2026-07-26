@@ -100,8 +100,11 @@ export async function GET(request: NextRequest) {
       }),
     });
 
-    // Redirect to the intended page
-    return NextResponse.redirect(new URL(redirectTo, appUrl));
+    // Redirect to onboarding if not completed, otherwise intended page
+    const finalRedirect = dbUser.organization && !dbUser.organization.onboardingCompleted
+      ? '/onboarding'
+      : redirectTo;
+    return NextResponse.redirect(new URL(finalRedirect, appUrl));
   } catch (error: any) {
     console.error('[Google Callback] Error:', error);
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;

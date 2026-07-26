@@ -129,6 +129,24 @@ function injectUnsubscribeLink(html: string, email: string, leadId?: string): st
   return html + unsubscribeFooter;
 }
 
+/**
+ * Rewrite <a href="..."> links in HTML to go through click tracking.
+ * Skips: mailto:, anchors (#), unsubscribe links, and our own tracking URLs.
+ */
+function rewriteLinksForTracking(html: string, trackingId: string, appUrl: string): string {
+  return html.replace(
+    /href="(https?:\/\/[^"]+)"/gi,
+    (match, url: string) => {
+      // Don't rewrite our own tracking/unsubscribe URLs
+      if (url.includes('/api/track/') || url.includes('/api/unsubscribe')) {
+        return match;
+      }
+      const tracked = `${appUrl}/api/track/click/${trackingId}?url=${encodeURIComponent(url)}`;
+      return `href="${tracked}"`;
+    }
+  );
+}
+
 export async function sendEmail(options: SendEmailOptions): Promise<SendResult> {
   try {
     const { transporter, account } = await getTransporter(options.accountId);
@@ -165,9 +183,14 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
     }
 
     // Add tracking reference to email body
-    const htmlWithTracking = html.includes("</body>")
-      ? html.replace("</body>", `<!-- tracking:${trackingId} --></body>`)
-      : `${html}<!-- tracking:${trackingId} -->`;
+    const appUrl = SITE_URL;
+    const trackingPixel = `<img src="${appUrl}/api/track/open/${trackingId}" width="1" height="1" style="display:none" alt="" />`;
+    const htmlWithPixel = html.includes("</body>")
+      ? html.replace("</body>", `${trackingPixel}<!-- tracking:${trackingId} --></body>`)
+      : `${html}${trackingPixel}<!-- tracking:${trackingId} -->`;
+
+    // Rewrite links for click tracking (skip unsubscribe/mailto/anchor links)
+    const htmlWithTracking = rewriteLinksForTracking(htmlWithPixel, trackingId, appUrl);
 
     const htmlWithUnsubscribe = injectUnsubscribeLink(
       htmlWithTracking,

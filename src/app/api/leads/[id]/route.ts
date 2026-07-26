@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { triggerWorkflowsForStatusChange } from "@/lib/workflow-engine";
 import {
   sanitizeName,
   sanitizeEmail,
@@ -165,6 +166,9 @@ export async function PUT(
 
     // Create notification if pipeline stage changed to WON or LOST
     if (updateData.pipelineStage && updateData.pipelineStage !== existing.pipelineStage) {
+      triggerWorkflowsForStatusChange(id, auth.organizationId, existing.pipelineStage, updateData.pipelineStage).catch((err) =>
+        console.error("[Leads] workflow status trigger failed:", err)
+      );
       if (updateData.pipelineStage === "WON") {
         await createNotification({
           type: "lead_won",

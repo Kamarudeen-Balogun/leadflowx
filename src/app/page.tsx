@@ -47,7 +47,34 @@ const features = [
   },
 ];
 
-const plans = [
+const individualPlans = [
+  {
+    name: 'Free Trial',
+    price: '$0',
+    period: '/ 7 days',
+    features: ['50 leads/month', '1 email account', 'AI enrichment & scoring', 'Email sequences', 'Basic workflows'],
+    cta: 'Start Free',
+    highlight: false,
+  },
+  {
+    name: 'Starter',
+    price: '$15',
+    period: '/mo',
+    features: ['200 leads/month', '1 email account', 'Workflow automation', 'Email tracking', 'AI lead scoring', 'Relevance scoring'],
+    cta: 'Get Started',
+    highlight: true,
+  },
+  {
+    name: 'Starter Annual',
+    price: '$129',
+    period: '/yr',
+    features: ['Unlimited leads', '2 email accounts', 'Everything in Starter', 'Priority AI processing', 'Analytics dashboard'],
+    cta: 'Get Started',
+    highlight: false,
+  },
+];
+
+const orgPlans = [
   {
     name: 'Free Trial',
     price: '$0',
@@ -57,18 +84,18 @@ const plans = [
     highlight: false,
   },
   {
-    name: 'Monthly',
+    name: 'Team Monthly',
     price: '$29',
     period: '/mo',
-    features: ['500 leads/month', '3 email accounts', '3 sub-accounts', 'Priority AI processing', 'Advanced analytics', 'Webhook integrations'],
+    features: ['500 leads/month', '3 email accounts', '3 sub-accounts', 'Team invites & roles', 'Priority AI processing', 'Advanced analytics', 'Webhook integrations'],
     cta: 'Get Started',
     highlight: true,
   },
   {
-    name: 'Yearly',
+    name: 'Team Annual',
     price: '$249',
     period: '/yr',
-    features: ['Unlimited leads', '10 email accounts', '10 sub-accounts', 'Priority support', 'Custom integrations', 'Advanced analytics', 'API access'],
+    features: ['Unlimited leads', '10 email accounts', '10 sub-accounts', 'Team invites & roles', 'Priority support', 'Custom integrations', 'Advanced analytics', 'API access'],
     cta: 'Get Started',
     highlight: false,
   },
@@ -141,6 +168,7 @@ export default function LandingPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [showSignup, setShowSignup] = useState(false);
+  const [pricingTab, setPricingTab] = useState<'individual' | 'organization'>('individual');
 
   useEffect(() => {
     const supabase = createClient();
@@ -442,10 +470,33 @@ export default function LandingPage() {
               <p className="mt-3.5 text-[15.5px] leading-[1.6] text-text-secondary">
                 Start free, upgrade when you&apos;re ready. No hidden fees, cancel anytime.
               </p>
+            {/* Individual / Organization Toggle */}
+            <div className="flex items-center justify-center gap-1 mt-6 bg-surface-container rounded-full p-1 max-w-[280px] mx-auto">
+              <button
+                onClick={() => setPricingTab('individual')}
+                className={`flex-1 text-[13px] font-semibold py-2 rounded-full transition-all ${
+                  pricingTab === 'individual'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Individual
+              </button>
+              <button
+                onClick={() => setPricingTab('organization')}
+                className={`flex-1 text-[13px] font-semibold py-2 rounded-full transition-all ${
+                  pricingTab === 'organization'
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Organization
+              </button>
+            </div>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 max-w-[980px] mx-auto items-start">
-            {plans.map((plan) => (
+            {(pricingTab === 'individual' ? individualPlans : orgPlans).map((plan) => (
               <div 
                 key={plan.name}
                 className={`relative bg-surface-container border rounded-[18px] p-6 transition-all ${

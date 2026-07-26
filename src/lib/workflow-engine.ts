@@ -455,7 +455,10 @@ export async function processWorkflowExecution(executionId: string): Promise<voi
 
     try {
       // Execute the action with retry logic
-      const result = await executeActionWithRetry(step.actionType as ActionType, step.actionConfig ? JSON.parse(step.actionConfig) : {}, context, step.id);
+      const result = await executeActionWithRetry(step.actionType as ActionType, step.actionConfig ? JSON.parse(step.actionConfig) : {}, context, step.id).catch((err: any) => {
+        if (err?.isWait) throw err;
+        throw err;
+      });
 
       // Handle condition result
       if (step.actionType === 'condition') {
@@ -501,6 +504,15 @@ export async function processWorkflowExecution(executionId: string): Promise<voi
 
       currentStepIndex++;
     } catch (err: any) {
+      // Wait actions set the execution to 'waiting' themselves — just stop processing.
+      if (err?.isWait) {
+        await prisma.workflowStepExecution.update({
+          where: { id: stepExecution.id },
+          data: { status: 'waiting', completedAt: null },
+        });
+        return; // Cron will resume after resumeAt
+      }
+
       // Update step execution to failed
       await prisma.workflowStepExecution.update({
         where: { id: stepExecution.id },
@@ -733,23 +745,20 @@ async function actionWait(config: ActionConfig, context: WorkflowContext): Promi
 
   let waitMs: number;
   switch (unit) {
-    case 'minutes':
-      waitMs = duration * 60 * 1000;
-      break;
-    case 'hours':
-      waitMs = duration * 60 * 60 * 1000;
-      break;
-    case 'days':
-      waitMs = duration * 24 * 60 * 60 * 1000;
-      break;
-    default:
-      waitMs = duration * 60 * 60 * 1000;
+    case 'minutes': waitMs = duration * 60 * 1000; break;
+    case 'hours':   waitMs = duration * 60 * 60 * 1000; break;
+    case 'days':    waitMs = duration * 24 * 60 * 60 * 1000; break;
+    default:        waitMs = duration * 60 * 60 * 1000;
   }
 
-  // For now, we'll just wait (in production, this should be handled by a job queue)
-  await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 60000))); // Cap at 1 minute for safety
+  const resumeAt = new Date(Date.now() + waitMs);
+  await prisma.workflowExecution.update({
+    where: { id: context.executionId },
+    data: { status: 'waiting', pausedAt: new Date(), resumeAt },
+  });
 
-  return { waited: true, duration, unit };
+  // Signal the caller to stop processing — cron will resume after resumeAt.
+  throw Object.assign(new Error('__WAIT__'), { isWait: true, resumeAt });
 }
 
 async function actionCondition(config: ActionConfig, context: WorkflowContext): Promise<boolean> {

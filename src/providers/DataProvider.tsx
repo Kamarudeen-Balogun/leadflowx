@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { clientDataCache, CLIENT_CACHE_KEYS } from "@/lib/client-cache";
 
 interface Lead {
@@ -57,6 +57,7 @@ const DEFAULT_SETTINGS: Settings = {
 const BACKGROUND_REFRESH_INTERVAL = 120000;
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [leadsLoading, setLeadsLoading] = useState(true);
@@ -162,13 +163,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [invalidateLeads]);
 
   // Initial load - only once
+  const pathname = usePathname();
   useEffect(() => {
     if (!initialLoadDone.current) {
       initialLoadDone.current = true;
       refreshLeads();
       refreshSettings();
+
+      // Check onboarding status — redirect if not completed
+      const skipPaths = ['/onboarding', '/login', '/signup', '/c/', '/book/', '/api/'];
+      const shouldCheck = !skipPaths.some((p) => pathname.startsWith(p));
+      if (shouldCheck) {
+        fetch('/api/onboarding')
+          .then((r) => r.ok ? r.json() : null)
+          .then((data) => {
+            if (data && data.completed === false) {
+              router.replace('/onboarding');
+            }
+          })
+          .catch(() => {});
+      }
     }
-  }, [refreshLeads, refreshSettings]);
+  }, [refreshLeads, refreshSettings, pathname, router]);
 
   // Background refresh - silent updates
   useEffect(() => {
