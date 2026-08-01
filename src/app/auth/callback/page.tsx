@@ -79,18 +79,23 @@ export default function AuthCallbackPage() {
             // Cookie set may fail in some contexts
           }
 
-          // New users go straight to onboarding so the questionnaire appears
-          // immediately instead of flashing the dashboard then redirecting.
-          // For returning users, ask the server whether onboarding is done.
+          // Anyone who just verified (new email signup or new Google user) or
+          // hasn't finished onboarding gets the short welcome page first, which
+          // introduces the product and then leads into the onboarding flow.
+          // Fully-onboarded returning users go straight to the dashboard.
+          //
+          // Note: for email signups the DB record is created *before* this
+          // callback runs, so `isNewUser` is false — we rely on the onboarding
+          // status, not just isNewUser, to decide whether to show welcome.
           if (isNewUser) {
-            router.push('/onboarding');
+            router.push('/auth/welcome');
             return;
           }
 
           try {
             const onbRes = await fetch('/api/onboarding');
             const onb = onbRes.ok ? await onbRes.json() : null;
-            router.push(onb && onb.completed === false ? '/onboarding' : '/dashboard');
+            router.push(onb && onb.completed === false ? '/auth/welcome' : '/dashboard');
           } catch {
             router.push('/dashboard');
           }

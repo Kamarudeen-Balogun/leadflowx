@@ -34,9 +34,9 @@ export default function WelcomePage() {
         });
       }
       
-      // New users pick a business type first (non-blocking; skippable there).
-      // The onboarding page redirects existing profiles onward on its own.
-      router.push('/onboarding/business-type');
+      // Head into the short onboarding questionnaire, which then lands the
+      // user on their dashboard.
+      router.push('/onboarding');
       router.refresh();
     } catch (error) {
       console.error('Error navigating to dashboard:', error);
@@ -88,50 +88,35 @@ export default function WelcomePage() {
 
           {/* Logo */}
           <img src="/logo.svg" alt="LeadFlowX" className="w-12 h-12 mx-auto mb-4" />
-          
+
           <h1 className="text-3xl font-bold text-text-primary mb-2">
             Welcome to LeadFlowX! 🎉
           </h1>
           <p className="text-sm text-text-secondary mb-8">
-            Your email has been verified. Let&apos;s start converting leads!
+            You&apos;re in. LeadFlowX captures your leads, scores them with AI, and
+            follows up automatically — so the right ones never slip through.
           </p>
 
-          {/* Quick Start Card */}
+          {/* What you can do — short and punchy */}
           <div className="glass-card p-6 text-left mb-6">
-            <h2 className="text-sm font-semibold text-text-primary mb-4 flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary">rocket_launch</span>
-              Quick Start Guide
-            </h2>
-            
             <div className="space-y-3">
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors">
-                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <span className="text-xs font-bold text-primary">1</span>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-primary text-lg">bolt</span>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-text-primary">Connect your email</p>
-                  <p className="text-xs text-text-secondary">Add your SMTP or Gmail account</p>
-                </div>
+                <p className="text-sm text-text-primary">Capture leads from forms, QR codes & links</p>
               </div>
-              
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors">
-                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <span className="text-xs font-bold text-primary">2</span>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-secondary/15 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-secondary text-lg">smart_toy</span>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-text-primary">Import your leads</p>
-                  <p className="text-xs text-text-secondary">CSV, web form, or API integration</p>
-                </div>
+                <p className="text-sm text-text-primary">AI scores & prioritizes the ones worth your time</p>
               </div>
-              
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low hover:bg-surface-container transition-colors">
-                <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0 mt-0.5">
-                  <span className="text-xs font-bold text-primary">3</span>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-tertiary/15 flex items-center justify-center flex-shrink-0">
+                  <span className="material-symbols-outlined text-tertiary text-lg">send</span>
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-text-primary">Launch your first campaign</p>
-                  <p className="text-xs text-text-secondary">AI will handle the rest</p>
-                </div>
+                <p className="text-sm text-text-primary">Automated email follow-ups that book meetings</p>
               </div>
             </div>
           </div>

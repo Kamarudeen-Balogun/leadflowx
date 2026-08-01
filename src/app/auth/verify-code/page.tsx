@@ -284,14 +284,32 @@ function VerifyCodeContent() {
                 onClick={handleResend}
                 disabled={resendCooldown > 0}
                 className={`font-medium transition-colors ${
-                  resendCooldown > 0 
-                    ? 'text-text-secondary/50 cursor-not-allowed' 
+                  resendCooldown > 0
+                    ? 'text-text-secondary/50 cursor-not-allowed'
                     : 'text-primary hover:text-primary-light'
                 }`}
               >
                 {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
               </button>
             </div>
+
+            {/* For password reset we never confirm whether the email is
+                registered (to avoid leaking which accounts exist). This note
+                explains why a code may not arrive so the user isn't left
+                waiting on an email that was never sent. */}
+            {type === 'password_reset' && (
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-surface-container-low text-xs text-text-secondary">
+                <span className="material-symbols-outlined text-sm text-text-secondary/70 mt-0.5">info</span>
+                <span>
+                  If no code arrives in a few minutes, this email may not be
+                  registered yet.{' '}
+                  <Link href="/auth/signup" className="text-primary hover:text-primary-light font-medium">
+                    Create an account
+                  </Link>{' '}
+                  instead.
+                </span>
+              </div>
+            )}
           </div>
 
           <p className="text-center text-xs text-text-secondary/60 mt-6">

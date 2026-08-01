@@ -56,3 +56,16 @@ export async function POST(request: NextRequest) {
 
   return response;
 }
+
+/**
+ * Clear the app session cookie. Used when a stale session must be discarded
+ * client-side (e.g. before signing up a new account) or on logout.
+ */
+export async function DELETE() {
+  const response = NextResponse.json({ success: true });
+  response.headers.set(
+    'Set-Cookie',
+    `lfx_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+  );
+  return response;
+}

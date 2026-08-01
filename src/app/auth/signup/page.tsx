@@ -60,6 +60,19 @@ export default function SignupPage() {
 
     setLoading(true);
 
+    // Clear any stale browser session before creating the new account. Without
+    // this, a previously logged-in account left in localStorage (e.g. the user
+    // logged out without clearing cache, or another tab restored it) is still
+    // "valid" and the app bounces to that old account's dashboard instead of
+    // showing the verification-code page for the account being created.
+    try {
+      const supabase = createClient();
+      await supabase.auth.signOut();
+      await fetch('/api/auth/set-session', { method: 'DELETE' }).catch(() => {});
+    } catch {
+      // Best-effort — continue with signup regardless.
+    }
+
     // Create user via our API (uses service role to bypass Supabase email confirmation)
     const res = await fetch('/api/auth/signup', {
       method: 'POST',

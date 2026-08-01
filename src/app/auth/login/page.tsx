@@ -16,6 +16,10 @@ export default function LoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [dark, setDark] = useState(true);
+  // When a login fails because the email isn't confirmed yet, we surface a
+  // "resend verification" path so the user can finish their signup.
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     // Sync with the theme already set by the blocking script
@@ -32,13 +36,21 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNeedsVerification(false);
     setLoading(true);
 
     const supabase = createClient();
     const { error, data } = await supabase.auth.signInWithPassword({ email, password });
 
     if (error) {
-      setError(error.message);
+      // Supabase returns "Email not confirmed" for accounts that signed up but
+      // never verified. Offer a resend path instead of a dead-end error.
+      if (/not confirmed|not verified|confirm your email/i.test(error.message)) {
+        setNeedsVerification(true);
+        setError('Your email isn\'t verified yet. Resend the code to finish signing up.');
+      } else {
+        setError(error.message);
+      }
       setLoading(false);
     } else if (data.user) {
       // Set the app session cookie so getAuthContext() works
@@ -68,10 +80,31 @@ export default function LoginPage() {
     }
   };
 
+  const handleResendVerification = async () => {
+    if (!email) {
+      setError('Enter your email above first, then resend.');
+      return;
+    }
+    setResending(true);
+    setError('');
+    try {
+      await fetch('/api/auth/send-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      // Take the user to the code entry page to complete verification.
+      router.push(`/auth/verify-code?email=${encodeURIComponent(email)}&type=signup`);
+    } catch {
+      setError('Failed to resend the verification code. Please try again.');
+      setResending(false);
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setError('');
     setGoogleLoading(true);
-    
+
     try {
       const res = await fetch('/api/auth/google/signin');
       if (!res.ok) throw new Error('Failed to get auth URL');
@@ -111,6 +144,26 @@ export default function LoginPage() {
           {error && (
             <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm">
               {error}
+              {needsVerification && (
+                <button
+                  type="button"
+                  onClick={handleResendVerification}
+                  disabled={resending}
+                  className="mt-2 w-full py-2 rounded-lg bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {resending ? (
+                    <>
+                      <span className="material-symbols-outlined text-base animate-spin">progress_activity</span>
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-base">mark_email_read</span>
+                      Resend verification code
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
 
