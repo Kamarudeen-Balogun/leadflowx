@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useState, useEffect, useRef } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { ShimmerStat } from "@/components/ui/ShimmerCard";
 import { useData } from "@/providers/DataProvider";
+import { OnboardingNextSteps } from "@/components/dashboard/OnboardingNextSteps";
 
 // Dynamic import with loading placeholder for the heavy chart component
 const AdvancedChart = dynamic(
@@ -21,6 +23,29 @@ const AdvancedChart = dynamic(
 
 function formatSource(source: string): string {
   return source.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+const TIMEFRAME_STORAGE_KEY = "leadflow:dashboard-timeframe";
+const VALID_TIMEFRAMES = [7, 14, 30, 60, 90] as const;
+type Timeframe = (typeof VALID_TIMEFRAMES)[number];
+
+const TIMEFRAME_LABELS: Record<Timeframe, string> = {
+  7: "Last 7 days",
+  14: "Last 14 days",
+  30: "Last 30 days",
+  60: "Last 60 days",
+  90: "Last 90 days",
+};
+
+function readStoredTimeframe(): Timeframe {
+  if (typeof window === "undefined") return 7;
+  try {
+    const raw = Number(localStorage.getItem(TIMEFRAME_STORAGE_KEY));
+    if (VALID_TIMEFRAMES.includes(raw as Timeframe)) return raw as Timeframe;
+  } catch {
+    /* localStorage unavailable — fall through to default */
+  }
+  return 7;
 }
 
 function formatStage(stage: string): string {
@@ -51,9 +76,44 @@ function calculateSourceStats(leads: any[]) {
 export default function DashboardPage() {
   const { leads, settings, loading } = useData();
 
+  // Timeframe is shared with the chart below: the KPI cards always cover the
+  // same window the user has selected on the graph (7/14/30/60/90 days).
+  // Initialize to 7 for a stable server/client first render, then hydrate the
+  // user's remembered choice from localStorage after mount.
+  const [timeframe, setTimeframe] = useState<Timeframe>(7);
+
+  useEffect(() => {
+    setTimeframe(readStoredTimeframe());
+  }, []);
+
+  // Persist the choice so it's remembered across reloads and navigation.
+  const changeTimeframe = (val: Timeframe) => {
+    setTimeframe(val);
+    try {
+      localStorage.setItem(TIMEFRAME_STORAGE_KEY, String(val));
+    } catch {
+      /* ignore — persistence is best-effort */
+    }
+  };
+
+  // Timeframe dropdown in the header — lets the user change the window from the
+  // top of the page too, staying in sync with the graph selector.
+  const [tfOpen, setTfOpen] = useState(false);
+  const tfRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!tfOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (tfRef.current && !tfRef.current.contains(e.target as Node)) setTfOpen(false);
+    };
+    document.addEventListener("mousedown", onClick);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, [tfOpen]);
+
   const now = new Date();
-  const currentPeriodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const previousPeriodStart = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+  const windowMs = timeframe * 24 * 60 * 60 * 1000;
+  const currentPeriodStart = new Date(now.getTime() - windowMs);
+  const previousPeriodStart = new Date(now.getTime() - 2 * windowMs);
 
   const currentPeriodLeads = leads.filter((l: any) => new Date(l.createdAt) >= currentPeriodStart);
   const previousPeriodLeads = leads.filter((l: any) => {
@@ -86,6 +146,8 @@ export default function DashboardPage() {
 
   const tableLeads = leads.slice(0, 10);
 
+  const rangeLabel = TIMEFRAME_LABELS[timeframe];
+
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto space-y-6 animate-fade-in">
@@ -114,9 +176,49 @@ export default function DashboardPage() {
           <h1 className="text-base sm:text-headline-xl font-bold tracking-tight">Command Dashboard</h1>
           <p className="text-text-secondary text-[11px] sm:text-sm mt-0.5 sm:mt-1">Autonomous lead intelligence overview</p>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-text-secondary">
-          <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
-          LIVE
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="relative" ref={tfRef}>
+            <button
+              onClick={() => setTfOpen((o) => !o)}
+              aria-haspopup="listbox"
+              aria-expanded={tfOpen}
+              className="flex items-center gap-1 text-[10px] sm:text-xs text-text-secondary hover:text-text-primary font-medium px-2 py-1 rounded-full bg-surface-container border border-border-subtle hover:border-primary/30 transition-colors"
+            >
+              <span className="material-symbols-outlined text-sm">calendar_today</span>
+              {rangeLabel}
+              <span className={`material-symbols-outlined text-sm transition-transform ${tfOpen ? "rotate-180" : ""}`}>expand_more</span>
+            </button>
+            {tfOpen && (
+              <div
+                role="listbox"
+                className="absolute right-0 mt-1 w-36 z-20 rounded-xl border border-border-subtle bg-surface-container shadow-xl overflow-hidden animate-fade-in"
+              >
+                {VALID_TIMEFRAMES.map((tf) => (
+                  <button
+                    key={tf}
+                    role="option"
+                    aria-selected={timeframe === tf}
+                    onClick={() => {
+                      changeTimeframe(tf);
+                      setTfOpen(false);
+                    }}
+                    className={`flex items-center justify-between w-full px-3 py-2 text-xs text-left transition-colors ${
+                      timeframe === tf
+                        ? "bg-primary/10 text-primary font-semibold"
+                        : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
+                    }`}
+                  >
+                    {TIMEFRAME_LABELS[tf]}
+                    {timeframe === tf && <span className="material-symbols-outlined text-sm">check</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-xs text-text-secondary">
+            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-tertiary animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
+            LIVE
+          </div>
         </div>
       </div>
 
@@ -138,6 +240,8 @@ export default function DashboardPage() {
         ))}
       </div>
 
+      <OnboardingNextSteps />
+
       {leads.length === 0 && (
         <GlassCard className="flex flex-col items-center justify-center py-16 text-center">
           <span className="material-symbols-outlined text-6xl text-text-secondary mb-4">inbox</span>
@@ -153,7 +257,7 @@ export default function DashboardPage() {
               <div className="flex items-center justify-between mb-2">
                 <h2 className="text-sm sm:text-headline-md font-semibold">Lead Flow</h2>
               </div>
-              <AdvancedChart leads={leads} highIntentThreshold={settings.highIntentThreshold} />
+              <AdvancedChart leads={leads} timeframe={timeframe} onTimeframeChange={changeTimeframe} highIntentThreshold={settings.highIntentThreshold} />
             </GlassCard>
             <GlassCard className="overflow-hidden flex flex-col">
               <h2 className="text-sm sm:text-headline-md font-semibold mb-2 sm:mb-4 shrink-0">Lead Sources</h2>

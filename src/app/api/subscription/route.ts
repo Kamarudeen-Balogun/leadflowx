@@ -1,50 +1,82 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import { getPlanLimits } from "@/lib/plan-limits";
 
-// Returns the current user's plan/trial/role for the subscription settings page.
 export async function GET() {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { plan: true, trialEndsAt: true, accountType: true },
+    select: {
+      plan: true,
+      trialEndsAt: true,
+      accountType: true,
+      maxLeads: true,
+      maxEmailAccounts: true,
+      maxSubAccounts: true,
+    },
   });
 
   return NextResponse.json({
     plan: org?.plan ?? "free",
     trialEndsAt: org?.trialEndsAt ?? null,
     accountType: org?.accountType ?? "organization",
+    maxLeads: org?.maxLeads ?? 50,
+    maxEmailAccounts: org?.maxEmailAccounts ?? 1,
+    maxSubAccounts: org?.maxSubAccounts ?? 0,
     isAdmin: auth.userRole === "admin",
   });
 }
 
-// PATCH — upgrade account type (individual → organization)
 export async function PATCH(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await request.json().catch(() => ({}));
-  const { accountType } = body;
-
-  if (accountType !== "organization") {
-    return NextResponse.json({ error: "Can only upgrade to organization" }, { status: 400 });
+  if (auth.userRole !== "owner") {
+    return NextResponse.json({ error: "Only the account owner can change the plan" }, { status: 403 });
   }
+
+  const body = await request.json().catch(() => ({}));
+  const { accountType, plan } = body;
 
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { accountType: true },
+    select: { accountType: true, plan: true },
   });
+  if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
 
-  if (org?.accountType === "organization") {
-    return NextResponse.json({ error: "Already an organization account" }, { status: 400 });
+  const newAccountType = accountType || org.accountType;
+  const newPlan = plan || org.plan;
+
+  if (!["individual", "organization"].includes(newAccountType)) {
+    return NextResponse.json({ error: "Invalid account type" }, { status: 400 });
   }
+  if (!["free", "monthly", "yearly"].includes(newPlan)) {
+    return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
+  }
+
+  const limits = getPlanLimits(newPlan, newAccountType);
 
   await prisma.organization.update({
     where: { id: auth.organizationId },
-    data: { accountType: "organization" },
+    data: {
+      accountType: newAccountType,
+      plan: newPlan,
+      maxLeads: limits.maxLeads,
+      maxEmailAccounts: limits.maxEmailAccounts,
+      maxSubAccounts: limits.maxSubAccounts,
+      ...(newPlan !== "free" && !org.plan ? {} : {}),
+    },
   });
 
-  return NextResponse.json({ success: true, accountType: "organization" });
+  return NextResponse.json({
+    success: true,
+    accountType: newAccountType,
+    plan: newPlan,
+    maxLeads: limits.maxLeads,
+    maxEmailAccounts: limits.maxEmailAccounts,
+    maxSubAccounts: limits.maxSubAccounts,
+  });
 }

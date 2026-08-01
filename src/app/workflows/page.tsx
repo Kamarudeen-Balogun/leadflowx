@@ -82,6 +82,8 @@ export default function WorkflowsPage() {
   // Optional business-type category, e.g. arriving from onboarding
   // (/workflows?category=restaurant). Pre-filters + opens the template gallery.
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
+  const [creatingFromTemplate, setCreatingFromTemplate] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -165,6 +167,7 @@ export default function WorkflowsPage() {
   };
 
   const handleCreateFromTemplate = async (templateId: string) => {
+    setCreatingFromTemplate(true);
     try {
       const res = await fetch("/api/workflows", {
         method: "POST",
@@ -177,6 +180,7 @@ export default function WorkflowsPage() {
       const newWorkflow = await res.json();
       setWorkflows((prev) => [newWorkflow, ...prev]);
       setShowTemplates(false);
+      setSelectedTemplate(null);
 
       setToast({
         message: "Workflow created from template",
@@ -185,6 +189,8 @@ export default function WorkflowsPage() {
       });
     } catch (err) {
       setToast({ message: "Failed to create workflow", icon: "error", variant: "ai" });
+    } finally {
+      setCreatingFromTemplate(false);
     }
   };
 
@@ -373,18 +379,18 @@ export default function WorkflowsPage() {
 
       {/* Templates Modal */}
       {showTemplates && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowTemplates(false)}>
-          <GlassCard className="w-full max-w-3xl max-h-[80vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-6">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => { setShowTemplates(false); setSelectedTemplate(null); }}>
+          <GlassCard className="w-full max-w-3xl max-h-[80vh] overflow-auto flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-2">
               <div>
                 <h2 className="text-xl font-bold">Create Workflow</h2>
                 <p className="text-sm text-text-secondary">
                   {categoryFilter && templates.some((t) => t.category === categoryFilter)
                     ? "Templates matched to your business type"
-                    : "Choose a template to get started"}
+                    : "Pick a template, then click Use Template to start"}
                 </p>
               </div>
-              <button onClick={() => setShowTemplates(false)} className="text-text-secondary hover:text-text-primary">
+              <button onClick={() => { setShowTemplates(false); setSelectedTemplate(null); }} className="text-text-secondary hover:text-text-primary">
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
@@ -392,42 +398,75 @@ export default function WorkflowsPage() {
             {categoryFilter && templates.some((t) => t.category === categoryFilter) && (
               <button
                 onClick={() => setCategoryFilter(null)}
-                className="mb-4 inline-flex items-center gap-1 text-xs text-primary hover:text-primary-light transition-colors"
+                className="mb-4 inline-flex items-center gap-1 text-xs text-primary hover:text-primary-light transition-colors self-start"
               >
                 <span className="material-symbols-outlined text-sm">filter_alt_off</span>
                 Show all templates
               </button>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               {/* Filter to the business-type category when it has matches; otherwise
                   fall back to showing everything so the gallery is never empty. */}
               {(categoryFilter && templates.some((t) => t.category === categoryFilter)
                 ? templates.filter((t) => t.category === categoryFilter)
                 : templates
-              ).map((template) => (
-                <GlassCard
-                  key={template.id}
-                  className="cursor-pointer hover:border-secondary/30 transition-colors"
-                  onClick={() => handleCreateFromTemplate(template.id)}
+              ).map((template) => {
+                const isSelected = selectedTemplate === template.id;
+                return (
+                  <GlassCard
+                    key={template.id}
+                    className={`cursor-pointer transition-all ${
+                      isSelected
+                        ? "border-primary bg-primary/10 ring-1 ring-primary"
+                        : "hover:border-secondary/30"
+                    }`}
+                    onClick={() => setSelectedTemplate(isSelected ? null : template.id)}
+                  >
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isSelected ? "bg-primary/20" : "bg-secondary/15"}`}>
+                        <span className={`material-symbols-outlined ${isSelected ? "text-primary" : "text-secondary-light"}`}>
+                          {isSelected ? "check_circle" : "description"}
+                        </span>
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold">{template.name}</h3>
+                        <span className="text-xs text-text-secondary">{template.stepCount} steps</span>
+                      </div>
+                    </div>
+                    <p className="text-sm text-text-secondary">{template.description}</p>
+                    <div className="mt-3">
+                      <span className="text-xs bg-primary/15 text-primary px-2 py-1 rounded-full capitalize">
+                        {template.category}
+                      </span>
+                    </div>
+                  </GlassCard>
+                );
+              })}
+            </div>
+
+            {/* Footer with Use Template action */}
+            <div className="flex items-center justify-between gap-3 mt-6 pt-4 border-t border-border-subtle sticky bottom-0 bg-surface-container/80 backdrop-blur">
+              <p className="text-xs text-text-secondary">
+                {selectedTemplate ? "Ready to create your workflow" : "Select a template above to continue"}
+              </p>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" onClick={() => { setShowTemplates(false); setSelectedTemplate(null); }}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!selectedTemplate || creatingFromTemplate}
+                  onClick={() => selectedTemplate && handleCreateFromTemplate(selectedTemplate)}
                 >
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 rounded-xl bg-secondary/15 flex items-center justify-center">
-                      <span className="material-symbols-outlined text-secondary-light">description</span>
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">{template.name}</h3>
-                      <span className="text-xs text-text-secondary">{template.stepCount} steps</span>
-                    </div>
-                  </div>
-                  <p className="text-sm text-text-secondary">{template.description}</p>
-                  <div className="mt-3">
-                    <span className="text-xs bg-primary/15 text-primary px-2 py-1 rounded-full capitalize">
-                      {template.category}
-                    </span>
-                  </div>
-                </GlassCard>
-              ))}
+                  {creatingFromTemplate ? (
+                    <><span className="material-symbols-outlined text-sm animate-spin">progress_activity</span> Creating...</>
+                  ) : (
+                    <><span className="material-symbols-outlined text-sm">add</span> Use Template</>
+                  )}
+                </Button>
+              </div>
             </div>
           </GlassCard>
         </div>

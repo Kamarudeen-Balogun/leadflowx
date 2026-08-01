@@ -51,7 +51,16 @@ export default function LoginPage() {
       } catch {
         // Cookie set may fail in some contexts, continue anyway
       }
-      router.push('/dashboard');
+      // Route to onboarding if it hasn't been completed yet, otherwise the
+      // dashboard. Doing this here avoids the dashboard flashing first and then
+      // the client-side DataProvider check bouncing the user to /onboarding.
+      try {
+        const onbRes = await fetch('/api/onboarding');
+        const onb = onbRes.ok ? await onbRes.json() : null;
+        router.push(onb && onb.completed === false ? '/onboarding' : '/dashboard');
+      } catch {
+        router.push('/dashboard');
+      }
       router.refresh();
     } else {
       setError('Login failed — no user returned');

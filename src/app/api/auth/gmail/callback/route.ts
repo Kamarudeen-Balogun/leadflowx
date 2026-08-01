@@ -44,6 +44,22 @@ export async function GET(request: NextRequest) {
         },
       });
     } else {
+      // Enforce plan email account limit
+      const org = await prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { maxEmailAccounts: true },
+      });
+      if (org) {
+        const accountCount = await prisma.emailAccount.count({
+          where: { organizationId },
+        });
+        if (accountCount >= org.maxEmailAccounts) {
+          return NextResponse.redirect(
+            new URL('/email-setup?error=Email+account+limit+reached.+Upgrade+your+plan+for+more.', request.url)
+          );
+        }
+      }
+
       // Create new account
       await prisma.emailAccount.create({
         data: {

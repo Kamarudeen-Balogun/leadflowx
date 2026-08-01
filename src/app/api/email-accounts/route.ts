@@ -35,6 +35,23 @@ export async function POST(request: NextRequest) {
   const existing = await prisma.emailAccount.findFirst({ where: { email, organizationId: auth.organizationId } });
   if (existing) return NextResponse.json({ error: "Email account already exists" }, { status: 409 });
 
+  // Enforce plan email account limit
+  const org = await prisma.organization.findUnique({
+    where: { id: auth.organizationId },
+    select: { maxEmailAccounts: true },
+  });
+  if (org) {
+    const accountCount = await prisma.emailAccount.count({
+      where: { organizationId: auth.organizationId },
+    });
+    if (accountCount >= org.maxEmailAccounts) {
+      return NextResponse.json(
+        { error: `Email account limit reached (${org.maxEmailAccounts}). Upgrade your plan for more.` },
+        { status: 403 },
+      );
+    }
+  }
+
   // Encrypt password before storing (strip spaces from app passwords)
   const encryptedPass = encrypt(smtpPass.replace(/\s+/g, ''));
 

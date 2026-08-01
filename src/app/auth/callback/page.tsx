@@ -38,8 +38,11 @@ export default function AuthCallbackPage() {
           const checkRes = await fetch(`/api/auth/check-user?userId=${session.user.id}`);
           const { exists } = await checkRes.json();
 
+          let isNewUser = false;
+
           if (!exists) {
             // New user — create organization and user record
+            isNewUser = true;
             setStatus('Creating your workspace...');
 
             const name = session.user.user_metadata?.full_name ||
@@ -76,7 +79,21 @@ export default function AuthCallbackPage() {
             // Cookie set may fail in some contexts
           }
 
-          router.push('/dashboard');
+          // New users go straight to onboarding so the questionnaire appears
+          // immediately instead of flashing the dashboard then redirecting.
+          // For returning users, ask the server whether onboarding is done.
+          if (isNewUser) {
+            router.push('/onboarding');
+            return;
+          }
+
+          try {
+            const onbRes = await fetch('/api/onboarding');
+            const onb = onbRes.ok ? await onbRes.json() : null;
+            router.push(onb && onb.completed === false ? '/onboarding' : '/dashboard');
+          } catch {
+            router.push('/dashboard');
+          }
         } catch (err) {
           setError('Something went wrong. Please try again.');
         }

@@ -79,28 +79,20 @@ export async function POST(request: NextRequest) {
         });
 
         if (!magicLinkError && magicLinkData?.properties?.action_link) {
-          // The magic link from Supabase contains the production URL
-          // We need to replace it with the local URL for development
-          let magicLink = magicLinkData.properties.action_link;
-          
-          // Extract just the path and hash from the magic link
-          try {
-            const magicUrl = new URL(magicLink);
-            const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-            
-            // If the magic link points to Supabase, redirect to our callback instead
-            if (magicUrl.origin === supabaseUrl) {
-              // The magic link has the tokens in the hash, keep those
-              // but redirect to our local callback
-              magicLink = `${appUrl}/auth/callback${magicUrl.hash}`;
-            }
-          } catch {
-            // If URL parsing fails, use the original link
-          }
-          
+          // Use Supabase's action_link verbatim. It points at Supabase's
+          // /auth/v1/verify?token=...&redirect_to=<appUrl>/auth/callback
+          // endpoint: visiting it verifies the token server-side and then
+          // redirects to our callback WITH the session tokens in the URL hash.
+          //
+          // Do NOT rewrite this URL. The action_link carries its token in the
+          // query string and has no hash, so the previous approach of grabbing
+          // `.hash` produced a tokenless /auth/callback link — the callback then
+          // never saw a session, timed out after 10s, and bounced to /login.
+          const magicLink = magicLinkData.properties.action_link;
+
           // Return the magic link for the client to use
-          return NextResponse.json({ 
-            success: true, 
+          return NextResponse.json({
+            success: true,
             verified: true,
             magicLink,
           });

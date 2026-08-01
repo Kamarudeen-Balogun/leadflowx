@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   AreaChart,
   Area,
@@ -214,8 +214,21 @@ function CustomTooltip({
 }
 
 // Main Chart Component - Area Chart with Recharts
-export function AdvancedChart({ leads, timeframe: initialTimeframe = 7, highIntentThreshold = 80 }: { leads: Lead[]; timeframe?: 7 | 14 | 30 | 60 | 90; highIntentThreshold?: number }) {
+export function AdvancedChart({ leads, timeframe: initialTimeframe = 7, highIntentThreshold = 80, onTimeframeChange }: { leads: Lead[]; timeframe?: 7 | 14 | 30 | 60 | 90; highIntentThreshold?: number; onTimeframeChange?: (val: 7 | 14 | 30 | 60 | 90) => void }) {
   const [timeframe, setTimeframe] = useState<7 | 14 | 30 | 60 | 90>(initialTimeframe);
+
+  // If the parent controls/updates the timeframe (e.g. hydrating a remembered
+  // choice from localStorage after mount), keep the chart's window in sync.
+  useEffect(() => {
+    setTimeframe(initialTimeframe);
+  }, [initialTimeframe]);
+
+  // Keep an external listener (e.g. the dashboard KPI cards) in sync with the
+  // selected window so they cover the same range as the chart.
+  const handleTimeframeChange = (val: 7 | 14 | 30 | 60 | 90) => {
+    setTimeframe(val);
+    onTimeframeChange?.(val);
+  };
 
   // Data series configuration - ordered by typical volume (largest first for background rendering)
   // By default, only show Leads and High Intent
@@ -318,7 +331,7 @@ export function AdvancedChart({ leads, timeframe: initialTimeframe = 7, highInte
             />
           ))}
         </div>
-        <TimeframeSelector value={timeframe} onChange={setTimeframe} />
+        <TimeframeSelector value={timeframe} onChange={handleTimeframeChange} />
       </div>
 
       {/* Area Chart */}

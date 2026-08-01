@@ -300,6 +300,31 @@ export async function ingestLead(
 
   const prismaSource = mapToPrismaSource(sourceId);
 
+  // ── Enforce plan lead limit ──────────────────────────────────────────────
+  const org = await prisma.organization.findUnique({
+    where: { id: orgId! },
+    select: { maxLeads: true },
+  });
+  if (org) {
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    currentMonth.setHours(0, 0, 0, 0);
+    const leadCount = await prisma.lead.count({
+      where: {
+        organizationId: orgId!,
+        createdAt: { gte: currentMonth },
+      },
+    });
+    if (leadCount >= org.maxLeads) {
+      return {
+        ok: false,
+        status: "error",
+        error: `Monthly lead limit reached (${org.maxLeads}). Upgrade your plan for more.`,
+        httpStatus: 403,
+      };
+    }
+  }
+
   const lead = await prisma.lead.create({
     data: {
       name, email, phone, title, company, location, linkedin,

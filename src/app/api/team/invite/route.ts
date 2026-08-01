@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { sendEmail } from "@/lib/email-sender";
+import { sendEmail as sendTransactionalEmail } from "@/lib/email-service";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -96,7 +97,17 @@ export async function POST(request: NextRequest) {
   const acceptUrl = `${SITE_URL}/api/team/invite/${invite.token}/accept`;
   const orgName = org?.name || "a team";
 
-  // Try to send via connected email account, fall back to just recording it
+  const inviteHtml = `
+    <h2>You've been invited!</h2>
+    <p>${auth.userName || "A team member"} invited you to join <strong>${orgName}</strong> on LeadFlowX as a <strong>${role}</strong>.</p>
+    <p><a href="${acceptUrl}" style="display:inline-block;padding:12px 24px;background:#3B82F6;color:white;text-decoration:none;border-radius:8px;font-weight:bold;">Accept Invite</a></p>
+    <p style="color:#888;font-size:12px;">This invite expires in 7 days. If you didn't expect this, you can ignore it.</p>
+  `;
+  const inviteSubject = `You're invited to join ${orgName} on LeadFlowX`;
+
+  let emailSent = false;
+
+  // Try sending via org's connected email account first
   try {
     const emailAccount = await prisma.emailAccount.findFirst({
       where: { organizationId: auth.organizationId, isActive: true },
@@ -105,20 +116,36 @@ export async function POST(request: NextRequest) {
       await sendEmail({
         accountId: emailAccount.id,
         to: email,
-        subject: `You're invited to join ${orgName} on LeadFlowX`,
-        html: `
-          <h2>You've been invited!</h2>
-          <p>${auth.userName || "A team member"} invited you to join <strong>${orgName}</strong> on LeadFlowX as a <strong>${role}</strong>.</p>
-          <p><a href="${acceptUrl}" style="display:inline-block;padding:12px 24px;background:#3B82F6;color:white;text-decoration:none;border-radius:8px;font-weight:bold;">Accept Invite</a></p>
-          <p style="color:#888;font-size:12px;">This invite expires in 7 days. If you didn't expect this, you can ignore it.</p>
-        `,
+        subject: inviteSubject,
+        html: inviteHtml,
+        organizationId: auth.organizationId,
       });
+      emailSent = true;
     }
   } catch (err) {
-    console.error("[Team] Failed to send invite email:", err);
+    console.error("[Team] Failed to send invite via org email:", err);
   }
 
-  return NextResponse.json({ success: true, invite: { id: invite.id, email, role, expiresAt } }, { status: 201 });
+  // Fall back to platform transactional email (Resend)
+  if (!emailSent) {
+    try {
+      const result = await sendTransactionalEmail({
+        to: email,
+        subject: inviteSubject,
+        html: inviteHtml,
+      });
+      emailSent = result.success;
+    } catch (err) {
+      console.error("[Team] Failed to send invite via Resend:", err);
+    }
+  }
+
+  return NextResponse.json({
+    success: true,
+    emailSent,
+    invite: { id: invite.id, email, role, expiresAt },
+    ...(!emailSent ? { warning: "Invite saved but email could not be sent. Share the invite link manually." } : {}),
+  }, { status: 201 });
 }
 
 /**

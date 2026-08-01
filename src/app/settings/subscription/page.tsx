@@ -116,6 +116,7 @@ export default function SubscriptionPage() {
   const [creditsNeeded, setCreditsNeeded] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adResultModal, setAdResultModal] = useState<{ success: boolean; message: string } | null>(null);
+  const [changingPlan, setChangingPlan] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -459,9 +460,27 @@ export default function SubscriptionPage() {
               <Button
                 variant={plan.highlight ? 'primary' : 'secondary'}
                 className="w-full justify-center"
-                disabled={isCurrent}
+                disabled={isCurrent || changingPlan === plan.plan}
+                onClick={async () => {
+                  if (isCurrent) return;
+                  setChangingPlan(plan.plan);
+                  try {
+                    const res = await fetch('/api/subscription', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ plan: plan.plan }),
+                    });
+                    if (res.ok) {
+                      setCurrentPlan(plan.plan);
+                    }
+                  } catch {} finally {
+                    setChangingPlan(null);
+                  }
+                }}
               >
-                {isCurrent ? 'Current Plan' : plan.plan === 'free' ? 'Downgrade' : 'Upgrade'}
+                {changingPlan === plan.plan ? (
+                  <><span className="material-symbols-outlined text-sm animate-spin">progress_activity</span> Updating...</>
+                ) : isCurrent ? 'Current Plan' : plan.plan === 'free' ? 'Downgrade' : 'Upgrade'}
               </Button>
             </GlassCard>
           );

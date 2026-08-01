@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { invalidateSettingsCache } from "@/lib/settings-cache";
 import { TEMPLATE_CATEGORIES } from "@/lib/workflow-templates-ai";
+import { getPlanLimits } from "@/lib/plan-limits";
+import {
+  getWorkflowTemplatesByCategory,
+  createWorkflowFromTemplate,
+} from "@/lib/workflow-engine";
 
 const VALID_BUSINESS_TYPES = new Set(TEMPLATE_CATEGORIES.map((c) => c.key));
 const VALID_ACCOUNT_TYPES = new Set(["individual", "organization"]);
@@ -52,6 +57,16 @@ export async function POST(request: NextRequest) {
     : [];
   const teamSize = typeof body.teamSize === "string" ? body.teamSize.slice(0, 20) : null;
 
+  // Load the org's current plan so we can recompute per-account-type limits.
+  // Onboarding is where a user first declares individual vs organization, and
+  // the two have different leads / email-account / sub-account caps for the
+  // same plan tier — so the limits must be recomputed here, not left stale.
+  const currentOrg = await prisma.organization.findUnique({
+    where: { id: auth.organizationId },
+    select: { plan: true },
+  });
+  const limits = getPlanLimits(currentOrg?.plan || "free", accountType);
+
   // Update organization
   await prisma.organization.update({
     where: { id: auth.organizationId },
@@ -60,6 +75,9 @@ export async function POST(request: NextRequest) {
       useCases: JSON.stringify(useCases),
       teamSize,
       onboardingCompleted: true,
+      maxLeads: limits.maxLeads,
+      maxEmailAccounts: limits.maxEmailAccounts,
+      maxSubAccounts: limits.maxSubAccounts,
     },
   });
 
@@ -91,5 +109,33 @@ export async function POST(request: NextRequest) {
   });
   invalidateSettingsCache(auth.organizationId);
 
-  return NextResponse.json({ success: true });
+  // Auto-seed a starter workflow that matches the chosen business type, so
+  // onboarding produces something tangible instead of just saving preferences.
+  // We only seed when the org has no workflows yet (first onboarding) and the
+  // business type maps to a real template category ("general" has no
+  // category-specific templates in the engine, so it is skipped).
+  let seededWorkflow: { id: string; name: string } | null = null;
+  try {
+    if (businessType !== "general") {
+      const existingCount = await prisma.workflow.count({
+        where: { organizationId: auth.organizationId },
+      });
+      if (existingCount === 0) {
+        const byCategory = getWorkflowTemplatesByCategory();
+        const templates = byCategory[businessType];
+        if (templates && templates.length > 0) {
+          const wf = await createWorkflowFromTemplate(
+            templates[0].key,
+            auth.organizationId
+          );
+          seededWorkflow = { id: wf.id, name: wf.name };
+        }
+      }
+    }
+  } catch (err) {
+    // Seeding is best-effort; never fail onboarding because of it.
+    console.error("[Onboarding] Failed to seed starter workflow:", err);
+  }
+
+  return NextResponse.json({ success: true, seededWorkflow });
 }

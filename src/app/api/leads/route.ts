@@ -237,6 +237,29 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // ── Enforce plan lead limit ───────────────────────────────────────────────
+  const org = await prisma.organization.findUnique({
+    where: { id: auth.organizationId },
+    select: { maxLeads: true },
+  });
+  if (org) {
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    currentMonth.setHours(0, 0, 0, 0);
+    const leadCount = await prisma.lead.count({
+      where: {
+        organizationId: auth.organizationId,
+        createdAt: { gte: currentMonth },
+      },
+    });
+    if (leadCount >= org.maxLeads) {
+      return NextResponse.json(
+        { error: `Monthly lead limit reached (${org.maxLeads}). Upgrade your plan for more.` },
+        { status: 403 },
+      );
+    }
+  }
+
   const lead = await prisma.lead.create({
     data: {
       name,
