@@ -214,7 +214,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [editConditionParentStep, setEditConditionParentStep] = useState<number>(1);
 
   // Saved email templates (Settings → Templates) available to prefill the composer
-  const [savedTemplates, setSavedTemplates] = useState<{ id: string; template_name: string; subject: string; body: string }[]>([]);
+  const [savedTemplates, setSavedTemplates] = useState<{ id: string; template_name: string; subject: string; body: string; style?: string }[]>([]);
 
   const fetchLead = useCallback(async () => {
     try {
@@ -283,6 +283,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     if (!tpl) return;
     setOutreachEditSubject(tpl.subject);
     setOutreachEditBody(tpl.body);
+    // Carry the template's saved style through to the send path so the email
+    // goes out in the style the author designed and previewed.
+    if (tpl.style) setSelectedStyle(tpl.style);
     setLead((prev) => (prev ? { ...prev, outreachSubject: tpl.subject, outreachBody: tpl.body } : prev));
     setOutreachSent(false);
     setToast({ message: `Loaded template "${tpl.template_name}"`, icon: "format_paint", variant: "success" });

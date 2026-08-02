@@ -27,6 +27,10 @@ export async function GET() {
     maxEmailAccounts: org?.maxEmailAccounts ?? 1,
     maxSubAccounts: org?.maxSubAccounts ?? 0,
     isAdmin: auth.userRole === "admin",
+    userRole: auth.userRole,
+    organizationId: auth.organizationId,
+    homeOrganizationId: auth.homeOrganizationId,
+    isHomeWorkspace: auth.organizationId === auth.homeOrganizationId,
   });
 }
 

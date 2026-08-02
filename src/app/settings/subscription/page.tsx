@@ -115,8 +115,13 @@ export default function SubscriptionPage() {
   const [showLowCreditsNotification, setShowLowCreditsNotification] = useState(false);
   const [creditsNeeded, setCreditsNeeded] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [userRole, setUserRole] = useState<string>('owner');
   const [adResultModal, setAdResultModal] = useState<{ success: boolean; message: string } | null>(null);
   const [changingPlan, setChangingPlan] = useState<string | null>(null);
+
+  // Only the account owner can change the plan (server enforces owner-only PATCH).
+  // Viewers/admins see the plans read-only rather than a button that would 403.
+  const canManageBilling = userRole === 'owner';
 
   useEffect(() => {
     const supabase = createClient();
@@ -136,6 +141,7 @@ export default function SubscriptionPage() {
             setTrialEndsAt(data.trialEndsAt || null);
             setAccountType(data.accountType || 'organization');
             setIsAdmin(data.isAdmin === true);
+            setUserRole(data.userRole || 'owner');
           }
           setLoading(false);
         })
@@ -415,24 +421,28 @@ export default function SubscriptionPage() {
                 Upgrade to an Organization account for team invites, roles, sub-accounts, and higher limits.
               </p>
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={async () => {
-                try {
-                  const res = await fetch('/api/subscription', {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ accountType: 'organization' }),
-                  });
-                  if (res.ok) {
-                    setAccountType('organization');
-                  }
-                } catch {}
-              }}
-            >
-              Upgrade
-            </Button>
+            {canManageBilling ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const res = await fetch('/api/subscription', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ accountType: 'organization' }),
+                    });
+                    if (res.ok) {
+                      setAccountType('organization');
+                    }
+                  } catch {}
+                }}
+              >
+                Upgrade
+              </Button>
+            ) : (
+              <span className="text-xs text-text-secondary shrink-0">Owner only</span>
+            )}
           </div>
         </GlassCard>
       )}
@@ -460,9 +470,9 @@ export default function SubscriptionPage() {
               <Button
                 variant={plan.highlight ? 'primary' : 'secondary'}
                 className="w-full justify-center"
-                disabled={isCurrent || changingPlan === plan.plan}
+                disabled={isCurrent || changingPlan === plan.plan || !canManageBilling}
                 onClick={async () => {
-                  if (isCurrent) return;
+                  if (isCurrent || !canManageBilling) return;
                   setChangingPlan(plan.plan);
                   try {
                     const res = await fetch('/api/subscription', {
@@ -480,7 +490,7 @@ export default function SubscriptionPage() {
               >
                 {changingPlan === plan.plan ? (
                   <><span className="material-symbols-outlined text-sm animate-spin">progress_activity</span> Updating...</>
-                ) : isCurrent ? 'Current Plan' : plan.plan === 'free' ? 'Downgrade' : 'Upgrade'}
+                ) : isCurrent ? 'Current Plan' : !canManageBilling ? 'Owner only' : plan.plan === 'free' ? 'Downgrade' : 'Upgrade'}
               </Button>
             </GlassCard>
           );
@@ -488,7 +498,9 @@ export default function SubscriptionPage() {
       </div>
 
       <p className="text-xs text-text-secondary text-center mt-6">
-        Payment processing coming soon. Contact us to upgrade manually.
+        {canManageBilling
+          ? 'Payment processing coming soon. Contact us to upgrade manually.'
+          : 'Only the account owner can change this workspace’s plan. Your personal workspace keeps its own subscription.'}
       </p>
     </div>
   );

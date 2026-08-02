@@ -30,6 +30,7 @@ export function ManageWidget({ token, accentColor }: { token: string; accentColo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState<"cancelled" | "rescheduled" | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   const viewerTz = useMemo(() => {
     try {
@@ -93,7 +94,7 @@ export function ManageWidget({ token, accentColor }: { token: string; accentColo
   }
 
   async function cancel() {
-    if (!confirm("Cancel this meeting? This can't be undone.")) return;
+    setConfirmingCancel(false);
     setBusy(true);
     setError("");
     try {
@@ -234,30 +235,59 @@ export function ManageWidget({ token, accentColor }: { token: string; accentColo
 
           {error && <p className="mt-3 text-center text-xs text-red-400">{error}</p>}
 
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            {canReschedule && (
+          {confirmingCancel ? (
+            <div className="mt-6 rounded-lg border border-red-500/40 bg-red-500/5 p-4">
+              <p className="lfx-capture-subtext text-center text-sm">
+                Cancel this meeting? This can&apos;t be undone.
+              </p>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmingCancel(false)}
+                  className="flex-1 rounded-lg border border-white/15 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90 disabled:opacity-50 lfx-capture-subtext"
+                >
+                  Keep meeting
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={cancel}
+                  className="flex-1 rounded-lg bg-red-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-600 disabled:opacity-50"
+                >
+                  {busy ? "Cancelling…" : "Yes, cancel"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              {canReschedule && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    setMode("reschedule");
+                  }}
+                  className="flex-1 rounded-lg py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  style={{ backgroundColor: accentColor }}
+                >
+                  Reschedule
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => {
                   setError("");
-                  setMode("reschedule");
+                  setConfirmingCancel(true);
                 }}
-                className="flex-1 rounded-lg py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-                style={{ backgroundColor: accentColor }}
+                className="flex-1 rounded-lg border border-red-500/40 py-2.5 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-50"
               >
-                Reschedule
+                Cancel meeting
               </button>
-            )}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={cancel}
-              className="flex-1 rounded-lg border border-red-500/40 py-2.5 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10 disabled:opacity-50"
-            >
-              Cancel meeting
-            </button>
-          </div>
+            </div>
+          )}
         </>
       )}
     </div>

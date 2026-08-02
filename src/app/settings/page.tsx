@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useMemo, Suspense } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
@@ -11,7 +11,8 @@ import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
-import { TEMPLATE_VARIABLES, EXAMPLE_TEMPLATE } from "@/lib/email-template";
+import { wrapEmailHTML } from "@/lib/email-styles";
+import { TEMPLATE_VARIABLES, EXAMPLE_TEMPLATE, renderTemplate, buildTemplateVars } from "@/lib/email-template";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
 import { LifecycleEmailManager } from "@/components/settings/LifecycleEmailManager";
 
@@ -969,6 +970,31 @@ function BrandingManager({ showToast }: { showToast: (msg: string, variant: "suc
 
 // ── Email Templates Manager Component ────────────────────────────────────────
 
+// Realistic sample data so the live preview shows a filled-in email rather than
+// raw {{tokens}}. Mirrors the token set in TEMPLATE_VARIABLES.
+const PREVIEW_SAMPLE = buildTemplateVars({
+  name: "Jordan Rivera",
+  email: "jordan@acme.io",
+  company: "Acme Industries",
+  title: "VP of Operations",
+  location: "Austin, TX",
+  industry: "Manufacturing",
+  senderName: "Alex Chen",
+  senderTitle: "Founder",
+  senderCompany: "LeadFlowX",
+});
+
+// Turn a plain-text (or lightly-HTML) body into the paragraph markup the send
+// path produces, so the preview matches what actually goes out.
+function bodyToHtml(body: string): string {
+  const trimmed = body.trim();
+  if (!trimmed) return "<p style='color:#9ca3af'>Your email body will appear here…</p>";
+  if (trimmed.includes("<p") || trimmed.includes("<table") || trimmed.includes("<div")) {
+    return trimmed; // author already wrote HTML
+  }
+  return `<p>${trimmed.replace(/\n\n+/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
+}
+
 function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant: "success" | "info", icon: string) => void }) {
   const [templates, setTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -978,9 +1004,21 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
     template_name: '',
     subject: '',
     body: '',
-    segment: 'all',
+    style: 'professional',
     is_active: true,
   });
+
+  // Live preview: render tokens against sample data, wrap in the chosen style,
+  // exactly as wrapEmailHTML does at send time. Recomputed as the user types.
+  const previewHtml = useMemo(() => {
+    const renderedBody = renderTemplate(bodyToHtml(formData.body), PREVIEW_SAMPLE, { escapeValues: true });
+    return wrapEmailHTML(renderedBody, formData.style, { platformMark: "prominent" });
+  }, [formData.body, formData.style]);
+
+  const previewSubject = useMemo(
+    () => renderTemplate(formData.subject, PREVIEW_SAMPLE) || "(no subject)",
+    [formData.subject],
+  );
 
   const fetchTemplates = async () => {
     try {
@@ -1009,8 +1047,8 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
 
     try {
       const method = editingTemplate ? 'PUT' : 'POST';
-      const url = editingTemplate ? '/api/email-templates' : '/api/email-templates';
-      
+      const url = '/api/email-templates';
+
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
@@ -1019,7 +1057,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
           template_name: formData.template_name,
           subject: formData.subject,
           body: formData.body,
-          segment: formData.segment,
+          style: formData.style,
           is_active: formData.is_active,
         }),
       });
@@ -1028,7 +1066,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
         showToast(editingTemplate ? 'Template updated' : 'Template created', 'success', 'check_circle');
         setShowModal(false);
         setEditingTemplate(null);
-        setFormData({ template_name: '', subject: '', body: '', segment: 'all', is_active: true });
+        setFormData({ template_name: '', subject: '', body: '', style: 'professional', is_active: true });
         fetchTemplates();
       } else {
         const data = await res.json();
@@ -1068,7 +1106,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
       template_name: template.template_name,
       subject: template.subject,
       body: template.body,
-      segment: template.segment,
+      style: template.style && template.style in TEMPLATE_STYLES ? template.style : 'professional',
       is_active: template.is_active,
     });
     setShowModal(true);
@@ -1085,9 +1123,9 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
             <span className="material-symbols-outlined text-primary text-lg">format_paint</span>
             Email Templates
           </h2>
-          <p className="text-xs text-text-secondary">Create and manage email templates for automated campaigns</p>
+          <p className="text-xs text-text-secondary">Design reusable outreach emails and preview them live before saving</p>
         </div>
-        <Button size="sm" onClick={() => { setEditingTemplate(null); setFormData({ template_name: '', subject: '', body: '', segment: 'all', is_active: true }); setShowModal(true); }}>
+        <Button size="sm" onClick={() => { setEditingTemplate(null); setFormData({ template_name: '', subject: '', body: '', style: 'professional', is_active: true }); setShowModal(true); }}>
           <span className="material-symbols-outlined text-sm">add</span>
           New Template
         </Button>
@@ -1106,35 +1144,38 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
         </div>
       ) : (
         <div className="space-y-3">
-          {templates.map((template) => (
-            <div key={template.id} className="flex items-center justify-between p-4 rounded-xl border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${template.is_active ? 'bg-success/10' : 'bg-warning/10'}`}>
-                  <span className={`material-symbols-outlined text-lg ${template.is_active ? 'text-success' : 'text-warning'}`}>email</span>
+          {templates.map((template) => {
+            const styleMeta = TEMPLATE_STYLES[template.style as string] || TEMPLATE_STYLES.professional;
+            return (
+              <div key={template.id} className="flex items-center justify-between p-4 rounded-xl border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${template.is_active ? 'bg-success/10' : 'bg-warning/10'}`}>
+                    <span className={`material-symbols-outlined text-lg ${template.is_active ? 'text-success' : 'text-warning'}`}>email</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-text-primary truncate">{template.template_name}</p>
+                    <p className="text-xs text-text-secondary truncate">{template.subject}</p>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-text-primary truncate">{template.template_name}</p>
-                  <p className="text-xs text-text-secondary truncate">{template.subject}</p>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full ${template.is_active ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'}`}>
+                    <span className="material-symbols-outlined text-xs">{template.is_active ? 'check_circle' : 'pause_circle'}</span>
+                    {template.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-surface-container/50 text-text-secondary">
+                    <span className="material-symbols-outlined text-xs">palette</span>
+                    {styleMeta.name}
+                  </span>
+                  <Button variant="secondary" size="sm" onClick={() => handleEdit(template)} className="text-primary hover:text-primary-light">
+                    <span className="material-symbols-outlined text-sm">edit</span>
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => handleDeleteClick(template.id)} className="text-red-400 hover:text-red-300">
+                    <span className="material-symbols-outlined text-sm">delete</span>
+                  </Button>
                 </div>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <span className={`inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full ${template.is_active ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning'}`}>
-                  <span className="material-symbols-outlined text-xs">{template.is_active ? 'check_circle' : 'pause_circle'}</span>
-                  {template.is_active ? 'Active' : 'Inactive'}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-surface-container/50 text-text-secondary">
-                  <span className="material-symbols-outlined text-xs">segment</span>
-                  {template.segment}
-                </span>
-                <Button variant="secondary" size="sm" onClick={() => handleEdit(template)} className="text-primary hover:text-primary-light">
-                  <span className="material-symbols-outlined text-sm">edit</span>
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => handleDeleteClick(template.id)} className="text-red-400 hover:text-red-300">
-                  <span className="material-symbols-outlined text-sm">delete</span>
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -1150,18 +1191,18 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
         onCancel={() => setDeleteTemplateConfirm(null)}
       />
 
-      {/* Template Modal */}
+      {/* Template Modal — editor on the left, live preview on the right */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={() => setShowModal(false)}>
-          <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="bg-surface-container border-b border-border-subtle px-6 py-4 flex items-center justify-between">
+          <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col" onClick={e => e.stopPropagation()}>
+            <div className="bg-surface-container border-b border-border-subtle px-6 py-4 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <span className="material-symbols-outlined text-primary text-xl">format_paint</span>
                 </div>
                 <div>
                   <h3 className="text-lg font-semibold">{editingTemplate ? 'Edit Template' : 'New Template'}</h3>
-                  <p className="text-xs text-text-secondary">Create a custom email template</p>
+                  <p className="text-xs text-text-secondary">Pick a style and see the exact email your leads will receive</p>
                 </div>
               </div>
               <button onClick={() => setShowModal(false)} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
@@ -1169,77 +1210,116 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
               </button>
             </div>
 
-            <div className="p-6 space-y-4 overflow-y-auto max-h-[calc(90vh-140px)]">
-              <div>
-                <label className="block text-xs text-text-secondary font-medium mb-1.5">Template Name</label>
-                <input type="text" value={formData.template_name} onChange={(e) => setFormData({ ...formData, template_name: e.target.value })} placeholder="e.g., Daily Summary" className={inputClass} />
-              </div>
-
-              <div>
-                <label className="block text-xs text-text-secondary font-medium mb-1.5">Subject</label>
-                <input type="text" value={formData.subject} onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Email subject line" className={inputClass} />
-              </div>
-
-              <div>
-                <label className="block text-xs text-text-secondary font-medium mb-1.5">Segment</label>
-                <select value={formData.segment} onChange={(e) => setFormData({ ...formData, segment: e.target.value })} className={inputClass}>
-                  <option value="all">All Users</option>
-                  <option value="dormant">Dormant Users</option>
-                  <option value="trial_expired">Trial Expiring</option>
-                  <option value="at_risk_churn">At-Risk Churn</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs text-text-secondary font-medium mb-1.5">Email Body</label>
-                <textarea
-                  value={formData.body}
-                  onChange={(e) => setFormData({ ...formData, body: e.target.value })}
-                  rows={10}
-                  className={`${inputClass} font-mono text-xs`}
-                  placeholder={EXAMPLE_TEMPLATE.body}
-                />
-                <p className="text-[10px] text-text-secondary mt-1">Plain text or HTML. Personalization tokens below are filled in per lead when the email sends.</p>
-              </div>
-
-              {/* Available variables legend + worked example */}
-              <div className="rounded-lg border border-border-subtle bg-bg-deep/40 p-3">
-                <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-2">Available variables</p>
-                <div className="flex flex-wrap gap-1.5 mb-3">
-                  {TEMPLATE_VARIABLES.map((v) => (
-                    <button
-                      key={v.token}
-                      type="button"
-                      title={v.description}
-                      onClick={() => setFormData((prev) => ({ ...prev, body: prev.body + v.token }))}
-                      className="px-2 py-0.5 rounded-md bg-surface-container border border-border-subtle text-[11px] font-mono text-secondary hover:bg-surface-container-high transition-colors cursor-pointer"
-                    >
-                      {v.token}
-                    </button>
-                  ))}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-0 overflow-hidden flex-1 min-h-0">
+              {/* Left: editor */}
+              <div className="p-6 space-y-4 overflow-y-auto border-r border-border-subtle">
+                <div>
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Template Name</label>
+                  <input type="text" value={formData.template_name} onChange={(e) => setFormData({ ...formData, template_name: e.target.value })} placeholder="e.g., Intro outreach" className={inputClass} />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, template_name: prev.template_name || EXAMPLE_TEMPLATE.templateName, subject: EXAMPLE_TEMPLATE.subject, body: EXAMPLE_TEMPLATE.body }))}
-                  className="text-[11px] text-primary hover:underline cursor-pointer"
-                >
-                  Load example template
-                </button>
+
+                <div>
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Subject</label>
+                  <input type="text" value={formData.subject} onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Email subject line" className={inputClass} />
+                </div>
+
+                {/* Style picker over the curated TEMPLATE_STYLES */}
+                <div>
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Style</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {Object.entries(TEMPLATE_STYLES).map(([id, meta]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, style: id })}
+                        className={`flex items-start gap-2 p-2.5 rounded-lg border-2 text-left transition-all ${
+                          formData.style === id
+                            ? "border-primary bg-primary/10"
+                            : "border-border-subtle hover:border-text-secondary/40"
+                        }`}
+                      >
+                        <span className="w-4 h-4 rounded-full mt-0.5 flex-shrink-0" style={{ background: meta.colors.header }} />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-medium text-text-primary">{meta.name}</span>
+                          <span className="block text-[10px] text-text-secondary leading-tight">{meta.description}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Email Body</label>
+                  <textarea
+                    value={formData.body}
+                    onChange={(e) => setFormData({ ...formData, body: e.target.value })}
+                    rows={8}
+                    className={`${inputClass} font-mono text-xs`}
+                    placeholder={EXAMPLE_TEMPLATE.body}
+                  />
+                  <p className="text-[10px] text-text-secondary mt-1">Plain text or HTML. Tokens below are filled per lead when the email sends — the preview shows sample values.</p>
+                </div>
+
+                {/* Available variables legend + worked example */}
+                <div className="rounded-lg border border-border-subtle bg-bg-deep/40 p-3">
+                  <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-2">Available variables</p>
+                  <div className="flex flex-wrap gap-1.5 mb-3">
+                    {TEMPLATE_VARIABLES.map((v) => (
+                      <button
+                        key={v.token}
+                        type="button"
+                        title={v.description}
+                        onClick={() => setFormData((prev) => ({ ...prev, body: prev.body + v.token }))}
+                        className="px-2 py-0.5 rounded-md bg-surface-container border border-border-subtle text-[11px] font-mono text-secondary hover:bg-surface-container-high transition-colors cursor-pointer"
+                      >
+                        {v.token}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, template_name: prev.template_name || EXAMPLE_TEMPLATE.templateName, subject: EXAMPLE_TEMPLATE.subject, body: EXAMPLE_TEMPLATE.body }))}
+                    className="text-[11px] text-primary hover:underline cursor-pointer"
+                  >
+                    Load example template
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="is_active"
+                    checked={formData.is_active}
+                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                    className="w-4 h-4 text-primary bg-bg-deep border-border-subtle rounded focus:ring-primary/20"
+                  />
+                  <label htmlFor="is_active" className="text-sm text-text-primary">Active</label>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <input 
-                  type="checkbox" 
-                  id="is_active" 
-                  checked={formData.is_active} 
-                  onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })} 
-                  className="w-4 h-4 text-primary bg-bg-deep border-border-subtle rounded focus:ring-primary/20"
-                />
-                <label htmlFor="is_active" className="text-sm text-text-primary">Active</label>
+              {/* Right: live preview */}
+              <div className="p-6 overflow-y-auto bg-bg-deep/20">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="material-symbols-outlined text-text-secondary text-base">visibility</span>
+                  <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Live preview</span>
+                </div>
+                <div className="rounded-xl border border-border-subtle overflow-hidden bg-white">
+                  <div className="px-4 py-2 border-b border-border-subtle bg-surface-container/60">
+                    <p className="text-[10px] text-text-secondary">Subject</p>
+                    <p className="text-xs font-medium text-text-primary truncate">{previewSubject}</p>
+                  </div>
+                  <iframe
+                    title="Email preview"
+                    srcDoc={previewHtml}
+                    className="w-full h-[420px] bg-white"
+                    sandbox=""
+                  />
+                </div>
+                <p className="text-[10px] text-text-secondary mt-2">This is exactly how the email is wrapped and sent. Sample lead data shown; real values fill in per recipient.</p>
               </div>
             </div>
 
-            <div className="bg-surface-container border-t border-border-subtle px-6 py-4 flex justify-end gap-3">
+            <div className="bg-surface-container border-t border-border-subtle px-6 py-4 flex justify-end gap-3 flex-shrink-0">
               <Button variant="secondary" size="sm" onClick={() => setShowModal(false)}>Cancel</Button>
               <Button size="sm" onClick={handleSave}>
                 <span className="material-symbols-outlined text-sm mr-1">check</span>
@@ -1393,7 +1473,7 @@ function SettingsContent() {
     if (gmailConnected === 'true') {
       setToast({ message: "Gmail connected successfully!", variant: "success", icon: "check_circle" });
       fetchAccounts();
-      router.replace('/settings');
+      router.replace('/settings?tab=email');
     } else if (twitterConnected === 'true') {
       setToast({ message: "Twitter/X connected successfully!", variant: "success", icon: "check_circle" });
       fetchSocialAccounts();
@@ -1410,7 +1490,7 @@ function SettingsContent() {
       router.replace('/settings');
     } else if (error) {
       setToast({ message: `Gmail connection failed: ${error}`, variant: "info", icon: "error" });
-      router.replace('/settings');
+      router.replace('/settings?tab=email');
     }
   }, [searchParams, router, fetchAccounts]);
 

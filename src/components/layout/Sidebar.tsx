@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 
 // ── Mobile Bottom Navigation Component ────────────────────────────────────────
 const MobileBottomNav = ({ onNavClick }: { onNavClick?: () => void }) => {
@@ -214,6 +215,9 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                 <span className="text-headline-lg font-bold tracking-tight whitespace-nowrap">LeadFlowX</span>
               </div>
             </div>
+
+            {/* Workspace switcher (only shown when the user has 2+ workspaces) */}
+            <WorkspaceSwitcher />
 
             {/* Navigation */}
             <nav className="flex-1 py-4 px-3 space-y-1">

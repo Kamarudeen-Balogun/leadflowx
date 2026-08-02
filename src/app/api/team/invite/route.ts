@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { sendEmail } from "@/lib/email-sender";
 import { sendEmail as sendTransactionalEmail } from "@/lib/email-service";
+import { createNotification } from "@/lib/notifications";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -140,6 +141,15 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Notify the org that an invite went out.
+  await createNotification({
+    organizationId: auth.organizationId,
+    type: "team",
+    title: "Team invite sent",
+    message: `${auth.userName || "A team member"} invited ${email} to join as ${role}.`,
+    sendTelegram: false,
+  }).catch((err) => console.error("[Team] Failed to create invite notification:", err));
+
   return NextResponse.json({
     success: true,
     emailSent,
@@ -163,10 +173,26 @@ export async function DELETE(request: NextRequest) {
   const inviteId = searchParams.get("id");
   if (!inviteId) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
+  // Read the invite first so the notification can name who was revoked.
+  const invite = await prisma.teamInvite.findFirst({
+    where: { id: inviteId, organizationId: auth.organizationId, status: "pending" },
+    select: { email: true },
+  });
+
   await prisma.teamInvite.updateMany({
     where: { id: inviteId, organizationId: auth.organizationId, status: "pending" },
     data: { status: "revoked" },
   });
+
+  if (invite) {
+    await createNotification({
+      organizationId: auth.organizationId,
+      type: "team",
+      title: "Invite revoked",
+      message: `${auth.userName || "A team member"} revoked the invite to ${invite.email}.`,
+      sendTelegram: false,
+    }).catch((err) => console.error("[Team] Failed to create revoke notification:", err));
+  }
 
   return NextResponse.json({ success: true });
 }

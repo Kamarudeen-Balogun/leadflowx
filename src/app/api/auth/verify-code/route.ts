@@ -78,23 +78,29 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        if (!magicLinkError && magicLinkData?.properties?.action_link) {
-          // Use Supabase's action_link verbatim. It points at Supabase's
-          // /auth/v1/verify?token=...&redirect_to=<appUrl>/auth/callback
-          // endpoint: visiting it verifies the token server-side and then
-          // redirects to our callback WITH the session tokens in the URL hash.
+        if (!magicLinkError && magicLinkData?.properties) {
+          // Return the OTP token hash so the client can establish the session
+          // directly via `supabase.auth.verifyOtp({ token_hash, type })`.
           //
-          // Do NOT rewrite this URL. The action_link carries its token in the
-          // query string and has no hash, so the previous approach of grabbing
-          // `.hash` produced a tokenless /auth/callback link — the callback then
-          // never saw a session, timed out after 10s, and bounced to /login.
-          const magicLink = magicLinkData.properties.action_link;
+          // We deliberately do NOT rely on the magic-link redirect to
+          // /auth/callback: the browser client uses the PKCE flow, but this
+          // link is minted server-side (no code_verifier in the browser), so
+          // the redirect can't complete the exchange — onAuthStateChange never
+          // fires SIGNED_IN and the callback times out after 10s → /login.
+          // verifyOtp with the token hash bypasses that entirely.
+          const props = magicLinkData.properties as {
+            action_link?: string;
+            hashed_token?: string;
+            verification_type?: string;
+          };
 
-          // Return the magic link for the client to use
           return NextResponse.json({
             success: true,
             verified: true,
-            magicLink,
+            tokenHash: props.hashed_token,
+            verificationType: props.verification_type || 'magiclink',
+            // Kept as a fallback for older clients.
+            magicLink: props.action_link,
           });
         }
       }

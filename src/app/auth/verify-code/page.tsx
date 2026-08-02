@@ -132,14 +132,45 @@ function VerifyCodeContent() {
       } else if (type === 'email_change') {
         router.push('/settings?emailChanged=true');
       } else {
-        // Signup - use magic link if provided to log user in automatically
-        if (data.magicLink) {
-          // Redirect to the magic link URL which will set the session
-          // Using window.location.assign instead of modifying href directly
-          window.location.assign(data.magicLink);
-        } else {
-          // No magic link, redirect to welcome page
+        // Signup — establish the session directly with the OTP token hash.
+        // We do NOT rely on the magic-link redirect to /auth/callback: the
+        // browser client uses the PKCE flow, but the link is minted
+        // server-side (no code_verifier here), so that redirect can't complete
+        // the exchange and times out. verifyOtp with the token hash logs the
+        // user in immediately, then we send them to the welcome page.
+        let sessionEstablished = false;
+        try {
+          if (data.tokenHash) {
+            const supabase = createClient();
+            const { data: otpData, error: otpError } = await supabase.auth.verifyOtp({
+              token_hash: data.tokenHash,
+              type: (data.verificationType || 'magiclink') as any,
+            });
+            if (!otpError && otpData?.session) {
+              // Set the app session cookie so server-side auth works.
+              await fetch('/api/auth/set-session', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ accessToken: otpData.session.access_token }),
+              }).catch(() => {});
+              sessionEstablished = true;
+            }
+          }
+        } catch {
+          // fall through to fallbacks below
+        }
+
+        if (sessionEstablished) {
           router.push('/auth/welcome');
+          router.refresh();
+        } else {
+          // Verified, but verifyOtp couldn't establish a session (e.g. no
+          // token hash returned). We deliberately do NOT fall back to the
+          // magic-link redirect here: that route relies on the PKCE flow
+          // completing in /auth/callback, which can't happen for a
+          // server-minted link and just times out. Send the user to sign in
+          // manually instead — their email is already verified.
+          router.push('/auth/login?message=Email+verified.+Please+sign+in.');
         }
       }
     } catch (err) {

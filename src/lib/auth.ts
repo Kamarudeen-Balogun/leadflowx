@@ -11,6 +11,8 @@ export interface AuthContext {
   userEmail: string;
   userName: string;
   userJobRole: string | null;
+  /** The user's home/personal org (User.organizationId), distinct from the active one. */
+  homeOrganizationId: string;
 }
 
 export async function getAuthContext(): Promise<AuthContext | null> {
@@ -28,24 +30,43 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       id: true,
       email: true,
       organizationId: true,
+      activeOrganizationId: true,
       role: true,
       name: true,
       jobRole: true,
-      organization: {
+      memberships: {
         select: {
-          id: true,
-          name: true,
-          plan: true,
-          trialEndsAt: true,
-          maxLeads: true,
-          maxEmailAccounts: true,
-          maxSubAccounts: true
-        }
-      }
-    }
+          organizationId: true,
+          role: true,
+          organization: { select: { id: true, name: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      },
+    },
   });
 
   if (!user) return null;
+
+  // Resolve the effective workspace from the user's memberships (multi-workspace).
+  // Prefer the active membership; fall back to the first membership; finally fall
+  // back to the legacy home org so users predating the backfill still resolve.
+  const activeMembership =
+    user.memberships.find((m) => m.organizationId === user.activeOrganizationId) ??
+    user.memberships[0] ??
+    null;
+
+  const effectiveOrgId = activeMembership?.organizationId ?? user.organizationId;
+  const effectiveRole = activeMembership?.role ?? user.role;
+  let effectiveOrgName = activeMembership?.organization.name ?? "";
+
+  // Home org name lookup only when we fell back off the membership path.
+  if (!activeMembership) {
+    const homeOrg = await prisma.organization.findUnique({
+      where: { id: user.organizationId },
+      select: { name: true },
+    });
+    effectiveOrgName = homeOrg?.name ?? "";
+  }
 
   // Also verify user still exists in Supabase auth (prevents using sessions for deleted users)
   // Wrap in try-catch to handle SSL/network errors gracefully
@@ -69,12 +90,13 @@ export async function getAuthContext(): Promise<AuthContext | null> {
 
   return {
     userId: user.id,
-    organizationId: user.organizationId,
-    organizationName: user.organization.name || '',
-    userRole: user.role,
+    organizationId: effectiveOrgId,
+    organizationName: effectiveOrgName,
+    userRole: effectiveRole,
     userEmail: user.email,
     userName: user.name || '',
     userJobRole: user.jobRole,
+    homeOrganizationId: user.organizationId,
   };
 }
 

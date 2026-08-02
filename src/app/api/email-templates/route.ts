@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { sanitizePlainText, sanitizeString } from "@/lib/sanitize";
+import { TEMPLATE_STYLES } from "@/lib/email-styles";
+
+// Only allow persisting a style that actually exists; anything else (including
+// legacy/removed styles) falls back to the platform default.
+function resolveStyle(value: unknown): string {
+  const v = typeof value === "string" ? value : "";
+  return v in TEMPLATE_STYLES ? v : "professional";
+}
 
 // User-owned outreach email templates, scoped to the caller's organization.
 // These are the templates a user picks from when composing outreach to a lead
@@ -13,6 +21,7 @@ interface TemplateRow {
   subject: string;
   body: string;
   segment: string;
+  style: string;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -26,6 +35,7 @@ function serialize(t: TemplateRow) {
     subject: t.subject,
     body: t.body,
     segment: t.segment,
+    style: t.style,
     is_active: t.isActive,
     created_at: t.createdAt,
     updated_at: t.updatedAt,
@@ -56,6 +66,7 @@ export async function POST(request: NextRequest) {
   const subject = sanitizePlainText(String(body.subject || "")).slice(0, 200).trim();
   const emailBody = String(body.body || "").trim();
   const segment = sanitizePlainText(String(body.segment || "all")).slice(0, 40) || "all";
+  const style = resolveStyle(body.style);
 
   if (!templateName || !subject || !emailBody) {
     return NextResponse.json(
@@ -72,6 +83,7 @@ export async function POST(request: NextRequest) {
         subject,
         body: emailBody,
         segment,
+        style,
         isActive: body.is_active ?? true,
       },
     });
@@ -121,6 +133,9 @@ export async function PUT(request: NextRequest) {
   }
   if (body.segment !== undefined) {
     data.segment = sanitizePlainText(String(body.segment)).slice(0, 40) || "all";
+  }
+  if (body.style !== undefined) {
+    data.style = resolveStyle(body.style);
   }
   if (body.is_active !== undefined) {
     data.isActive = Boolean(body.is_active);

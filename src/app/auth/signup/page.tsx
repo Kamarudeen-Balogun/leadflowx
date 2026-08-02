@@ -1,16 +1,17 @@
 "use client";
 
 import { createClient } from '@/lib/supabase/client';
-import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { validatePassword } from '@/lib/password-strength';
 import { PasswordStrengthBar } from '@/components/ui/PasswordStrengthBar';
 import { AuthLoadingOverlay } from '@/components/ui/AuthLoadingOverlay';
 import { toggleTheme, getThemePreference } from '@/components/ui/ThemeProvider';
 
-export default function SignupPage() {
+function SignupContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
@@ -23,11 +24,22 @@ export default function SignupPage() {
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [dark, setDark] = useState(true);
 
+  // When arriving from a team invite link, we carry the invite token and
+  // prefill the invited email. Joining an existing org means "Company" is not
+  // required (it belongs to the inviter).
+  const inviteToken = searchParams.get('invite');
+  const isInvite = !!inviteToken;
+
   useEffect(() => {
     // Sync with the theme already set by the blocking script
     const isDark = getThemePreference();
     setDark(isDark);
   }, []);
+
+  useEffect(() => {
+    const invitedEmail = searchParams.get('email');
+    if (invitedEmail) setEmail(invitedEmail);
+  }, [searchParams]);
 
   const handleToggleTheme = () => {
     const next = !dark;
@@ -82,6 +94,7 @@ export default function SignupPage() {
         company,
         email,
         password,
+        ...(inviteToken ? { invite: inviteToken } : {}),
       }),
     });
 
@@ -133,12 +146,22 @@ export default function SignupPage() {
           <Link href="/">
             <img src="/logo.svg" alt="LeadFlowX" className="w-12 h-12 mx-auto mb-3" />
           </Link>
-          <h1 className="text-2xl font-bold text-text-primary">Create your account</h1>
-          <p className="text-sm text-text-secondary mt-1">Start your 7-day free trial</p>
+          <h1 className="text-2xl font-bold text-text-primary">
+            {isInvite ? 'Accept your invite' : 'Create your account'}
+          </h1>
+          <p className="text-sm text-text-secondary mt-1">
+            {isInvite ? 'Create your account to join the team' : 'Start your 7-day free trial'}
+          </p>
         </div>
 
         {/* Form */}
         <div className="glass-card p-6 space-y-4">
+          {isInvite && (
+            <div className="p-3 rounded-lg bg-primary/10 border border-primary/25 text-text-primary text-sm flex items-center gap-2">
+              <span className="material-symbols-outlined text-base text-primary">group_add</span>
+              You&apos;ve been invited to join a team. Finish signing up to accept.
+            </div>
+          )}
           {error && (
             <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 text-red-400 text-sm">
               {error}
@@ -184,17 +207,19 @@ export default function SignupPage() {
               />
             </div>
 
-            <div>
-              <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Company</label>
-              <input
-                type="text"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                placeholder="Acme Inc."
-                required
-                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
-              />
-            </div>
+            {!isInvite && (
+              <div>
+                <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Company</label>
+                <input
+                  type="text"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  placeholder="Acme Inc."
+                  required={!isInvite}
+                  className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs text-text-secondary uppercase tracking-wider font-semibold mb-1.5">Email</label>
@@ -204,8 +229,14 @@ export default function SignupPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
                 required
-                className="w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container"
+                readOnly={isInvite}
+                className={`w-full bg-bg-deep border border-border-subtle rounded-lg px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary-container ${
+                  isInvite ? 'opacity-70 cursor-not-allowed' : ''
+                }`}
               />
+              {isInvite && (
+                <p className="text-xs text-text-secondary/70 mt-1">This is the email your invite was sent to.</p>
+              )}
             </div>
 
              <div>
@@ -297,5 +328,13 @@ export default function SignupPage() {
       </div>
       </div>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-bg-deep" />}>
+      <SignupContent />
+    </Suspense>
   );
 }

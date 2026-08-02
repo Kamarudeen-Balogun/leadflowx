@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
+import { createNotification } from "@/lib/notifications";
 
 /**
  * GET /api/team/members — list team members for the org
@@ -59,6 +60,14 @@ export async function PATCH(request: NextRequest) {
 
   await prisma.user.update({ where: { id: userId }, data: { role } });
 
+  await createNotification({
+    organizationId: auth.organizationId,
+    type: "team",
+    title: "Role updated",
+    message: `${target.name || target.email} is now ${role}.`,
+    sendTelegram: false,
+  }).catch((err) => console.error("[Team] Failed to create role-change notification:", err));
+
   return NextResponse.json({ success: true });
 }
 
@@ -96,6 +105,14 @@ export async function DELETE(request: NextRequest) {
 
   // Delete the user (cascading will clean up relations)
   await prisma.user.delete({ where: { id: userId } });
+
+  await createNotification({
+    organizationId: auth.organizationId,
+    type: "team",
+    title: "Member removed",
+    message: `${target.name || target.email} was removed from the team.`,
+    sendTelegram: false,
+  }).catch((err) => console.error("[Team] Failed to create removal notification:", err));
 
   return NextResponse.json({ success: true });
 }
