@@ -13,7 +13,10 @@ B2B sales teams waste hours manually researching prospects, crafting personalize
 - **Intelligent Lead Enrichment** — AI analyzes your leads and extracts company insights automatically
 - **Smart Intent Scoring** — Evidence-based scoring (0-100) prioritizes your hottest prospects
 - **Personalized Outreach** — AI crafts hyper-personalized cold emails that convert
-- **Branded Sending** — Paid plans send outreach under your own logo and accent color
+- **Custom Email Styles** — Design templates with your own header, accent, background, text, and button colors
+- **Company Logo Upload** — Upload your logo once and it appears in emails, capture pages, QR landing, booking, and forms
+- **Branded Sending** — Paid plans send outreach under your own logo, colors, and style
+- **Default Templates** — Set a default template that auto-loads (with its style) when composing outreach
 - **Visual Pipeline** — Drag-and-drop Kanban board tracks leads through 5 stages
 - **Email Sequences** — Automated multi-touch sequences with reply tracking
 - **QR & Link Capture** — Share a link or QR code that drops new leads straight into your pipeline
@@ -74,8 +77,10 @@ Share a hosted capture link or QR code. Anyone who fills it in becomes a lead in
 ### 🔔 Multi-Channel Notifications
 Get alerted the moment a lead replies or turns high-intent. Notifications go to your dashboard, email, and (once linked) Telegram, so nothing slips through.
 
-### 🎨 Branded Outreach
-Paid plans rebrand outreach emails with your own logo and accent color. Every send still carries a subtle platform mark and one-click unsubscribe for compliance.
+### 🎨 Branded Outreach & Custom Styles
+Upload your company logo once — it appears in email headers and across every public surface (capture pages, QR landing, booking, embedded forms). Design a **Custom** email style with your own header/gradient, accent, background, text, and button colors, then set a **default template** that auto-loads when you compose outreach.
+
+Free accounts get a full-potential preview: create custom styles and send up to **5 custom-styled emails** (a lifetime allowance per workspace — deleting and recreating templates never resets it). Paid plans (Monthly/Yearly) send **unlimited** branded, custom-styled emails. Every send still carries a subtle platform mark and one-click unsubscribe for compliance.
 
 ---
 
@@ -83,9 +88,11 @@ Paid plans rebrand outreach emails with your own logo and accent color. Every se
 
 | Plan | Price | Features |
 |------|-------|----------|
-| **Free Trial** | $0 | 7-day full access, no credit card required |
-| **Monthly** | $29/month | Full access, unlimited leads |
-| **Yearly** | $249/year | Save $99 (2 months free) |
+| **Free** | $0 | Core CRM + AI, plus a preview of branded outreach (5 custom-styled sends) |
+| **Monthly** | $29/month | Full access, unlimited leads, unlimited branded/custom-styled email |
+| **Yearly** | $249/year | Everything in Monthly, save $99 (2 months free) |
+
+> The free tier includes a 7-day full-access trial. Custom email styles and logo branding can be created on any plan; sending branded email is unlimited on paid plans and capped at 5 lifetime sends on free.
 
 ---
 

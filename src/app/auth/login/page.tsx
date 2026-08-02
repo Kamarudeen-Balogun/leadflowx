@@ -64,16 +64,18 @@ export default function LoginPage() {
         // Cookie set may fail in some contexts, continue anyway
       }
       // Route to onboarding if it hasn't been completed yet, otherwise the
-      // dashboard. Doing this here avoids the dashboard flashing first and then
-      // the client-side DataProvider check bouncing the user to /onboarding.
+      // dashboard. Hard navigation (window.location) rather than router.push so
+      // the incoming session renders against a fresh App Router cache — a soft
+      // push can reuse a previous account's cached segments (see logout fix).
+      let dest = '/dashboard';
       try {
         const onbRes = await fetch('/api/onboarding');
         const onb = onbRes.ok ? await onbRes.json() : null;
-        router.push(onb && onb.completed === false ? '/onboarding' : '/dashboard');
+        if (onb && onb.completed === false) dest = '/onboarding';
       } catch {
-        router.push('/dashboard');
+        // Default to the dashboard if the onboarding check fails.
       }
-      router.refresh();
+      window.location.href = dest;
     } else {
       setError('Login failed — no user returned');
       setLoading(false);

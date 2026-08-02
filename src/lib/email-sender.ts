@@ -36,6 +36,15 @@ interface SendEmailOptions {
   senderTitle?: string;
   senderCompany?: string;
   templateStyle?: string;
+  // Custom color set from a "custom" template. When omitted and templateStyle
+  // is "custom", the sender resolves the org's default template colors.
+  customColors?: {
+    header?: string | null;
+    accent?: string | null;
+    bg?: string | null;
+    text?: string | null;
+    button?: string | null;
+  } | null;
   isTest?: boolean; // test sends: track for reply round-trip, but don't notify
 }
 
@@ -176,10 +185,29 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
     // recipient's client echoes it in In-Reply-To/References when they reply.
     const rfcMessageId = `<${trackingId}@${messageIdDomain()}>`;
 
-    // Wrap in template if not already full HTML
+    // Wrap in template if not already full HTML. Resolve org branding (paid =
+    // unlimited; free = lifetime demo allowance) so sequence/queued sends carry
+    // the same custom style + logo as the direct composer. Falls back to the
+    // plain platform look if branding can't be resolved.
     let html = options.html;
     if (!html.includes("<!DOCTYPE html>") && !html.includes("<body")) {
-      html = wrapEmailHTML(html, options.templateStyle || 'professional');
+      const orgId = options.organizationId || account.organizationId;
+      const { resolveOrgEmailBranding } = await import("./email-branding");
+      const resolved = await resolveOrgEmailBranding(orgId, {
+        templateStyle: options.templateStyle,
+        customColors: options.customColors,
+        senderCompany,
+      });
+      html = wrapEmailHTML(html, options.templateStyle || "professional", resolved.branding);
+      // Burn one free-allowance unit for non-paid orgs that actually got branding.
+      if (resolved.willConsumeFreeSend && orgId) {
+        try {
+          const { incrementFreeBrandedSendCount } = await import("./trial-branding");
+          await incrementFreeBrandedSendCount(orgId);
+        } catch {
+          // Non-fatal: never block a send on allowance bookkeeping.
+        }
+      }
     }
 
     // Add tracking reference to email body

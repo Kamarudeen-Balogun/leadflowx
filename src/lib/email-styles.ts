@@ -59,6 +59,37 @@ export interface EmailBrandingOptions {
    * business's brand color. Ignored for free/trial (resolved upstream).
    */
   accentColor?: string;
+  /**
+   * A full custom color set (from a "custom" template). Each field is optional;
+   * a provided value overrides the corresponding preset color. `header` may be a
+   * hex or a `linear-gradient(...)` string; the rest are hex. Values are
+   * validated here (defense in depth) and ignored if malformed. Gating (paid /
+   * free allowance) is resolved upstream — if this is present the email is
+   * treated as custom-styled.
+   */
+  customColors?: {
+    header?: string;
+    accent?: string;
+    bg?: string;
+    text?: string;
+    button?: string;
+  };
+}
+
+/** True for a 6-digit hex like #7c3aed. */
+function isHex(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
+}
+
+/**
+ * A header may be a hex or a simple `linear-gradient(...)` string. Allow only a
+ * conservative gradient shape (angle + hex stops) so a custom value can't inject
+ * arbitrary CSS/markup into the inline style attribute.
+ */
+function isSafeHeader(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  if (isHex(value)) return true;
+  return /^linear-gradient\(\s*-?\d{1,3}deg\s*(,\s*#[0-9a-fA-F]{6}(\s+\d{1,3}%)?){2,4}\s*\)$/.test(value);
 }
 
 export function wrapEmailHTML(content: string, style: string, branding: EmailBrandingOptions = {}): string {
@@ -68,9 +99,21 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
     branding.accentColor && /^#[0-9a-fA-F]{6}$/.test(branding.accentColor)
       ? branding.accentColor
       : null;
-  const header = customAccent || template.colors.header;
-  const accent = customAccent || template.colors.accent;
-  const bg = template.colors.bg;
+
+  // A full custom color set (a "custom" template) takes precedence over the
+  // preset for each field it validly provides. Each value is re-validated here.
+  const cc = branding.customColors || {};
+  const ccHeader = isSafeHeader(cc.header) ? cc.header : null;
+  const ccAccent = isHex(cc.accent) ? cc.accent : null;
+  const ccBg = isHex(cc.bg) ? cc.bg : null;
+  const ccText = isHex(cc.text) ? cc.text : null;
+  const ccButton = isHex(cc.button) ? cc.button : null;
+
+  // Precedence: custom-set color > paid accent override > preset.
+  const header = ccHeader || customAccent || template.colors.header;
+  const accent = ccAccent || customAccent || template.colors.accent;
+  const bg = ccBg || template.colors.bg;
+  const textColor = ccText || "#374151";
 
   const brandName = escapeHtml(branding.brandName || "LeadFlowX");
   const logoUrl = branding.logoUrl && /^https?:\/\//.test(branding.logoUrl)
@@ -97,10 +140,13 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
     a { color: ${accent}; }
     .lfx-body p { margin: 0 0 16px; }
     .lfx-body p:last-child { margin-bottom: 0; }
-    .lfx-body h1, .lfx-body h2, .lfx-body h3 { color: #111827; line-height: 1.3; margin: 0 0 12px; }
+    .lfx-body h1, .lfx-body h2, .lfx-body h3 { color: ${textColor}; line-height: 1.3; margin: 0 0 12px; }
     .lfx-body ul, .lfx-body ol { margin: 0 0 16px; padding-left: 22px; }
     .lfx-body li { margin: 0 0 6px; }
     .lfx-body a { color: ${accent}; text-decoration: underline; }
+    /* CTA buttons authored in the body (class "lfx-btn") pick up the custom
+       button color; falls back to the accent when none is set. */
+    .lfx-body .lfx-btn, .lfx-body a.lfx-btn { background: ${ccButton || accent} !important; color: #ffffff !important; text-decoration: none !important; }
     @media only screen and (max-width: 600px) {
       .lfx-container { width: 100% !important; border-radius: 0 !important; }
       .lfx-pad { padding: 24px 20px !important; }
@@ -119,14 +165,14 @@ export function wrapEmailHTML(content: string, style: string, branding: EmailBra
             <td class="lfx-header-pad" style="background:${header};padding:26px 32px;">
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
-                  <td style="padding-right:14px;vertical-align:middle;"><img src="${logoUrl}" width="44" height="44" alt="" style="display:block;width:44px;height:44px;border:0;border-radius:8px;object-fit:contain;" /></td>
+                  <td style="padding-right:16px;vertical-align:middle;"><img src="${logoUrl}" width="56" height="56" alt="" style="display:block;width:56px;height:56px;max-width:56px;border:0;border-radius:10px;object-fit:contain;" /></td>
                   <td style="vertical-align:middle;"><span style="color:#ffffff;font-size:20px;font-weight:700;letter-spacing:-0.02em;">${brandName}</span></td>
                 </tr>
               </table>
             </td>
           </tr>
           <tr>
-            <td class="lfx-body lfx-pad" style="padding:36px 32px;color:#374151;font-size:16px;line-height:1.6;">${content}</td>
+            <td class="lfx-body lfx-pad" style="padding:36px 32px;color:${textColor};font-size:16px;line-height:1.6;">${content}</td>
           </tr>
           <tr>
             <td class="lfx-header-pad" style="padding:20px 32px;background:#f8f9fb;border-top:1px solid #e5e7eb;">

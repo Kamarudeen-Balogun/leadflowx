@@ -108,8 +108,27 @@ function getInitials(name: string): string {
     .slice(0, 2);
 }
 
-
-
+// Pull a template's custom color set (only 6-digit hex / gradient-safe values
+// are stored; null when the template isn't "custom"). Returns null when empty so
+// the composer can distinguish "no custom colors" from an all-undefined set.
+function customColorsFromTemplate(t: {
+  style?: string;
+  custom_header?: string | null;
+  custom_accent?: string | null;
+  custom_bg?: string | null;
+  custom_text?: string | null;
+  custom_button?: string | null;
+}): { header?: string; accent?: string; bg?: string; text?: string; button?: string } | null {
+  if (t.style !== "custom") return null;
+  const cc = {
+    header: t.custom_header || undefined,
+    accent: t.custom_accent || undefined,
+    bg: t.custom_bg || undefined,
+    text: t.custom_text || undefined,
+    button: t.custom_button || undefined,
+  };
+  return Object.values(cc).some(Boolean) ? cc : null;
+}
 
 export default function LeadDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolved = React.use(params);
@@ -142,6 +161,11 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [showReachOutModal, setShowReachOutModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [selectedStyle, setSelectedStyle] = useState("professional");
+  // Custom color set carried from a "custom"-styled template through to the send
+  // payload, so the email goes out exactly as the author designed it.
+  const [selectedCustomColors, setSelectedCustomColors] = useState<{
+    header?: string; accent?: string; bg?: string; text?: string; button?: string;
+  } | null>(null);
   const [selectedAccount, setSelectedAccount] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
 
@@ -214,7 +238,19 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [editConditionParentStep, setEditConditionParentStep] = useState<number>(1);
 
   // Saved email templates (Settings → Templates) available to prefill the composer
-  const [savedTemplates, setSavedTemplates] = useState<{ id: string; template_name: string; subject: string; body: string; style?: string }[]>([]);
+  const [savedTemplates, setSavedTemplates] = useState<{
+    id: string;
+    template_name: string;
+    subject: string;
+    body: string;
+    style?: string;
+    is_default?: boolean;
+    custom_header?: string | null;
+    custom_accent?: string | null;
+    custom_bg?: string | null;
+    custom_text?: string | null;
+    custom_button?: string | null;
+  }[]>([]);
 
   const fetchLead = useCallback(async () => {
     try {
@@ -262,13 +298,21 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   }, [fetchLead]);
 
   useEffect(() => {
-    // Load the org's saved email templates so the composer can prefill from them
+    // Load the org's saved email templates so the composer can prefill from them.
+    // If one is marked default, quietly select its style/colors so a new send
+    // uses it without the user having to pick (composer body stays untouched).
     (async () => {
       try {
         const res = await fetch("/api/email-templates");
         if (res.ok) {
           const data = await res.json();
-          setSavedTemplates(Array.isArray(data.templates) ? data.templates : []);
+          const list = Array.isArray(data.templates) ? data.templates : [];
+          setSavedTemplates(list);
+          const def = list.find((t: any) => t.is_default);
+          if (def) {
+            if (def.style) setSelectedStyle(def.style);
+            setSelectedCustomColors(customColorsFromTemplate(def));
+          }
         }
       } catch {
         // Templates are optional; the composer works without them
@@ -283,9 +327,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     if (!tpl) return;
     setOutreachEditSubject(tpl.subject);
     setOutreachEditBody(tpl.body);
-    // Carry the template's saved style through to the send path so the email
-    // goes out in the style the author designed and previewed.
+    // Carry the template's saved style + custom color set through to the send
+    // path so the email goes out in the style the author designed and previewed.
     if (tpl.style) setSelectedStyle(tpl.style);
+    setSelectedCustomColors(customColorsFromTemplate(tpl));
     setLead((prev) => (prev ? { ...prev, outreachSubject: tpl.subject, outreachBody: tpl.body } : prev));
     setOutreachSent(false);
     setToast({ message: `Loaded template "${tpl.template_name}"`, icon: "format_paint", variant: "success" });
@@ -472,6 +517,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
           htmlBody,
           emailAccountId: selectedAccount,
           templateStyle: selectedStyle,
+          ...(selectedCustomColors ? { customColors: selectedCustomColors } : {}),
         }),
       });
 

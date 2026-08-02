@@ -50,7 +50,7 @@ export default function TermsOfServicePage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Terms of Service</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: July 12, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: August 2, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -69,7 +69,7 @@ export default function TermsOfServicePage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">2. Description of Service</h2>
               <p>
-                LeadFlowX is a B2B sales CRM platform that provides lead management, AI-powered enrichment and scoring, email outreach sequences, pipeline tracking, and related sales productivity tools. We reserve the right to modify, suspend, or discontinue any part of the service with reasonable notice.
+                LeadFlowX is a B2B sales CRM platform that provides lead management, AI-powered enrichment and scoring, email outreach sequences, custom-branded email templates and logo uploads, pipeline tracking, and related sales productivity tools. We reserve the right to modify, suspend, or discontinue any part of the service with reasonable notice.
               </p>
             </section>
 
@@ -97,6 +97,7 @@ export default function TermsOfServicePage() {
                 <li>Use the service to collect data about individuals without a lawful basis</li>
                 <li>Resell access to LeadFlowX without a written agreement</li>
                 <li>Interfere with other users&apos; ability to use the service</li>
+                <li>Upload logos, images, or other branding assets that you do not own or have the rights to use, or that infringe another party&apos;s trademark or copyright</li>
               </ul>
             </section>
 
@@ -106,9 +107,9 @@ export default function TermsOfServicePage() {
                 LeadFlowX offers the following pricing options:
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="text-text-primary font-medium">7-day free trial</span> — full access, no credit card required</li>
-                <li><span className="text-text-primary font-medium">Monthly plan</span> — $29/month, billed monthly</li>
-                <li><span className="text-text-primary font-medium">Yearly plan</span> — $249/year (save $99), billed annually</li>
+                <li><span className="text-text-primary font-medium">Free plan</span> — core CRM and AI features, including a preview of branded outreach limited to 5 custom-styled email sends per workspace, with a 7-day full-access trial and no credit card required</li>
+                <li><span className="text-text-primary font-medium">Monthly plan</span> — $29/month, billed monthly, with unlimited branded and custom-styled email</li>
+                <li><span className="text-text-primary font-medium">Yearly plan</span> — $249/year (save $99), billed annually, with unlimited branded and custom-styled email</li>
               </ul>
               <p className="mt-3">
                 After your trial ends, you must subscribe to continue using paid features. Payments are processed via Stripe. Fees are non-refundable except as required by law. We may change pricing with 30 days&apos; notice; existing plans are protected at their current rate until the end of the billing cycle.
@@ -118,7 +119,7 @@ export default function TermsOfServicePage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">6. Intellectual Property</h2>
               <p>
-                LeadFlowX and its original content, features, and functionality are owned by LeadFlowX and are protected by copyright, trademark, and other intellectual property laws. You retain ownership of the data you import into the platform. We grant you a limited, non-exclusive, non-transferable license to use the service for your internal business purposes during your subscription.
+                LeadFlowX and its original content, features, and functionality are owned by LeadFlowX and are protected by copyright, trademark, and other intellectual property laws. You retain ownership of the data and branding assets (such as logos) you import or upload into the platform. By uploading a logo or other branding asset, you grant us a limited license to store, reproduce, and display it for the purpose of operating the service on your behalf — including showing it in the emails you send and on your public capture, QR, booking, and form pages. We grant you a limited, non-exclusive, non-transferable license to use the service for your internal business purposes during your subscription.
               </p>
             </section>
 

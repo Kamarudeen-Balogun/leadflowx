@@ -281,6 +281,30 @@ function EmailSetup() {
       ]} />
       <p className="text-sm text-text-secondary mb-2">Create and manage reusable templates under <strong>Settings → Templates</strong>. The editor lists every available variable and includes a worked example you can load with one click.</p>
       <Callout type="info">A token that doesn&apos;t match a known variable is left untouched, so a typo stays visible instead of leaving a blank in your email.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Branding &amp; Custom Email Styles</h2>
+      <p className="text-sm text-text-secondary mb-2">Make every outreach email look like it came from your company, not a generic tool. Branding is configured under <strong>Settings → Branding</strong> and <strong>Settings → Templates</strong>.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Upload your company logo</h3>
+      <p className="text-sm text-text-secondary mb-2">In <strong>Settings → Branding</strong>, upload your logo directly (PNG, JPG, SVG, or WebP, up to 512&nbsp;KB) — no need to host it elsewhere or paste a URL. Once uploaded, the logo appears in the header of your outreach emails and is reused across your public surfaces: capture pages, QR landing, booking pages, and embedded forms.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Create a custom style</h3>
+      <p className="text-sm text-text-secondary mb-2">Instead of picking from fixed presets, you can design a style that matches your brand. In the template editor, choose the <strong>Custom</strong> style and set your own color set:</p>
+      <ParamTable params={[
+        { name: "Header", type: "color / gradient", desc: "The top band behind your logo and headline" },
+        { name: "Accent", type: "color", desc: "Links and highlighted elements" },
+        { name: "Background", type: "color", desc: "The email's outer background" },
+        { name: "Text", type: "color", desc: "Body text color" },
+        { name: "Button", type: "color", desc: "The call-to-action button" },
+      ]} />
+      <Callout type="info">Styles are a curated color set rather than raw CSS, because email clients like Gmail and Outlook strip most custom CSS. The color-set approach renders reliably everywhere.</Callout>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Set a default template</h3>
+      <p className="text-sm text-text-secondary mb-2">Mark any template as your <strong>default</strong> and it is applied automatically when you compose outreach on a lead&apos;s detail page — including its custom colors. You can still switch templates per email from the &quot;Use template…&quot; picker, and change your default at any time from the Email tab in Settings.</p>
+
+      <h3 className="text-sm font-semibold mt-4 mb-2">Free plan: a full-potential preview</h3>
+      <p className="text-sm text-text-secondary mb-2">Free accounts can create custom styles and send up to <strong>5 custom-styled emails</strong> total, so you can see exactly what branded outreach looks like before subscribing. This is a lifetime allowance per workspace — deleting and recreating templates does not reset it. After the 5 sends, emails fall back to the standard platform style until you upgrade.</p>
+      <Callout type="tip">Paid plans (Monthly and Yearly) send unlimited custom-styled, fully branded emails with your logo, colors, and a subtle platform mark for compliance.</Callout>
     </>
   );
 }
@@ -689,6 +713,18 @@ function FAQ() {
     {
       q: "How are passwords stored?",
       a: "SMTP and IMAP passwords are encrypted before storage. They are never shown in plain text — the UI only displays masked values.",
+    },
+    {
+      q: "Can I brand my outreach emails with my own logo and colors?",
+      a: "Yes. Upload your company logo under Settings → Branding (PNG, JPG, SVG, or WebP up to 512KB) and it appears in your email headers and across your capture, QR, booking, and form pages. Under Settings → Templates you can create a Custom style with your own header, accent, background, text, and button colors. Paid plans send unlimited branded, custom-styled emails; free accounts get 5 custom-styled sends to preview the full experience.",
+    },
+    {
+      q: "How does the free custom-style allowance work?",
+      a: "Free workspaces can create custom styles and send up to 5 custom-styled emails total, so you can see branded outreach in action before subscribing. It's a lifetime allowance per workspace — deleting and recreating templates does not reset it. After 5 sends, emails use the standard platform style until you upgrade to Monthly or Yearly for unlimited branded sending.",
+    },
+    {
+      q: "Can I set a default email template?",
+      a: "Yes. Mark any template as the default from the Email tab in Settings, and it's applied automatically — including its custom colors — when you compose outreach on a lead. You can still pick a different template per email, and change the default at any time.",
     },
     {
       q: "Does LeadFlowX show advertisements?",

@@ -968,7 +968,21 @@ model EmailTemplate {
   segment        String   @default("all")
   style          String   @default("professional")
   isActive       Boolean  @default(true)
-  
+
+  // Custom style: when style == "custom", these drive the email look instead of
+  // a preset. All nullable — a null field falls back to the preset/default at
+  // render time (see wrapEmailHTML). Hex values, except customHeader which may
+  // also be a linear-gradient(...) string.
+  customHeader   String?  // header band: hex or linear-gradient(...)
+  customAccent   String?  // links & buttons (hex)
+  customBg       String?  // email background (hex)
+  customText     String?  // body text (hex)
+  customButton   String?  // CTA button (hex)
+
+  // Exactly one template per org may be the default (enforced in the API by
+  // clearing the flag on siblings when one is set).
+  isDefault      Boolean  @default(false)
+
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

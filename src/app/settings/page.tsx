@@ -764,6 +764,7 @@ function BrandingManager({ showToast }: { showToast: (msg: string, variant: "suc
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [paid, setPaid] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [form, setForm] = useState({
     brandLogoUrl: "",
     brandColor: "",
@@ -798,6 +799,38 @@ function BrandingManager({ showToast }: { showToast: (msg: string, variant: "suc
   }, []);
 
   const setField = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  // Upload a company logo file → stored in Supabase Storage by the endpoint,
+  // which writes Organization.brandLogoUrl and returns the public URL. We mirror
+  // that URL into the form so the preview updates and a subsequent Save is a
+  // no-op for the logo (it's already persisted).
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // Allow re-selecting the same file later by clearing the input value.
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 512 * 1024) {
+      showToast("Logo must be 500KB or smaller", "info", "error");
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/settings/branding/logo", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || "Failed to upload logo", "info", "error");
+        return;
+      }
+      setField("brandLogoUrl", data.url || "");
+      showToast("Logo uploaded", "success", "check_circle");
+    } catch {
+      showToast("Failed to upload logo", "info", "error");
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -864,15 +897,37 @@ function BrandingManager({ showToast }: { showToast: (msg: string, variant: "suc
             />
           </div>
           <div>
-            <label className="block text-xs text-text-secondary font-medium mb-1.5">Logo URL</label>
+            <label className="block text-xs text-text-secondary font-medium mb-1.5">Company logo</label>
+            <div className="flex items-center gap-2">
+              <label className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary cursor-pointer hover:bg-surface-container-high transition-colors ${uploadingLogo ? "opacity-60 pointer-events-none" : ""}`}>
+                <span className="material-symbols-outlined text-base">{uploadingLogo ? "progress_activity" : "upload"}</span>
+                {uploadingLogo ? "Uploading…" : "Upload logo"}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                  className="hidden"
+                  disabled={uploadingLogo}
+                  onChange={handleLogoUpload}
+                />
+              </label>
+              {form.brandLogoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setField("brandLogoUrl", "")}
+                  className="text-xs text-text-secondary hover:text-error transition-colors"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
             <input
               type="url"
               value={form.brandLogoUrl}
               onChange={(e) => setField("brandLogoUrl", e.target.value)}
               placeholder="https://yoursite.com/logo.png"
-              className={inputClass}
+              className={`${inputClass} mt-2`}
             />
-            <p className="text-[10px] text-text-secondary mt-1">Paste a public https link to your logo (PNG or SVG).</p>
+            <p className="text-[10px] text-text-secondary mt-1">Upload a PNG, JPG, SVG or WebP (max 500KB), or paste a public https link. Used across your emails, capture page, booking, and forms.</p>
           </div>
           <div>
             <label className="block text-xs text-text-secondary font-medium mb-1.5">Button label</label>
@@ -995,25 +1050,64 @@ function bodyToHtml(body: string): string {
   return `<p>${trimmed.replace(/\n\n+/g, "</p><p>").replace(/\n/g, "<br>")}</p>`;
 }
 
+// A fresh template form. "Custom" style reveals the five color fields below;
+// empty color values simply fall back to the platform preset at render time.
+const EMPTY_TEMPLATE_FORM = {
+  template_name: '',
+  subject: '',
+  body: '',
+  style: 'professional',
+  is_active: true,
+  is_default: false,
+  custom_header: '',
+  custom_accent: '',
+  custom_bg: '',
+  custom_text: '',
+  custom_button: '',
+};
+
+// Only 6-digit hex reaches the preview/customColors (matches the server guard);
+// blanks/partials are dropped so the preset shows through instead.
+function hexOrUndef(v: string): string | undefined {
+  return /^#[0-9a-fA-F]{6}$/.test(v) ? v : undefined;
+}
+
 function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant: "success" | "info", icon: string) => void }) {
   const [templates, setTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<any>(null);
-  const [formData, setFormData] = useState({
-    template_name: '',
-    subject: '',
-    body: '',
-    style: 'professional',
-    is_active: true,
-  });
+  // Free-tier custom-styled send allowance (null limit/remaining ⇒ paid = unlimited).
+  const [paid, setPaid] = useState(false);
+  const [sendLimit, setSendLimit] = useState<number | null>(null);
+  const [sendsRemaining, setSendsRemaining] = useState<number | null>(null);
+  const [formData, setFormData] = useState({ ...EMPTY_TEMPLATE_FORM });
+
+  const isCustom = formData.style === 'custom';
+
+  // Build the customColors object the way the send path does, so the preview
+  // matches a real send. Header may be a hex (color input) — gradients aren't
+  // authored here, just hexes.
+  const customColors = useMemo(
+    () => ({
+      header: hexOrUndef(formData.custom_header),
+      accent: hexOrUndef(formData.custom_accent),
+      bg: hexOrUndef(formData.custom_bg),
+      text: hexOrUndef(formData.custom_text),
+      button: hexOrUndef(formData.custom_button),
+    }),
+    [formData.custom_header, formData.custom_accent, formData.custom_bg, formData.custom_text, formData.custom_button],
+  );
 
   // Live preview: render tokens against sample data, wrap in the chosen style,
   // exactly as wrapEmailHTML does at send time. Recomputed as the user types.
   const previewHtml = useMemo(() => {
     const renderedBody = renderTemplate(bodyToHtml(formData.body), PREVIEW_SAMPLE, { escapeValues: true });
-    return wrapEmailHTML(renderedBody, formData.style, { platformMark: "prominent" });
-  }, [formData.body, formData.style]);
+    return wrapEmailHTML(renderedBody, formData.style, {
+      platformMark: paid ? "subtle" : "prominent",
+      ...(isCustom ? { customColors } : {}),
+    });
+  }, [formData.body, formData.style, isCustom, customColors, paid]);
 
   const previewSubject = useMemo(
     () => renderTemplate(formData.subject, PREVIEW_SAMPLE) || "(no subject)",
@@ -1026,6 +1120,9 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
       if (res.ok) {
         const data = await res.json();
         setTemplates(data.templates || []);
+        setPaid(!!data.paid);
+        setSendLimit(data.customStyledSendLimit ?? null);
+        setSendsRemaining(data.customStyledSendsRemaining ?? null);
       }
     } catch (err) {
       showToast('Failed to load templates', 'info', 'error');
@@ -1059,6 +1156,13 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
           body: formData.body,
           style: formData.style,
           is_active: formData.is_active,
+          is_default: formData.is_default,
+          // Only meaningful for the "custom" style; server ignores otherwise.
+          custom_header: formData.custom_header,
+          custom_accent: formData.custom_accent,
+          custom_bg: formData.custom_bg,
+          custom_text: formData.custom_text,
+          custom_button: formData.custom_button,
         }),
       });
 
@@ -1066,7 +1170,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
         showToast(editingTemplate ? 'Template updated' : 'Template created', 'success', 'check_circle');
         setShowModal(false);
         setEditingTemplate(null);
-        setFormData({ template_name: '', subject: '', body: '', style: 'professional', is_active: true });
+        setFormData({ ...EMPTY_TEMPLATE_FORM });
         fetchTemplates();
       } else {
         const data = await res.json();
@@ -1102,12 +1206,24 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
 
   const handleEdit = (template: any) => {
     setEditingTemplate(template);
+    // "custom" isn't in TEMPLATE_STYLES; keep it as-is, otherwise fall back to a
+    // known preset. Hydrate the color fields (blank when null) for the pickers.
+    const style =
+      template.style === 'custom' || template.style in TEMPLATE_STYLES
+        ? template.style
+        : 'professional';
     setFormData({
       template_name: template.template_name,
       subject: template.subject,
       body: template.body,
-      style: template.style && template.style in TEMPLATE_STYLES ? template.style : 'professional',
+      style,
       is_active: template.is_active,
+      is_default: !!template.is_default,
+      custom_header: template.custom_header || '',
+      custom_accent: template.custom_accent || '',
+      custom_bg: template.custom_bg || '',
+      custom_text: template.custom_text || '',
+      custom_button: template.custom_button || '',
     });
     setShowModal(true);
   };
@@ -1125,7 +1241,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
           </h2>
           <p className="text-xs text-text-secondary">Design reusable outreach emails and preview them live before saving</p>
         </div>
-        <Button size="sm" onClick={() => { setEditingTemplate(null); setFormData({ template_name: '', subject: '', body: '', style: 'professional', is_active: true }); setShowModal(true); }}>
+        <Button size="sm" onClick={() => { setEditingTemplate(null); setFormData({ ...EMPTY_TEMPLATE_FORM }); setShowModal(true); }}>
           <span className="material-symbols-outlined text-sm">add</span>
           New Template
         </Button>
@@ -1145,7 +1261,10 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
       ) : (
         <div className="space-y-3">
           {templates.map((template) => {
-            const styleMeta = TEMPLATE_STYLES[template.style as string] || TEMPLATE_STYLES.professional;
+            const isCustomRow = template.style === 'custom';
+            const styleLabel = isCustomRow
+              ? 'Custom'
+              : (TEMPLATE_STYLES[template.style as string] || TEMPLATE_STYLES.professional).name;
             return (
               <div key={template.id} className="flex items-center justify-between p-4 rounded-xl border border-border-subtle bg-surface-container/30 hover:bg-surface-container/50 transition-colors">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1164,8 +1283,14 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-surface-container/50 text-text-secondary">
                     <span className="material-symbols-outlined text-xs">palette</span>
-                    {styleMeta.name}
+                    {styleLabel}
                   </span>
+                  {template.is_default && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-full bg-primary/15 text-primary">
+                      <span className="material-symbols-outlined text-xs">star</span>
+                      Default
+                    </span>
+                  )}
                   <Button variant="secondary" size="sm" onClick={() => handleEdit(template)} className="text-primary hover:text-primary-light">
                     <span className="material-symbols-outlined text-sm">edit</span>
                   </Button>
@@ -1223,7 +1348,7 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
                   <input type="text" value={formData.subject} onChange={(e) => setFormData({ ...formData, subject: e.target.value })} placeholder="Email subject line" className={inputClass} />
                 </div>
 
-                {/* Style picker over the curated TEMPLATE_STYLES */}
+                {/* Style picker over the curated TEMPLATE_STYLES + a Custom mode */}
                 <div>
                   <label className="block text-xs text-text-secondary font-medium mb-1.5">Style</label>
                   <div className="grid grid-cols-2 gap-2">
@@ -1245,8 +1370,80 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
                         </span>
                       </button>
                     ))}
+                    {/* Custom mode — reveals the five color pickers below. */}
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, style: "custom" })}
+                      className={`flex items-start gap-2 p-2.5 rounded-lg border-2 text-left transition-all ${
+                        isCustom
+                          ? "border-primary bg-primary/10"
+                          : "border-border-subtle hover:border-text-secondary/40"
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full mt-0.5 flex-shrink-0"
+                        style={{ background: "conic-gradient(#ef4444,#f59e0b,#10b981,#3b82f6,#8b5cf6,#ef4444)" }}
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-medium text-text-primary">Custom</span>
+                        <span className="block text-[10px] text-text-secondary leading-tight">Your own company colors</span>
+                      </span>
+                    </button>
                   </div>
                 </div>
+
+                {/* Custom color pickers — shown only for the Custom style. */}
+                {isCustom && (
+                  <div className="rounded-lg border border-border-subtle bg-bg-deep/40 p-3 space-y-3">
+                    <p className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider">Company colors</p>
+                    {([
+                      ["custom_header", "Header band", "#2563EB"],
+                      ["custom_accent", "Links & accent", "#3B82F6"],
+                      ["custom_bg", "Background", "#FFFFFF"],
+                      ["custom_text", "Body text", "#374151"],
+                      ["custom_button", "Button", "#3B82F6"],
+                    ] as const).map(([key, label, placeholder]) => {
+                      const val = formData[key];
+                      const swatch = /^#[0-9a-fA-F]{6}$/.test(val) ? val : placeholder;
+                      return (
+                        <div key={key} className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={swatch}
+                            onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+                            aria-label={`${label} color picker`}
+                            className="h-9 w-9 rounded-lg border border-border-subtle bg-transparent cursor-pointer p-0.5 flex-shrink-0"
+                          />
+                          <input
+                            type="text"
+                            value={val}
+                            onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+                            placeholder={placeholder}
+                            className={`${inputClass} max-w-[130px]`}
+                          />
+                          <span className="text-xs text-text-secondary">{label}</span>
+                          {val && (
+                            <button
+                              type="button"
+                              onClick={() => setFormData({ ...formData, [key]: '' })}
+                              className="ml-auto text-[10px] text-text-secondary hover:text-error transition-colors"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                    <p className="text-[10px] text-text-secondary">Empty fields use the platform default. Colors render reliably across email clients.</p>
+                    {!paid && sendLimit != null && (
+                      <p className="text-[10px] text-warning">
+                        {sendsRemaining != null && sendsRemaining > 0
+                          ? `Free preview: ${sendsRemaining} of ${sendLimit} custom-styled sends left. Subscribe for unlimited.`
+                          : `You've used all ${sendLimit} free custom-styled sends. Custom emails now send with the platform look until you subscribe.`}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs text-text-secondary font-medium mb-1.5">Email Body</label>
@@ -1285,15 +1482,29 @@ function EmailTemplatesManager({ showToast }: { showToast: (msg: string, variant
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="is_active"
-                    checked={formData.is_active}
-                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                    className="w-4 h-4 text-primary bg-bg-deep border-border-subtle rounded focus:ring-primary/20"
-                  />
-                  <label htmlFor="is_active" className="text-sm text-text-primary">Active</label>
+                <div className="flex items-center gap-5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="is_active"
+                      checked={formData.is_active}
+                      onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                      className="w-4 h-4 text-primary bg-bg-deep border-border-subtle rounded focus:ring-primary/20"
+                    />
+                    <label htmlFor="is_active" className="text-sm text-text-primary">Active</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="is_default"
+                      checked={formData.is_default}
+                      onChange={(e) => setFormData({ ...formData, is_default: e.target.checked })}
+                      className="w-4 h-4 text-primary bg-bg-deep border-border-subtle rounded focus:ring-primary/20"
+                    />
+                    <label htmlFor="is_default" className="text-sm text-text-primary" title="Auto-loaded when composing an email to a lead">
+                      Default template
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -1592,8 +1803,10 @@ function SettingsContent() {
     const supabase = createClient();
     await supabase.auth.signOut();
     document.cookie = 'lfx_session=; path=/; max-age=0';
-    router.push('/');
-    router.refresh();
+    // Hard navigation — soft router.push leaves the App Router client cache
+    // (previous account's leads/activity/RSC segments) intact and leaks into the
+    // next login until a manual hard refresh. Full document replace clears it.
+    window.location.href = '/';
   };
 
   const handleAddAccount = async () => {

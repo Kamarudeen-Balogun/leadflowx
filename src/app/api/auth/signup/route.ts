@@ -166,7 +166,16 @@ export async function POST(request: NextRequest) {
       });
 
     if (userError) {
-      console.error('[Signup] User creation error occurred');
+      // Surface the real Postgres/PostgREST error. A generic swallowed message
+      // here has masked root causes before (missing service_role grant after a
+      // table recreation, stale schema cache, RLS). Log the structured detail so
+      // production logs show WHY, without leaking it to the client response.
+      console.error('[Signup] User creation error:', {
+        message: userError.message,
+        code: userError.code,
+        details: userError.details,
+        hint: userError.hint,
+      });
       // Clean up. Only delete the org if WE created it in this request — never
       // delete the inviter's existing org when joining via invite.
       if (!resolvedInvite) {
@@ -189,7 +198,12 @@ export async function POST(request: NextRequest) {
       });
 
     if (membershipError) {
-      console.error('[Signup] Membership creation error occurred');
+      console.error('[Signup] Membership creation error:', {
+        message: membershipError.message,
+        code: membershipError.code,
+        details: membershipError.details,
+        hint: membershipError.hint,
+      });
       // Roll back the user (and our own org) so auth doesn't resolve to a
       // membership-less account.
       await adminClient.from('users').delete().eq('id', userId);

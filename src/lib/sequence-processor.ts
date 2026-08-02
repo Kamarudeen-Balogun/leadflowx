@@ -9,6 +9,16 @@ export async function processSequences(): Promise<{
 }> {
   const stats = { processed: 0, sent: 0, failed: 0, skipped: 0 };
 
+  // Bound the work per run. This job is invoked on a schedule (pg_cron, every
+  // ~2 min) inside a serverless function with a hard ~10s wall-clock limit, so
+  // it must never try to drain every active sequence in one pass. We take a
+  // capped batch and rely on the next tick to pick up the rest; a soft deadline
+  // stops mid-batch well before the platform timeout. Ordering by updatedAt asc
+  // gives least-recently-touched sequences priority so nothing starves.
+  const BATCH_LIMIT = 50;
+  const SOFT_DEADLINE_MS = 8000;
+  const startedAt = Date.now();
+
   const activeSequences = await prisma.emailSequence.findMany({
     where: { status: 'active' },
     include: {
@@ -16,9 +26,15 @@ export async function processSequences(): Promise<{
         orderBy: { step: 'asc' },
       },
     },
+    orderBy: { updatedAt: 'asc' },
+    take: BATCH_LIMIT,
   });
 
   for (const sequence of activeSequences) {
+    // Stop before the platform kills us mid-write; the next scheduled tick
+    // resumes with the remaining sequences.
+    if (Date.now() - startedAt > SOFT_DEADLINE_MS) break;
+
     stats.processed++;
 
     const lead = await prisma.lead.findUnique({

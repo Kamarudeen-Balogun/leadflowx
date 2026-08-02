@@ -6,9 +6,8 @@ import { wrapEmailHTML } from "@/lib/email-styles";
 import { renderTemplate, buildTemplateVars } from "@/lib/email-template";
 import { isPaidPlan } from "@/lib/branding";
 import {
-  isTrialActive,
-  getTrialBrandedSendsRemaining,
-  incrementTrialBrandedSendCount,
+  getFreeBrandedSendsRemaining,
+  incrementFreeBrandedSendCount,
 } from "@/lib/trial-branding";
 import { sanitizeUrl, sanitizeHexColor } from "@/lib/sanitize";
 import { consumeCredits } from "@/lib/credits";
@@ -23,7 +22,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const lead = await prisma.lead.findFirst({ where: { id, organizationId: auth.organizationId } });
   if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
-  const { subject, htmlBody, emailAccountId, templateStyle = "professional", senderName, senderTitle, senderCompany } = body;
+  const {
+    subject,
+    htmlBody,
+    emailAccountId,
+    templateStyle = "professional",
+    senderName,
+    senderTitle,
+    senderCompany,
+    customColors: rawCustomColors,
+  } = body;
 
   if (!subject) return NextResponse.json({ error: "subject is required" }, { status: 400 });
   if (!htmlBody) return NextResponse.json({ error: "htmlBody is required" }, { status: 400 });
@@ -84,20 +92,44 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     },
   });
   const paid = !!org && isPaidPlan(org);
-  // Trial orgs get a taste of custom branding for their first N sends
-  // (lifetime); after the cap they fall back to the platform look until they
-  // upgrade. Only consume the allowance if the send actually succeeds.
-  const trialActive = !!org && isTrialActive(org);
-  const trialBrandingAvailable =
-    trialActive && (await getTrialBrandedSendsRemaining(auth.organizationId)) > 0;
-  const useCustomBranding = paid || trialBrandingAvailable;
+
+  // Re-sanitize any custom color set at the email sink (defense in depth). Only
+  // 6-digit hex passes; wrapEmailHTML re-validates too. A "custom" style with no
+  // valid colors just renders as the platform default.
+  const hex = (v: unknown) => {
+    const s = sanitizeHexColor(typeof v === "string" ? v : "");
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : undefined;
+  };
+  const cc = rawCustomColors && typeof rawCustomColors === "object" ? rawCustomColors : {};
+  const customColors = {
+    header: hex(cc.header),
+    accent: hex(cc.accent),
+    bg: hex(cc.bg),
+    text: hex(cc.text),
+    button: hex(cc.button),
+  };
+  const hasCustomColors = Object.values(customColors).some(Boolean);
+
+  // A send is "custom-styled" when it would carry the org's own branding: a
+  // custom template color set, an uploaded logo, or a brand accent color. That's
+  // exactly what the free demo allowance meters (see trial-branding.ts).
+  const wantsBranding =
+    templateStyle === "custom" || hasCustomColors || !!org?.brandLogoUrl || !!org?.brandColor;
+
+  // Paid = unlimited. Non-paid = first N branded sends (lifetime, per org) as a
+  // full-potential demo; after the cap, fall back to the platform look. Only
+  // consume the allowance if the send actually succeeds.
+  const freeBrandedRemaining = paid ? Infinity : await getFreeBrandedSendsRemaining(auth.organizationId);
+  const useCustomBranding = wantsBranding && (paid || freeBrandedRemaining > 0);
+  // Whether we should burn one free allowance unit after a successful send.
+  const willConsumeFreeSend = useCustomBranding && !paid;
 
   const platformMark = paid ? "subtle" : "prominent";
   // Branded orgs get their own name in the header; others keep LeadFlowX
   // prominent (header default) so the platform stays front-and-center.
   const brandName = useCustomBranding ? senderCompany || org?.name || undefined : undefined;
   // Re-sanitize branding at the email sink (defense in depth). Applied for paid
-  // orgs and trial orgs still within their branded-send allowance.
+  // orgs and non-paid orgs still within their branded-send allowance.
   const brandLogoUrl =
     useCustomBranding && org?.brandLogoUrl ? sanitizeUrl(org.brandLogoUrl) || undefined : undefined;
   const accentColor =
@@ -111,6 +143,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       brandName,
       logoUrl: brandLogoUrl,
       accentColor,
+      // Only apply the custom color set when allowed; otherwise the platform
+      // preset shows through (the demo cap has been reached).
+      ...(useCustomBranding && hasCustomColors ? { customColors } : {}),
     });
   }
 
@@ -128,11 +163,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   if (result.success) {
-    // A trial org just spent one of its lifetime branded sends. Only count it
-    // when the branding was actually applied (trial, not paid) and the send
-    // went out, so a failed send never burns the allowance.
-    if (trialBrandingAvailable && !paid) {
-      await incrementTrialBrandedSendCount(auth.organizationId);
+    // A non-paid org just spent one of its lifetime branded sends. Only count it
+    // when the branding was actually applied (non-paid) and the send went out,
+    // so a failed send never burns the allowance.
+    if (willConsumeFreeSend) {
+      await incrementFreeBrandedSendCount(auth.organizationId);
     }
 
     // Clear outreach draft after sending

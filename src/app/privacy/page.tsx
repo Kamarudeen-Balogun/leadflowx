@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Privacy Policy</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: July 12, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: August 2, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -65,6 +65,7 @@ export default function PrivacyPolicyPage() {
                 <li>Lead and contact data you import or create within the platform</li>
                 <li>Billing information (processed securely via our payment provider)</li>
                 <li>Communications you send through the platform</li>
+                <li>Branding assets you upload (such as your company logo) and brand settings (colors, headline, and email template styles)</li>
               </ul>
               <p className="mt-3 mb-2">We also automatically collect:</p>
               <ul className="list-disc list-inside space-y-1 ml-2">
@@ -80,6 +81,7 @@ export default function PrivacyPolicyPage() {
                 <li>Provide and maintain the LeadFlowX service</li>
                 <li>Enrich lead data using our AI processing pipeline</li>
                 <li>Send transactional emails (account alerts, sequence sends on your behalf)</li>
+                <li>Display your branding — a logo you upload is stored in public cloud storage so it can be shown in the emails you send and on your public capture, QR, booking, and form pages. Do not upload a logo you do not have the rights to use or that you consider confidential.</li>
                 <li>Improve product features and user experience</li>
                 <li>Detect and prevent abuse, fraud, or security issues</li>
                 <li>Communicate product updates and support responses</li>

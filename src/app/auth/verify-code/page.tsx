@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { toggleTheme, getThemePreference } from '@/components/ui/ThemeProvider';
 
 function VerifyCodeContent() {
   const router = useRouter();
@@ -19,10 +20,9 @@ function VerifyCodeContent() {
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
-    const saved = localStorage.getItem('theme');
-    const isDark = saved ? saved === 'dark' : true;
-    setDark(isDark);
-    document.documentElement.classList.toggle('light', !isDark);
+    // Sync with the theme already applied by the blocking script in layout.tsx
+    // (explicit saved choice > OS preference > light), same as login/signup.
+    setDark(getThemePreference());
   }, []);
 
   // Resend cooldown timer
@@ -234,8 +234,7 @@ function VerifyCodeContent() {
           onClick={() => {
             const next = !dark;
             setDark(next);
-            localStorage.setItem('theme', next ? 'dark' : 'light');
-            document.documentElement.classList.toggle('light', !next);
+            toggleTheme(next);
           }}
           className="p-2 rounded-lg hover:bg-surface-container-high transition-colors text-text-secondary"
           title="Toggle theme"

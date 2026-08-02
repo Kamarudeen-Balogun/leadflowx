@@ -1,14 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
-import { sanitizePlainText, sanitizeString } from "@/lib/sanitize";
+import { sanitizePlainText, sanitizeHexColor } from "@/lib/sanitize";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
+import { isPaidPlan } from "@/lib/branding";
+import { getFreeBrandedSendsRemaining, FREE_CUSTOM_STYLED_SEND_LIMIT } from "@/lib/trial-branding";
 
-// Only allow persisting a style that actually exists; anything else (including
-// legacy/removed styles) falls back to the platform default.
+// Allow a preset style, or "custom" when the caller supplies a custom color set.
+// Anything else (legacy/removed styles) falls back to the platform default.
 function resolveStyle(value: unknown): string {
   const v = typeof value === "string" ? value : "";
+  if (v === "custom") return "custom";
   return v in TEMPLATE_STYLES ? v : "professional";
+}
+
+// A hex color, normalized to 6 digits (or null). sanitizeHexColor accepts
+// 3/6/8-digit; we keep only 6-digit for the email renderer's validators.
+function toHex(value: unknown): string | null {
+  const s = sanitizeHexColor(typeof value === "string" ? value : "");
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : null;
+}
+
+// The header may be a hex or a conservative linear-gradient(...) string. Mirror
+// the allow-list used in email-styles.ts so a stored value always renders.
+function toHeader(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const t = value.trim();
+  const hex = toHex(t);
+  if (hex) return hex;
+  return /^linear-gradient\(\s*-?\d{1,3}deg\s*(,\s*#[0-9a-fA-F]{6}(\s+\d{1,3}%)?){2,4}\s*\)$/.test(t)
+    ? t
+    : null;
 }
 
 // User-owned outreach email templates, scoped to the caller's organization.
@@ -23,6 +45,12 @@ interface TemplateRow {
   segment: string;
   style: string;
   isActive: boolean;
+  customHeader: string | null;
+  customAccent: string | null;
+  customBg: string | null;
+  customText: string | null;
+  customButton: string | null;
+  isDefault: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,8 +65,25 @@ function serialize(t: TemplateRow) {
     segment: t.segment,
     style: t.style,
     is_active: t.isActive,
+    custom_header: t.customHeader,
+    custom_accent: t.customAccent,
+    custom_bg: t.customBg,
+    custom_text: t.customText,
+    custom_button: t.customButton,
+    is_default: t.isDefault,
     created_at: t.createdAt,
     updated_at: t.updatedAt,
+  };
+}
+
+// Pull + validate the five custom color fields from a request body.
+function readCustomColors(body: Record<string, unknown>) {
+  return {
+    customHeader: toHeader(body.custom_header),
+    customAccent: toHex(body.custom_accent),
+    customBg: toHex(body.custom_bg),
+    customText: toHex(body.custom_text),
+    customButton: toHex(body.custom_button),
   };
 }
 
@@ -46,12 +91,31 @@ export async function GET() {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const templates = await prisma.emailTemplate.findMany({
-    where: { organizationId: auth.organizationId },
-    orderBy: { createdAt: "desc" },
-  });
+  const [templates, org] = await Promise.all([
+    prisma.emailTemplate.findMany({
+      where: { organizationId: auth.organizationId },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.organization.findUnique({
+      where: { id: auth.organizationId },
+      select: { plan: true, subscriptionEndsAt: true },
+    }),
+  ]);
 
-  return NextResponse.json({ templates: templates.map(serialize) });
+  // Custom styles + logo are unlimited for paid orgs; non-paid orgs get a
+  // lifetime demo allowance (see trial-branding.ts). Surface both so the editor
+  // can show a meter and gate the "Custom" style for exhausted free orgs.
+  const paid = !!org && isPaidPlan(org);
+  const customStyledSendsRemaining = paid
+    ? null // unlimited
+    : await getFreeBrandedSendsRemaining(auth.organizationId);
+
+  return NextResponse.json({
+    templates: templates.map(serialize),
+    paid,
+    customStyledSendLimit: FREE_CUSTOM_STYLED_SEND_LIMIT,
+    customStyledSendsRemaining,
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -75,8 +139,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const colors = readCustomColors(body);
+  const isDefault = Boolean(body.is_default);
+
   try {
-    const template = await prisma.emailTemplate.create({
+    // Setting a template as default must clear the flag on the org's other
+    // templates so exactly one default ever exists — do both atomically.
+    const create = prisma.emailTemplate.create({
       data: {
         organizationId: auth.organizationId,
         templateName,
@@ -85,8 +154,21 @@ export async function POST(request: NextRequest) {
         segment,
         style,
         isActive: body.is_active ?? true,
+        ...colors,
+        isDefault,
       },
     });
+    const template = isDefault
+      ? (
+          await prisma.$transaction([
+            prisma.emailTemplate.updateMany({
+              where: { organizationId: auth.organizationId, isDefault: true },
+              data: { isDefault: false },
+            }),
+            create,
+          ])
+        )[1]
+      : await create;
     return NextResponse.json({ template: serialize(template), success: true });
   } catch (err: any) {
     // Unique constraint is (organizationId, templateName).
@@ -140,9 +222,39 @@ export async function PUT(request: NextRequest) {
   if (body.is_active !== undefined) {
     data.isActive = Boolean(body.is_active);
   }
+  // Custom colors: each field is set (validated) or explicitly cleared to null
+  // when the key is present. Absent keys are left untouched.
+  for (const [bodyKey, col] of [
+    ["custom_header", "customHeader"],
+    ["custom_accent", "customAccent"],
+    ["custom_bg", "customBg"],
+    ["custom_text", "customText"],
+    ["custom_button", "customButton"],
+  ] as const) {
+    if (body[bodyKey] !== undefined) {
+      data[col] = col === "customHeader" ? toHeader(body[bodyKey]) : toHex(body[bodyKey]);
+    }
+  }
+
+  const makeDefault = body.is_default === true;
+  if (body.is_default !== undefined) {
+    data.isDefault = Boolean(body.is_default);
+  }
 
   try {
-    const template = await prisma.emailTemplate.update({ where: { id }, data });
+    const update = prisma.emailTemplate.update({ where: { id }, data });
+    // Promoting this template to default clears the flag on its siblings.
+    const template = makeDefault
+      ? (
+          await prisma.$transaction([
+            prisma.emailTemplate.updateMany({
+              where: { organizationId: auth.organizationId, isDefault: true, id: { not: id } },
+              data: { isDefault: false },
+            }),
+            update,
+          ])
+        )[1]
+      : await update;
     return NextResponse.json({ template: serialize(template), success: true });
   } catch (err: any) {
     if (err?.code === "P2002") {

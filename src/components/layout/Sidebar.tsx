@@ -88,8 +88,13 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
     const supabase = createClient();
     await supabase.auth.signOut();
     document.cookie = 'lfx_session=; path=/; max-age=0';
-    router.push('/');
-    router.refresh();
+    // Hard navigation (not router.push/refresh). A soft navigation leaves the
+    // App Router's client-side cache — the previous account's rendered leads,
+    // activity, and RSC segments — intact, so the NEXT login would briefly show
+    // the old account's data until a manual hard refresh. Replacing the whole
+    // document tears down all client cache + in-memory state, guaranteeing the
+    // next session starts clean. This is the fix for the cross-account leak.
+    window.location.href = '/';
   };
 
   const handleToggle = () => {
