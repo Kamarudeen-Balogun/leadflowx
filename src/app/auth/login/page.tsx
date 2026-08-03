@@ -63,6 +63,15 @@ export default function LoginPage() {
       } catch {
         // Cookie set may fail in some contexts, continue anyway
       }
+      // If the user arrived from a team invite link, hand back to the invite
+      // accept endpoint now that a real session exists. It will join + switch to
+      // the inviter's workspace and land them on the team page with a toast.
+      const inviteToken = new URLSearchParams(window.location.search).get('invite');
+      if (inviteToken) {
+        window.location.href = `/api/team/invite/${inviteToken}/accept`;
+        return;
+      }
+
       // Route to onboarding if it hasn't been completed yet, otherwise the
       // dashboard. Hard navigation (window.location) rather than router.push so
       // the incoming session renders against a fresh App Router cache — a soft

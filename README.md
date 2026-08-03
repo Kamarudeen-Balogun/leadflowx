@@ -21,6 +21,8 @@ B2B sales teams waste hours manually researching prospects, crafting personalize
 - **Email Sequences** — Automated multi-touch sequences with reply tracking
 - **QR & Link Capture** — Share a link or QR code that drops new leads straight into your pipeline
 - **Multi-Channel Alerts** — Real-time notifications by email and Telegram for replies and high-intent leads
+- **Team Workspaces & Roles** — Invite teammates under a four-role hierarchy (Owner, Admin, Member, Viewer) with office titles, transferable ownership, and transactional email on every change
+- **Built-in Team Chat** — Full-screen real-time chat with voice notes, images, video, documents, emoji reactions, WhatsApp-style read receipts, and per-member unread badges
 - **Real-Time Dashboard** — KPIs, trends, and queue monitoring at a glance
 
 ---
@@ -76,6 +78,9 @@ Share a hosted capture link or QR code. Anyone who fills it in becomes a lead in
 
 ### 🔔 Multi-Channel Notifications
 Get alerted the moment a lead replies or turns high-intent. Notifications go to your dashboard, email, and (once linked) Telegram, so nothing slips through.
+
+### 👥 Team & Real-Time Chat
+Invite teammates into an Organization workspace with a four-role hierarchy (**Owner → Admin → Member → Viewer**) and per-member office titles. Owners can transfer ownership; role changes, invites, and removals trigger transactional emails. A built-in **team chat** streams in real time — text, emoji, reactions, voice notes, images, video, and documents — with WhatsApp-style read receipts, per-member unread badges, and a theme switcher. Chat is scoped to the active workspace, so messages never cross organizations.
 
 ### 🎨 Branded Outreach & Custom Styles
 Upload your company logo once — it appears in email headers and across every public surface (capture pages, QR landing, booking, embedded forms). Design a **Custom** email style with your own header/gradient, accent, background, text, and button colors, then set a **default template** that auto-loads when you compose outreach.

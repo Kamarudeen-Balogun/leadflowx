@@ -12,6 +12,7 @@ import { ResponseViewer } from "@/components/ui/ResponseViewer";
 import { ReachOutModal } from "@/components/ui/ReachOutModal";
 import { EmailPreviewModal } from "@/components/ui/EmailPreviewModal";
 import { ScheduleMeetingModal } from "@/components/ui/ScheduleMeetingModal";
+import { readJson, errorMessage as friendlyError } from "@/lib/http";
 
 interface LeadData {
   id: string;
@@ -434,17 +435,9 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
         body: JSON.stringify(editData),
       });
       if (!res.ok) {
-        let errorMessage = `Failed to save: ${res.status}`;
-        try {
-          const error = await res.json();
-          errorMessage = error.error || errorMessage;
-        } catch {
-          // Response wasn't JSON, use status text
-          errorMessage = `Failed to save: ${res.statusText || res.status}`;
-        }
-        throw new Error(errorMessage);
+        throw new Error(await friendlyError(res, `Failed to save: ${res.status}`));
       }
-      const updated = await res.json();
+      const updated = await readJson<LeadData>(res);
       setLead(updated);
       setIsEditing(false);
       setToast({ message: "Lead details updated successfully", icon: "check_circle", variant: "success" });
@@ -522,8 +515,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       });
 
       if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.error || "Failed to send");
+        throw new Error(await friendlyError(res, "Failed to send email"));
       }
 
       setToast({ message: `Email sent to ${lead.email}`, icon: "send", variant: "success" });

@@ -1,17 +1,20 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { BaseModal } from "@/components/modals/BaseModal";
 import { ConfirmDialog } from "@/components/modals/ConfirmDialog";
 import { Toast } from "@/components/ui/Toast";
+import { assignableRoles, assignableTitles, roleLabel, canManage as canManageRole } from "@/lib/roles";
 
 interface Member {
   id: string;
   email: string;
   name: string | null;
   role: string;
+  title: string | null;
   avatarUrl: string | null;
   lastLoginAt: string | null;
   createdAt: string;
@@ -27,6 +30,13 @@ interface Invite {
 }
 
 type ToastState = { message: string; variant: "success" | "info" | "error" | "warning"; icon: string };
+
+// One-line description of each role for the invite dropdown.
+const ROLE_BLURB: Record<string, string> = {
+  admin: "full access, no billing",
+  member: "manage leads & send email",
+  viewer: "view leads & data only",
+};
 
 export default function TeamPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -47,14 +57,27 @@ export default function TeamPage() {
 
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  // Unread team-chat count for the header badge. Polled lightly (its own cursor
+  // per member lives on OrgMembership.lastReadAt), and cleared when you open chat.
+  const [unread, setUnread] = useState(0);
+
   // Per-row pending states so each button shows its own spinner.
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [changingRoleId, setChangingRoleId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [transferTarget, setTransferTarget] = useState<Member | null>(null);
+  const [transferring, setTransferring] = useState(false);
 
   // Only owners and admins can manage the team. Viewers get a read-only view.
   const canManage = userRole === "owner" || userRole === "admin";
+
+  // Role hierarchy for the UI (server enforces the same rules via canManage()):
+  // you can only act on someone strictly below you, and never on an owner.
+  const canManageMember = (m: Member) => canManageRole(userRole as any, m.role as any);
+
+  // Roles this actor may grant, for the invite + change-role dropdowns.
+  const grantableRoles = assignableRoles(userRole as any);
 
   const loadData = useCallback(async () => {
     try {
@@ -81,6 +104,49 @@ export default function TeamPage() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  // Poll the unread team-chat count for the header badge. Cheap count query;
+  // 20s cadence keeps it fresh without hammering the API.
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const res = await fetch("/api/team/chat/unread");
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        if (alive && typeof data.unread === "number") setUnread(data.unread);
+      } catch {
+        /* offline / transient — keep the last count */
+      }
+    };
+    tick();
+    const id = setInterval(tick, 20000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  // When the invite-accept route redirects here with ?joined=…, welcome the
+  // new member and point them at the workspace switcher so they know how to
+  // hop back to their personal space. Runs once, then strips the query param.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const joined = params.get("joined");
+    if (!joined) return;
+    setToast({
+      message:
+        joined === "already"
+          ? "You're already on this team — switched you to this workspace."
+          : "You've joined the team! Use the workspace switcher in the sidebar to hop back to your own space anytime.",
+      variant: "success",
+      icon: "check_circle",
+    });
+    // Clean the URL so a refresh doesn't re-toast.
+    params.delete("joined");
+    const qs = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (qs ? `?${qs}` : ""));
+  }, []);
+
   const handleInvite = async () => {
     setSending(true);
     setError(null);
@@ -90,8 +156,10 @@ export default function TeamPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to send invite");
+      // Guard against a non-JSON body (e.g. an unexpected 500) so we never throw
+      // the cryptic "Unexpected token … is not valid JSON" at the user.
+      const data = await res.json().catch(() => ({} as { error?: string; email?: string; emailSent?: boolean }));
+      if (!res.ok) throw new Error(data.error || "Couldn't send the invite. Please try again.");
       setShowInvite(false);
       setInviteEmail("");
       setInviteRole("viewer");
@@ -172,6 +240,32 @@ export default function TeamPage() {
     }
   };
 
+  const confirmTransferOwnership = async () => {
+    if (!transferTarget) return;
+    setTransferring(true);
+    try {
+      const res = await fetch("/api/team/transfer-ownership", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: transferTarget.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to transfer ownership");
+      const name = transferTarget.name || transferTarget.email;
+      setTransferTarget(null);
+      setToast({
+        message: `Ownership transferred to ${name}. You're now an admin.`,
+        variant: "success",
+        icon: "workspace_premium",
+      });
+      // Re-fetch so the roster shows the new owner / old-admin roles.
+      await loadData();
+    } catch (err: any) {
+      setToast({ message: err.message || "Failed to transfer ownership", variant: "error", icon: "error" });
+      setTransferring(false);
+    }
+  };
+
   const confirmLeaveWorkspace = async () => {
     setLeaving(true);
     try {
@@ -244,12 +338,28 @@ export default function TeamPage() {
             {members.length} member{members.length !== 1 ? "s" : ""}
           </p>
         </div>
-        {canManage && (
-          <Button variant="primary" onClick={() => setShowInvite(true)}>
-            <span className="material-symbols-outlined text-sm mr-1">person_add</span>
-            Invite
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {/* Everyone on the team can open chat; the badge shows unread from others. */}
+          <Link
+            href="/chat"
+            onClick={() => setUnread(0)}
+            className="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium bg-surface-container-high text-text-primary hover:bg-surface-container transition-colors"
+          >
+            <span className="material-symbols-outlined text-base">forum</span>
+            Chat
+            {unread > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-error text-white text-[10px] font-bold leading-none">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </Link>
+          {canManage && (
+            <Button variant="primary" onClick={() => setShowInvite(true)}>
+              <span className="material-symbols-outlined text-sm mr-1">person_add</span>
+              Invite
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -271,36 +381,65 @@ export default function TeamPage() {
                 {m.name?.[0]?.toUpperCase() || m.email[0].toUpperCase()}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-text-primary truncate">{m.name || m.email}</p>
+                <p className="text-sm font-medium text-text-primary truncate">
+                  {m.name || m.email}
+                  {m.title && (
+                    <span className="ml-2 text-[10px] font-semibold text-secondary bg-secondary/10 px-1.5 py-0.5 rounded align-middle">
+                      {m.title}
+                    </span>
+                  )}
+                </p>
                 <p className="text-xs text-text-secondary truncate">{m.email}</p>
               </div>
               <div className="flex items-center gap-2">
                 {m.role === "owner" ? (
                   <span className="text-xs font-semibold text-primary bg-primary/10 px-2 py-1 rounded-full">Owner</span>
-                ) : canManage ? (
+                ) : canManageMember(m) ? (
                   <select
                     value={m.role}
                     disabled={changingRoleId === m.id}
                     onChange={(e) => handleChangeRole(m.id, e.target.value)}
                     className="text-xs bg-surface-container border border-border-subtle rounded-lg px-2 py-1 text-text-primary disabled:opacity-50"
                   >
-                    <option value="admin">Admin</option>
-                    <option value="viewer">Viewer</option>
+                    {/* Roles the actor may grant (strictly below their own). If the
+                        member's current role isn't grantable by this actor (e.g. an
+                        admin viewing another admin) it still shows as a static option
+                        so the select isn't blank — but canManageMember already hides
+                        the dropdown in that case. */}
+                    {!grantableRoles.includes(m.role as any) && (
+                      <option value={m.role}>{roleLabel(m.role)}</option>
+                    )}
+                    {grantableRoles.map((r) => (
+                      <option key={r} value={r}>{roleLabel(r)}</option>
+                    ))}
                   </select>
                 ) : (
                   <span className="text-xs font-medium text-text-secondary capitalize bg-surface-container-high px-2 py-1 rounded-full">
-                    {m.role}
+                    {roleLabel(m.role)}
                   </span>
                 )}
-                {canManage && m.role !== "owner" && (
-                  <button
-                    onClick={() => setRemoveTarget(m)}
-                    disabled={changingRoleId === m.id}
-                    className="p-1 rounded-lg hover:bg-error/10 text-text-secondary hover:text-error transition-colors disabled:opacity-50"
-                    title="Remove member"
-                  >
-                    <span className="material-symbols-outlined text-lg">close</span>
-                  </button>
+                {canManageMember(m) && (
+                  <>
+                    {/* Only the owner can hand ownership to someone else. */}
+                    {userRole === "owner" && m.role !== "owner" && (
+                      <button
+                        onClick={() => setTransferTarget(m)}
+                        disabled={changingRoleId === m.id}
+                        className="p-1 rounded-lg hover:bg-primary/10 text-text-secondary hover:text-primary transition-colors disabled:opacity-50"
+                        title="Transfer ownership"
+                      >
+                        <span className="material-symbols-outlined text-lg">workspace_premium</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setRemoveTarget(m)}
+                      disabled={changingRoleId === m.id}
+                      className="p-1 rounded-lg hover:bg-error/10 text-text-secondary hover:text-error transition-colors disabled:opacity-50"
+                      title="Remove member"
+                    >
+                      <span className="material-symbols-outlined text-lg">close</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -384,8 +523,11 @@ export default function TeamPage() {
               onChange={(e) => setInviteRole(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-surface-container border border-border-subtle text-text-primary text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none"
             >
-              <option value="viewer">Viewer — can view leads & data</option>
-              <option value="admin">Admin — full access, no billing</option>
+              {grantableRoles.map((r) => (
+                <option key={r} value={r}>
+                  {roleLabel(r)} — {ROLE_BLURB[r]}
+                </option>
+              ))}
             </select>
           </div>
           {error && <p className="text-sm text-error">{error}</p>}
@@ -432,6 +574,26 @@ export default function TeamPage() {
         confirmLabel="Leave"
         loading={leaving}
         message="You'll immediately lose access to this company's leads and data. You can be re-invited later. Your personal workspace stays intact."
+      />
+
+      {/* Transfer ownership confirmation */}
+      <ConfirmDialog
+        isOpen={!!transferTarget}
+        onClose={() => setTransferTarget(null)}
+        onConfirm={confirmTransferOwnership}
+        variant="danger"
+        icon="workspace_premium"
+        title="Transfer ownership"
+        confirmLabel="Transfer ownership"
+        loading={transferring}
+        message={
+          <>
+            Make <span className="font-semibold text-text-primary">{transferTarget?.name || transferTarget?.email}</span> the
+            owner of this workspace? They'll gain full control, including billing. You'll step down to{" "}
+            <span className="font-semibold text-text-primary">admin</span> and won't be able to undo this yourself — only the
+            new owner can transfer it back.
+          </>
+        }
       />
 
       {toast && (

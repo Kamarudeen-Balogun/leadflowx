@@ -58,6 +58,7 @@ model Organization {
   credits         Credit[]
   adCredits       AdCredit[]
   creditConsumptions CreditConsumption[]
+  chatMessages    ChatMessage[]
 
   @@map("organizations")
 }
@@ -97,6 +98,10 @@ model User {
 
   marketingEmails MarketingEmailLog[]
 
+  chatMessages    ChatMessage[]
+  chatReactions   ChatReaction[]
+  chatReceipts    ChatReceipt[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -111,7 +116,9 @@ model OrgMembership {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  role           String   @default("viewer") // owner, admin, viewer — role within THIS org
+  role           String   @default("viewer") // owner, admin, member, viewer — role within THIS org
+  title          String?  // office title/badge for team chat, e.g. "Head of Sales" (display-only, distinct from User.jobRole)
+  lastReadAt     DateTime? // team-chat unread cursor for this member in this org
   createdAt      DateTime @default(now())
 
   @@unique([userId, organizationId])
@@ -1152,4 +1159,58 @@ model CreditConsumption {
   @@index([actionType])
   @@index([createdAt])
   @@map("credit_consumption")
+}
+
+// ── Team Chat ────────────────────────────────────────────────────────────────
+// Realtime team chat scoped to an organization. Messages are delivered live via
+// a Supabase Broadcast channel (org:<id>:chat) published server-side after each
+// write; these tables are the durable history + receipts + reactions.
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  kind           String   @default("text") // text | voice | file | image
+  body           String?  // text content or caption
+  attachmentUrl  String?  // R2 object key or public URL
+  attachmentMeta String?  // JSON: { name, size, mime, durationMs }
+  createdAt      DateTime @default(now())
+  editedAt       DateTime?
+  deletedAt      DateTime? // soft delete so "message deleted" can render
+
+  reactions      ChatReaction[]
+  receipts       ChatReceipt[]
+
+  @@index([organizationId, createdAt])
+  @@index([senderId])
+  @@map("chat_messages")
+}
+
+model ChatReaction {
+  id        String   @id @default(cuid())
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji     String
+  createdAt DateTime @default(now())
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@map("chat_reactions")
+}
+
+model ChatReceipt {
+  id        String   @id @default(cuid())
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt    DateTime @default(now())
+
+  @@unique([messageId, userId])
+  @@index([messageId])
+  @@map("chat_receipts")
 }

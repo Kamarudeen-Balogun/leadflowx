@@ -11,6 +11,7 @@ type InviteStatus =
   | "revoked"
   | "expired"
   | "already_member"
+  | "wrong_account"
   | "unknown";
 
 const STATUS_CONTENT: Record<
@@ -50,12 +51,21 @@ const STATUS_CONTENT: Record<
     primary: { label: "Go to sign in", href: "/auth/login" },
   },
   already_member: {
-    icon: "swap_horiz",
+    icon: "groups",
     tone: "text-primary",
-    title: "You already belong to a workspace",
+    title: "You're already on this team",
     message:
-      "Your account is already part of another workspace. Multi-workspace switching — so you can keep your own space and join this team without them mixing — is coming soon. For now, contact the team admin if you need to move over.",
+      "You already belong to this workspace. Open it from the workspace switcher in the sidebar — you can hop between your own space and this team anytime without them mixing.",
     primary: { label: "Go to my dashboard", href: "/dashboard" },
+  },
+  wrong_account: {
+    icon: "person_off",
+    tone: "text-amber-400",
+    title: "This invite is for a different email",
+    message:
+      "You're signed in with an account that doesn't match this invite. Sign out and sign back in with the email the invite was sent to, then open the link again.",
+    primary: { label: "Go to sign in", href: "/auth/login" },
+    secondary: { label: "Go to my dashboard", href: "/dashboard" },
   },
   unknown: {
     icon: "help",

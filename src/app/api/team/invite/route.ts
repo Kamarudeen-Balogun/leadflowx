@@ -5,6 +5,19 @@ import { sendEmail } from "@/lib/email-sender";
 import { sendEmail as sendTransactionalEmail } from "@/lib/email-service";
 import { createNotification } from "@/lib/notifications";
 import { SITE_URL } from "@/lib/site";
+import { assignableRoles, canManageTeam, normalizeRole } from "@/lib/roles";
+import { notifyInviteRevoked, notifyAdminsOfActivity } from "@/lib/team-email";
+
+/** Emails of the org's owners/admins, excluding one user id (the actor). */
+async function adminRecipients(organizationId: string, excludeUserId: string): Promise<string[]> {
+  const admins = await prisma.orgMembership.findMany({
+    where: { organizationId, role: { in: ["owner", "admin"] } },
+    select: { user: { select: { id: true, email: true } } },
+  });
+  return admins
+    .filter((a) => a.user.id !== excludeUserId && a.user.email)
+    .map((a) => a.user.email);
+}
 
 /**
  * GET /api/team/invite — list pending invites for the org
@@ -33,18 +46,26 @@ export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  if (!["owner", "admin"].includes(auth.userRole)) {
+  if (!canManageTeam(auth.userRole)) {
     return NextResponse.json({ error: "Only owners and admins can invite" }, { status: 403 });
   }
 
   const body = await request.json().catch(() => ({}));
   const email = (body.email || "").trim().toLowerCase();
-  const role = ["admin", "viewer"].includes(body.role) ? body.role : "viewer";
+  // Role must be one the actor is actually allowed to grant (admins can't mint
+  // other admins; nobody invites an owner). Falls back to viewer.
+  const requested = normalizeRole(body.role);
+  const role = assignableRoles(auth.userRole).includes(requested) ? requested : "viewer";
 
   if (!email || !email.includes("@")) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }
 
+  // Everything below can hit the DB / email providers. Wrap it so a thrown
+  // error always comes back as JSON — otherwise Next.js returns a plain-text
+  // 500 ("An error occurred…") and the client's res.json() blows up with the
+  // cryptic "Unexpected token 'A'… is not valid JSON".
+  try {
   // Check org is organization type
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
@@ -71,7 +92,23 @@ export async function POST(request: NextRequest) {
     where: { email, organizationId: auth.organizationId },
   });
   if (existing) {
-    return NextResponse.json({ error: "Already a team member" }, { status: 409 });
+    return NextResponse.json({ error: "That person is already a team member." }, { status: 409 });
+  }
+
+  // Block re-inviting someone who already has a LIVE pending invite. The unique
+  // constraint is on (email, organizationId) regardless of status, so the upsert
+  // below would silently "re-send" — which is exactly why a second invite still
+  // went out even after the client showed an error. Only let the upsert refresh
+  // an invite that is expired or was revoked.
+  const priorInvite = await prisma.teamInvite.findUnique({
+    where: { email_organizationId: { email, organizationId: auth.organizationId } },
+    select: { status: true, expiresAt: true },
+  });
+  if (priorInvite && priorInvite.status === "pending" && priorInvite.expiresAt > new Date()) {
+    return NextResponse.json(
+      { error: "That person already has a pending invite. Revoke it first to change their role or resend." },
+      { status: 409 }
+    );
   }
 
   // Upsert invite (re-send if expired/revoked)
@@ -150,12 +187,31 @@ export async function POST(request: NextRequest) {
     sendTelegram: false,
   }).catch((err) => console.error("[Team] Failed to create invite notification:", err));
 
+  // Email the org's OTHER owners/admins so they know who invited whom. Best-effort.
+  adminRecipients(auth.organizationId, auth.userId)
+    .then((recipients) => {
+      if (!recipients.length) return;
+      return notifyAdminsOfActivity({
+        recipients,
+        orgName,
+        summary: `${auth.userName || auth.userEmail} invited ${email} to join as ${role}.`,
+      });
+    })
+    .catch((err) => console.error("[Team] Failed to notify admins of invite:", err));
+
   return NextResponse.json({
     success: true,
     emailSent,
     invite: { id: invite.id, email, role, expiresAt },
     ...(!emailSent ? { warning: "Invite saved but email could not be sent. Share the invite link manually." } : {}),
   }, { status: 201 });
+  } catch (err) {
+    console.error("[Team] Invite failed:", err);
+    return NextResponse.json(
+      { error: "Something went wrong sending that invite. Please try again." },
+      { status: 500 }
+    );
+  }
 }
 
 /**
@@ -173,7 +229,7 @@ export async function DELETE(request: NextRequest) {
   const inviteId = searchParams.get("id");
   if (!inviteId) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
-  // Read the invite first so the notification can name who was revoked.
+  // Read the invite first so the notification/emails can name who was revoked.
   const invite = await prisma.teamInvite.findFirst({
     where: { id: inviteId, organizationId: auth.organizationId, status: "pending" },
     select: { email: true },
@@ -185,13 +241,33 @@ export async function DELETE(request: NextRequest) {
   });
 
   if (invite) {
+    const orgName = auth.organizationName || "the team";
+    const actorName = auth.userName || auth.userEmail;
+
     await createNotification({
       organizationId: auth.organizationId,
       type: "team",
       title: "Invite revoked",
-      message: `${auth.userName || "A team member"} revoked the invite to ${invite.email}.`,
+      message: `${actorName} revoked the invite to ${invite.email}.`,
       sendTelegram: false,
     }).catch((err) => console.error("[Team] Failed to create revoke notification:", err));
+
+    // Tell the invitee their invite was pulled.
+    notifyInviteRevoked({ email: invite.email, orgName, actorName }).catch((err) =>
+      console.error("[Team] Failed to email revoked invitee:", err)
+    );
+
+    // Tell the other owners/admins who revoked whom.
+    adminRecipients(auth.organizationId, auth.userId)
+      .then((recipients) => {
+        if (!recipients.length) return;
+        return notifyAdminsOfActivity({
+          recipients,
+          orgName,
+          summary: `${actorName} revoked the invite to ${invite.email}.`,
+        });
+      })
+      .catch((err) => console.error("[Team] Failed to notify admins of revoke:", err));
   }
 
   return NextResponse.json({ success: true });

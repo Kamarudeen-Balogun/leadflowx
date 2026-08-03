@@ -106,60 +106,67 @@ export async function POST(request: NextRequest) {
     const userId = authData.user.id;
     const now = new Date().toISOString();
 
-    // Determine the org + role this user lands in.
-    let orgId: string;
+    // Every user gets their own personal (home) workspace — even when joining via
+    // an invite. The invite sets their *active* org to the inviter's team so they
+    // land there post-onboarding. personalOrgId is the home org; activeOrgId is
+    // where they land post-onboarding.
+    const personalOrgId = randomUUID();
     let userRole: string;
+    let activeOrgId: string;
     let orgName: string;
 
     if (resolvedInvite) {
-      // Join the inviter's existing org — do NOT create a new one.
-      orgId = resolvedInvite.organizationId;
+      // Create a personal workspace + join the inviter's org.
+      activeOrgId = resolvedInvite.organizationId;
       userRole = resolvedInvite.role;
       const existingOrg = await adminClient
         .from('organizations')
         .select('name')
-        .eq('id', orgId)
+        .eq('id', activeOrgId)
         .single();
       orgName = existingOrg.data?.name || company || '';
     } else {
-      // Standard path: create a fresh organization owned by this user.
-      orgId = randomUUID();
+      // Standard path: personal workspace is the active workspace.
+      activeOrgId = personalOrgId;
       userRole = 'owner';
       orgName = company;
-      const { data: org, error: orgError } = await adminClient
-        .from('organizations')
-        .insert({
-          id: orgId,
-          name: company,
-          plan: 'free',
-          trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          maxLeads: 50,
-          maxEmailAccounts: 1,
-          maxSubAccounts: 0,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .select()
-        .single();
-
-      if (orgError || !org) {
-        console.error('[Signup] Org creation error occurred');
-        // Clean up auth user
-        await adminClient.auth.admin.deleteUser(userId);
-        return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
-      }
     }
 
-    // Create user record
+    // Always create a personal (home) workspace.
+    const { data: org, error: orgError } = await adminClient
+      .from('organizations')
+      .insert({
+        id: personalOrgId,
+        name: resolvedInvite ? (company || 'My Workspace') : company,
+        plan: 'free',
+        trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        maxLeads: 50,
+        maxEmailAccounts: 1,
+        maxSubAccounts: 0,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .select()
+      .single();
+
+    if (orgError || !org) {
+      console.error('[Signup] Org creation error occurred');
+      // Clean up auth user
+      await adminClient.auth.admin.deleteUser(userId);
+      return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
+    }
+
+    // Create user record. Home org is always their personal workspace; the active
+    // org is the inviter's team when joining via invite, else the personal org.
     const { error: userError } = await adminClient
       .from('users')
       .insert({
         id: userId,
         email: normalizedEmail,
         name,
-        role: userRole,
-        organizationId: orgId,
-        activeOrganizationId: orgId,
+        role: resolvedInvite ? 'owner' : userRole, // role on User = their role in their HOME org
+        organizationId: personalOrgId,
+        activeOrganizationId: activeOrgId,
         emailVerified: false,
         createdAt: now,
         updatedAt: now,
@@ -176,26 +183,39 @@ export async function POST(request: NextRequest) {
         details: userError.details,
         hint: userError.hint,
       });
-      // Clean up. Only delete the org if WE created it in this request — never
-      // delete the inviter's existing org when joining via invite.
-      if (!resolvedInvite) {
-        await adminClient.from('organizations').delete().eq('id', orgId);
-      }
+      // Clean up. Always delete the personal org we just created; never touch the
+      // inviter's existing org.
+      await adminClient.from('organizations').delete().eq('id', personalOrgId);
       await adminClient.auth.admin.deleteUser(userId);
       return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
     }
 
-    // Multi-workspace: every user has a membership row that getAuthContext
-    // resolves the active org from. Mirror the user's org + role here.
-    const { error: membershipError } = await adminClient
-      .from('org_memberships')
-      .insert({
+    // Multi-workspace memberships:
+    //  • always: owner of their personal workspace
+    //  • when invited: member of the inviter's org with the invited role
+    const membershipRows = [
+      {
         id: randomUUID(),
         userId,
-        organizationId: orgId,
-        role: userRole,
+        organizationId: personalOrgId,
+        role: 'owner',
         createdAt: now,
-      });
+      },
+      ...(resolvedInvite
+        ? [
+            {
+              id: randomUUID(),
+              userId,
+              organizationId: resolvedInvite.organizationId,
+              role: resolvedInvite.role,
+              createdAt: now,
+            },
+          ]
+        : []),
+    ];
+    const { error: membershipError } = await adminClient
+      .from('org_memberships')
+      .insert(membershipRows);
 
     if (membershipError) {
       console.error('[Signup] Membership creation error:', {
@@ -204,27 +224,24 @@ export async function POST(request: NextRequest) {
         details: membershipError.details,
         hint: membershipError.hint,
       });
-      // Roll back the user (and our own org) so auth doesn't resolve to a
+      // Roll back the user (and our personal org) so auth doesn't resolve to a
       // membership-less account.
       await adminClient.from('users').delete().eq('id', userId);
-      if (!resolvedInvite) {
-        await adminClient.from('organizations').delete().eq('id', orgId);
-      }
+      await adminClient.from('organizations').delete().eq('id', personalOrgId);
       await adminClient.auth.admin.deleteUser(userId);
       return NextResponse.json({ error: 'Failed to create membership' }, { status: 500 });
     }
 
-    // Save profile settings. For invited members we do NOT overwrite the org's
-    // company/name settings (that belongs to the org owner); we only record the
-    // user's own profile fields when creating a brand-new org.
-    if (!resolvedInvite) {
+    // Save profile settings on the PERSONAL workspace (the user's own org). We
+    // never write to the inviter's org settings — that belongs to its owner.
+    {
       const webhookSecret = randomUUID().replace(/-/g, '');
       const settingsToSave = [
-        { id: randomUUID(), key: 'name', value: name, organizationId: orgId, updatedAt: now },
-        { id: randomUUID(), key: 'email', value: normalizedEmail, organizationId: orgId, updatedAt: now },
-        { id: randomUUID(), key: 'company', value: orgName, organizationId: orgId, updatedAt: now },
-        { id: randomUUID(), key: 'role', value: 'owner', organizationId: orgId, updatedAt: now },
-        { id: randomUUID(), key: 'webhookSecret', value: webhookSecret, organizationId: orgId, updatedAt: now },
+        { id: randomUUID(), key: 'name', value: name, organizationId: personalOrgId, updatedAt: now },
+        { id: randomUUID(), key: 'email', value: normalizedEmail, organizationId: personalOrgId, updatedAt: now },
+        { id: randomUUID(), key: 'company', value: resolvedInvite ? (company || 'My Workspace') : orgName, organizationId: personalOrgId, updatedAt: now },
+        { id: randomUUID(), key: 'role', value: 'owner', organizationId: personalOrgId, updatedAt: now },
+        { id: randomUUID(), key: 'webhookSecret', value: webhookSecret, organizationId: personalOrgId, updatedAt: now },
       ];
 
       await adminClient.from('app_settings').insert(settingsToSave);

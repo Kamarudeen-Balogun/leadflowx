@@ -15,6 +15,7 @@ import { wrapEmailHTML } from "@/lib/email-styles";
 import { TEMPLATE_VARIABLES, EXAMPLE_TEMPLATE, renderTemplate, buildTemplateVars } from "@/lib/email-template";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
 import { LifecycleEmailManager } from "@/components/settings/LifecycleEmailManager";
+import { WorkspaceSwitcherInline } from "@/components/layout/WorkspaceSwitcherInline";
 
 // Settings tabs. 'lifecycle' (System Emails) is admin-only.
 type SettingsTab = 'general' | 'email' | 'lifecycle';
@@ -2234,9 +2235,15 @@ function SettingsContent() {
           <h1 className="text-headline-xl font-bold tracking-tight">Settings</h1>
           <p className="text-text-secondary text-sm mt-1">Manage your account preferences and integrations</p>
         </div>
-        <button onClick={() => setShowHelpPanel(true)} className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
-          <span className="material-symbols-outlined text-xl">help</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Mobile-only workspace switch — the desktop sidebar has its own. */}
+          <div className="sm:hidden">
+            <WorkspaceSwitcherInline />
+          </div>
+          <button onClick={() => setShowHelpPanel(true)} className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
+            <span className="material-symbols-outlined text-xl">help</span>
+          </button>
+        </div>
       </div>
 
       {/* Tab Switcher */}
