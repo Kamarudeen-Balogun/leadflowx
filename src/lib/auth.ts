@@ -38,6 +38,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
         select: {
           organizationId: true,
           role: true,
+          title: true,
           organization: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: "asc" },
@@ -95,7 +96,11 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     userRole: effectiveRole,
     userEmail: user.email,
     userName: user.name || '',
-    userJobRole: user.jobRole,
+    // When operating inside a JOINED workspace, the user's "job role" is the
+    // office title the admin assigned on their membership — not their personal
+    // home-org jobRole. Fall back to the personal jobRole (home workspace, or a
+    // membership with no title set).
+    userJobRole: activeMembership?.title ?? user.jobRole,
     homeOrganizationId: user.organizationId,
   };
 }

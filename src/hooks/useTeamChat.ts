@@ -29,6 +29,19 @@ export interface ChatAttachmentMeta {
   mime?: string;
   durationMs?: number;
 }
+export interface ChatMember {
+  id: string;
+  name: string | null;
+  email: string;
+  avatarUrl: string | null;
+}
+export interface ChatReplyRef {
+  id: string;
+  senderId: string;
+  senderName: string;
+  kind: string;
+  preview: string | null; // null when the quoted message was deleted
+}
 export interface ChatMessage {
   id: string;
   kind: string; // text | image | voice | video | file
@@ -49,8 +62,10 @@ export interface ChatMessage {
   deleted: boolean;
   reactions: ChatReactionGroup[];
   receipts: ChatReceipt[];
-  // client-only: optimistic send in flight
+  replyTo: ChatReplyRef | null;
+  // client-only: optimistic send state
   pending?: boolean;
+  failed?: boolean;
 }
 
 interface SendArgs {
@@ -58,6 +73,8 @@ interface SendArgs {
   kind?: string;
   attachmentKey?: string | null;
   attachmentMeta?: ChatAttachmentMeta | null;
+  replyToId?: string | null;
+  replyTo?: ChatReplyRef | null; // optimistic quote preview
 }
 
 const POLL_MS = 12000;
@@ -78,6 +95,7 @@ export function useTeamChat() {
   const [orgId, setOrgId] = useState<string | null>(null);
   const [orgName, setOrgName] = useState<string>("");
   const [memberCount, setMemberCount] = useState<number>(1);
+  const [members, setMembers] = useState<ChatMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploadsEnabled, setUploadsEnabled] = useState(true);
@@ -86,6 +104,25 @@ export function useTeamChat() {
   const latestRef = useRef<string | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   messagesRef.current = messages;
+  const tempSeq = useRef(0);
+
+  // The current user's sender shape, used to render optimistic (own) bubbles.
+  // Own bubbles don't display name/avatar/badge, so a light placeholder is fine;
+  // we refine it from any real row we've received for ourselves.
+  const currentSenderRef = useRef<ChatMessage["sender"]>({
+    id: "",
+    name: null,
+    email: "",
+    avatarUrl: null,
+    role: "member",
+    title: null,
+  });
+  useEffect(() => {
+    if (!currentUserId) return;
+    const mine = messagesRef.current.find((m) => m.senderId === currentUserId && !m.pending);
+    if (mine) currentSenderRef.current = mine.sender;
+    else currentSenderRef.current = { ...currentSenderRef.current, id: currentUserId };
+  }, [currentUserId, messages]);
 
   const mergeIncoming = useCallback((incoming: ChatMessage[]) => {
     if (!incoming.length) return;
@@ -95,8 +132,15 @@ export function useTeamChat() {
       const merged = Array.from(byId.values()).sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
       );
-      const newest = merged[merged.length - 1];
-      if (newest) latestRef.current = newest.createdAt;
+      // Advance the ?since cursor from the newest *server* row only — an
+      // in-flight optimistic bubble carries a client timestamp that must not
+      // move the cursor (it could skip real messages from others).
+      for (let i = merged.length - 1; i >= 0; i--) {
+        if (!merged[i].pending) {
+          latestRef.current = merged[i].createdAt;
+          break;
+        }
+      }
       return merged;
     });
   }, []);
@@ -117,6 +161,7 @@ export function useTeamChat() {
       if (data.organizationId) setOrgId(data.organizationId as string);
       if (data.organizationName) setOrgName(data.organizationName as string);
       if (typeof data.memberCount === "number") setMemberCount(data.memberCount as number);
+      if (Array.isArray(data.members)) setMembers(data.members as ChatMember[]);
       if (typeof data.uploadsEnabled === "boolean") setUploadsEnabled(data.uploadsEnabled as boolean);
       latestRef.current = msgs.length ? msgs[msgs.length - 1].createdAt : null;
       setError(null);
@@ -180,16 +225,43 @@ export function useTeamChat() {
     });
   }, [orgId]);
 
-  /** Send a message (insert the server's canonical row after it responds). */
+  /**
+   * Send a message. WhatsApp-style: the bubble appears INSTANTLY with a
+   * "pending" clock, then swaps to the server's canonical row (sent tick) once
+   * the POST returns. On failure the bubble is marked failed (retry-able).
+   */
   const send = useCallback(
     async (args: SendArgs): Promise<boolean> => {
       const body = args.body || "";
       const kind = args.kind || "text";
+
+      // Optimistic placeholder rendered immediately.
+      const tempId = `temp-${Date.now()}-${tempSeq.current++}`;
+      const optimistic: ChatMessage = {
+        id: tempId,
+        kind,
+        body: body || null,
+        attachmentUrl: null, // attachment preview resolves after the server row arrives
+        attachmentMeta: args.attachmentMeta || null,
+        senderId: currentUserId,
+        sender: currentSenderRef.current,
+        createdAt: new Date().toISOString(),
+        editedAt: null,
+        deleted: false,
+        reactions: [],
+        receipts: [],
+        replyTo: args.replyTo || null,
+        pending: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+
       const payload: Record<string, unknown> = { kind, body };
       if (args.attachmentKey) {
         payload.attachmentKey = args.attachmentKey;
         payload.attachmentMeta = args.attachmentMeta;
       }
+      if (args.replyToId) payload.replyToId = args.replyToId;
+
       try {
         const res = await fetch("/api/team/chat", {
           method: "POST",
@@ -198,18 +270,30 @@ export function useTeamChat() {
         });
         const data = await readJson(res);
         if (!res.ok) {
+          // Keep the bubble but flag it failed so the user can retry.
+          setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)));
           setError((data.error as string) || "Couldn't send that message.");
           return false;
         }
-        mergeIncoming([data.message as ChatMessage]);
+        // Replace the temp bubble with the canonical server row in-place.
+        const serverMsg = data.message as ChatMessage;
+        setMessages((prev) => {
+          const withoutTemp = prev.filter((m) => m.id !== tempId && m.id !== serverMsg.id);
+          const merged = [...withoutTemp, serverMsg].sort(
+            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+          latestRef.current = serverMsg.createdAt;
+          return merged;
+        });
         broadcastPing();
         return true;
       } catch {
+        setMessages((prev) => prev.map((m) => (m.id === tempId ? { ...m, pending: false, failed: true } : m)));
         setError("Connection lost. Try sending again.");
         return false;
       }
     },
-    [mergeIncoming, broadcastPing]
+    [broadcastPing, currentUserId]
   );
 
   /** Soft-delete a message. */
@@ -302,6 +386,7 @@ export function useTeamChat() {
     orgId,
     orgName,
     memberCount,
+    members,
     loading,
     error,
     setError,

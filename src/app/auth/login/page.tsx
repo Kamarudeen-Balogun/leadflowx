@@ -53,15 +53,33 @@ export default function LoginPage() {
       }
       setLoading(false);
     } else if (data.user) {
-      // Set the app session cookie so getAuthContext() works
+      // Set the app session cookie so getAuthContext() works. This is also the
+      // point where an UNVERIFIED account is caught: password sign-in succeeds
+      // in Supabase, but set-session refuses to mint a session until the email
+      // is verified, returning 403 { needsVerification }. Route that to the
+      // re-verify flow instead of letting the user into the app.
       try {
-        await fetch('/api/auth/set-session', {
+        const sessRes = await fetch('/api/auth/set-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ accessToken: data.session?.access_token }),
         });
-      } catch {
-        // Cookie set may fail in some contexts, continue anyway
+        if (!sessRes.ok) {
+          const sessData = await sessRes.json().catch(() => ({}));
+          if (sessRes.status === 403 && sessData.needsVerification) {
+            // Sign back out so no half-authenticated Supabase session lingers.
+            await supabase.auth.signOut().catch(() => {});
+            setNeedsVerification(true);
+            setError("Your email isn't verified yet. Resend the code to finish signing up.");
+            setLoading(false);
+            return;
+          }
+          throw new Error(sessData.error || 'Could not start your session.');
+        }
+      } catch (sessErr: any) {
+        setError(sessErr?.message || 'Could not start your session. Please try again.');
+        setLoading(false);
+        return;
       }
       // If the user arrived from a team invite link, hand back to the invite
       // accept endpoint now that a real session exists. It will join + switch to
@@ -73,10 +91,15 @@ export default function LoginPage() {
       }
 
       // Route to onboarding if it hasn't been completed yet, otherwise the
-      // dashboard. Hard navigation (window.location) rather than router.push so
-      // the incoming session renders against a fresh App Router cache — a soft
-      // push can reuse a previous account's cached segments (see logout fix).
+      // dashboard (or wherever the middleware bounced them from). Hard
+      // navigation (window.location) rather than router.push so the incoming
+      // session renders against a fresh App Router cache — a soft push can
+      // reuse a previous account's cached segments (see logout fix).
       let dest = '/dashboard';
+      const nextParam = new URLSearchParams(window.location.search).get('next');
+      if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+        dest = nextParam;
+      }
       try {
         const onbRes = await fetch('/api/onboarding');
         const onb = onbRes.ok ? await onbRes.json() : null;

@@ -22,6 +22,7 @@ const CHROMELESS_PATHS = [
   '/f',
   '/book',
   '/onboarding',
+  '/chat',
 ];
 
 export function AppChrome({ children }: { children: React.ReactNode }) {

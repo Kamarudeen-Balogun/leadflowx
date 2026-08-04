@@ -14,16 +14,32 @@ const PUBLIC_PATHS = [
   '/api/sentiment',
 ];
 
-// App pages that require authentication
-const PROTECTED_PAGES = [
-  '/dashboard',
-  '/pipeline',
-  '/agents',
-  '/leads',
-  '/duplicates',
-  '/email-setup',
-  '/settings',
+// Page prefixes reachable while logged out. This is a DEFAULT-DENY gate: any
+// page route (non-API) that isn't listed here requires a valid session. This
+// replaced an earlier allow-list of PROTECTED_PAGES, which let unlisted pages
+// (workflows, scheduling, notifications, analytics, …) render with no session —
+// the root cause of users ending up "inside" the app unauthenticated.
+const PUBLIC_PAGE_PREFIXES = [
+  '/about',
+  '/features',
+  '/how-it-works',
+  '/privacy',
+  '/terms',
+  '/cookies',
+  '/docs',
+  '/auth', // login / signup / verify-code / welcome / reset
+  '/invite', // invite landing — must be viewable before an account exists
+  '/c', // public lead-capture pages
+  '/f', // public forms
+  '/book', // public booking pages
+  '/capture', // public capture
 ];
+
+/** True for page routes that render without a session (landing + the list above). */
+function isPublicPage(pathname: string): boolean {
+  if (pathname === '/') return true; // landing page
+  return PUBLIC_PAGE_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'));
+}
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -124,12 +140,17 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // ── Page route protection ─────────────────────────────────────────────
-  const isProtectedPage = PROTECTED_PAGES.some(p => pathname === p || pathname.startsWith(p + '/'));
+  // ── Page route protection (default-deny) ─────────────────────────────
+  // Any non-API page that isn't explicitly public requires a session. The
+  // signature/expiry are verified here; deeper checks (user exists, email
+  // verified, membership) run server-side in getAuthContext.
+  const isPage = !pathname.startsWith('/api/');
+  const isProtectedPage = isPage && !isPublicPage(pathname);
 
   if (isProtectedPage && !session) {
     const loginUrl = new URL('/auth/login', request.url);
-    loginUrl.searchParams.set('redirect', pathname);
+    const returnTo = pathname + request.nextUrl.search;
+    if (returnTo && returnTo !== '/') loginUrl.searchParams.set('next', returnTo);
     return NextResponse.redirect(loginUrl);
   }
 

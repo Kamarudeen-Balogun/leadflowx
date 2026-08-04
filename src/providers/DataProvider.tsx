@@ -91,8 +91,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (err: any) {
       console.error("Failed to fetch leads:", err);
-      // Don't clear leads on auth failure - keep existing data
-      // The user will be redirected by the auth system
+      // On an invalid/expired session, actively send the user to login rather
+      // than leaving them on a half-loaded protected page. (The server
+      // middleware also gates navigations, but an in-app fetch that 401s needs
+      // this client-side bounce to recover.)
+      if (err?.message === "UNAUTHORIZED" && typeof window !== "undefined") {
+        const path = window.location.pathname;
+        if (!path.startsWith("/auth")) {
+          window.location.href = `/auth/login?next=${encodeURIComponent(path)}`;
+          return;
+        }
+      }
     } finally {
       setLeadsLoading(false);
     }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useTeamChat } from "@/hooks/useTeamChat";
+import { useTeamChat, type ChatReplyRef } from "@/hooks/useTeamChat";
 import { MessageBubble } from "./MessageBubble";
 import { Composer } from "./Composer";
 import { Toast } from "@/components/ui/Toast";
@@ -31,6 +31,7 @@ export function TeamChatClient() {
     currentUserId,
     orgName,
     memberCount,
+    members,
     loading,
     error,
     setError,
@@ -44,6 +45,63 @@ export function TeamChatClient() {
   const showToast = useCallback((message: string, variant: "success" | "info" | "error" | "warning" = "error", icon = "info") => {
     setToast({ message, variant, icon });
   }, []);
+
+  // Active reply target (WhatsApp-style quote).
+  const [replyTo, setReplyTo] = useState<ChatReplyRef | null>(null);
+  // Briefly highlight a message we jumped to.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+
+  // Lookup maps derived from the loaded roster/messages.
+  const memberMap = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+  // How many messages reply to a given message id (drives the sender's tag icon).
+  const replyCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const m of messages) {
+      if (m.replyTo) counts.set(m.replyTo.id, (counts.get(m.replyTo.id) || 0) + 1);
+    }
+    return counts;
+  }, [messages]);
+
+  // Scroll to a message by id and flash it.
+  const jumpToMessage = useCallback((id: string) => {
+    const el = scrollRef.current?.querySelector(`[data-msg-id="${id}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightId(id);
+      window.setTimeout(() => setHighlightId((cur) => (cur === id ? null : cur)), 1500);
+    } else {
+      showToast("That message isn't loaded here.", "info", "info");
+    }
+  }, [showToast]);
+
+  // Start a reply to a specific message.
+  const startReply = useCallback(
+    (m: (typeof messages)[number]) => {
+      const name = m.sender.name || m.sender.email.split("@")[0];
+      const preview = m.body
+        ? m.body.slice(0, 120)
+        : m.kind === "image"
+        ? "📷 Photo"
+        : m.kind === "video"
+        ? "🎬 Video"
+        : m.kind === "voice"
+        ? "🎤 Voice note"
+        : m.kind === "file"
+        ? "📎 Document"
+        : "Message";
+      setReplyTo({ id: m.id, senderId: m.senderId, senderName: name, kind: m.kind, preview });
+    },
+    []
+  );
+
+  // Jump to the first message that replies to `id` (used by the tag icon).
+  const jumpToRepliesOf = useCallback(
+    (id: string) => {
+      const reply = messages.find((m) => m.replyTo?.id === id);
+      if (reply) jumpToMessage(reply.id);
+    },
+    [messages, jumpToMessage]
+  );
 
   // Scroll to bottom on new messages (unless the user scrolled up).
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -71,8 +129,8 @@ export function TeamChatClient() {
   let lastDay = "";
 
   return (
-    <div className="h-screen flex flex-col bg-surface text-text-primary">
-      {/* ── Header ── */}
+    <div className="h-[100dvh] flex flex-col bg-surface text-text-primary overflow-hidden">
+      {/* ── Header (fixed; never scrolls) ── */}
       <header className="flex items-center gap-2 px-3 sm:px-4 h-14 border-b border-border-subtle bg-surface-container shrink-0">
         <button
           onClick={() => router.push("/settings/team")}
@@ -91,8 +149,8 @@ export function TeamChatClient() {
         <ThemeSwitcher />
       </header>
 
-      {/* ── Messages ── */}
-      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto py-3">
+      {/* ── Messages (the ONLY scrollable region) ── */}
+      <div ref={scrollRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-full gap-2 text-text-secondary">
             <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -122,6 +180,12 @@ export function TeamChatClient() {
                   isOwn={m.senderId === currentUserId}
                   canDelete={m.senderId === currentUserId || ["owner", "admin"].includes(m.sender.role)}
                   memberCount={memberCount}
+                  members={memberMap}
+                  highlight={highlightId === m.id}
+                  repliedByCount={replyCounts.get(m.id) || 0}
+                  onJumpToReplies={() => jumpToRepliesOf(m.id)}
+                  onReply={() => startReply(m)}
+                  onJumpToReply={(id) => jumpToMessage(id)}
                   onReact={(emoji) => toggleReaction(m.id, emoji)}
                   onDelete={() => {
                     remove(m.id).then((ok) => {
@@ -151,6 +215,8 @@ export function TeamChatClient() {
         }}
         onError={(msg) => showToast(msg, "error", "error")}
         uploadsEnabled={uploadsEnabled}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
       />
 
       {error && (

@@ -18,6 +18,7 @@ const memoryCache = new Map<string, CacheEntry<any>>();
 export const CLIENT_CACHE_KEYS = {
   LEADS: "leadflow_client_leads",
   SETTINGS: "leadflow_client_settings",
+  TEAM: "leadflow_client_team",
 } as const;
 
 /**
@@ -61,6 +62,17 @@ export const clientDataCache = {
    */
   invalidate(key: string): void {
     memoryCache.delete(key);
+  },
+
+  /**
+   * Synchronously read whatever is cached for a key, ignoring TTL. Returns
+   * undefined when nothing has ever been cached. Used for instant first paint
+   * (stale-while-revalidate): render the last-known value immediately, then let
+   * a background fetch refresh it. Never triggers a network request.
+   */
+  peek<T>(key: string): T | undefined {
+    const cached = memoryCache.get(key);
+    return cached ? (cached.data as T) : undefined;
   },
   
   /**

@@ -1180,11 +1180,17 @@ model ChatMessage {
   editedAt       DateTime?
   deletedAt      DateTime? // soft delete so "message deleted" can render
 
+  // Reply/quote: points at the message this one is replying to (WhatsApp-style).
+  replyToId      String?
+  replyTo        ChatMessage?  @relation("ChatReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies        ChatMessage[] @relation("ChatReplies")
+
   reactions      ChatReaction[]
   receipts       ChatReceipt[]
 
   @@index([organizationId, createdAt])
   @@index([senderId])
+  @@index([replyToId])
   @@map("chat_messages")
 }
 

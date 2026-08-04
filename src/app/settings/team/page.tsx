@@ -8,6 +8,8 @@ import { BaseModal } from "@/components/modals/BaseModal";
 import { ConfirmDialog } from "@/components/modals/ConfirmDialog";
 import { Toast } from "@/components/ui/Toast";
 import { assignableRoles, assignableTitles, roleLabel, canManage as canManageRole } from "@/lib/roles";
+import { WorkspaceSwitcherInline } from "@/components/layout/WorkspaceSwitcherInline";
+import { clientDataCache, CLIENT_CACHE_KEYS } from "@/lib/client-cache";
 
 interface Member {
   id: string;
@@ -38,20 +40,32 @@ const ROLE_BLURB: Record<string, string> = {
   viewer: "view leads & data only",
 };
 
+// Snapshot cached across navigations so revisiting the team page paints
+// instantly instead of flashing a spinner while it refetches (see the
+// refetch-churn fix — the shape mirrors what loadData() sets).
+interface TeamSnapshot {
+  members: Member[];
+  invites: Invite[];
+  accountType: string;
+  userRole: string;
+  isHomeWorkspace: boolean;
+}
+
 export default function TeamPage() {
-  const [members, setMembers] = useState<Member[]>([]);
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedTeam = clientDataCache.peek<TeamSnapshot>(CLIENT_CACHE_KEYS.TEAM);
+  const [members, setMembers] = useState<Member[]>(cachedTeam?.members ?? []);
+  const [invites, setInvites] = useState<Invite[]>(cachedTeam?.invites ?? []);
+  const [loading, setLoading] = useState(!cachedTeam);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("viewer");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [accountType, setAccountType] = useState("organization");
-  const [userRole, setUserRole] = useState<string>("viewer");
+  const [accountType, setAccountType] = useState(cachedTeam?.accountType ?? "organization");
+  const [userRole, setUserRole] = useState<string>(cachedTeam?.userRole ?? "viewer");
   // Whether the active workspace is the user's own personal/home org. You can
   // leave a company you joined, but never your own root workspace.
-  const [isHomeWorkspace, setIsHomeWorkspace] = useState(true);
+  const [isHomeWorkspace, setIsHomeWorkspace] = useState(cachedTeam?.isHomeWorkspace ?? true);
   const [showLeave, setShowLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -87,13 +101,33 @@ export default function TeamPage() {
         fetch("/api/subscription"),
       ]);
 
-      if (membersRes.ok) setMembers(await membersRes.json());
-      if (invitesRes.ok) setInvites(await invitesRes.json());
-      if (subRes.ok) {
-        const data = await subRes.json();
-        setAccountType(data.accountType || "organization");
-        setUserRole(data.userRole || "viewer");
-        setIsHomeWorkspace(data.isHomeWorkspace !== false);
+      const nextMembers = membersRes.ok ? await membersRes.json() : null;
+      const nextInvites = invitesRes.ok ? await invitesRes.json() : null;
+      const sub = subRes.ok ? await subRes.json() : null;
+
+      if (nextMembers) setMembers(nextMembers);
+      if (nextInvites) setInvites(nextInvites);
+      if (sub) {
+        setAccountType(sub.accountType || "organization");
+        setUserRole(sub.userRole || "viewer");
+        setIsHomeWorkspace(sub.isHomeWorkspace !== false);
+      }
+
+      // Persist the snapshot so the next visit paints instantly. Only cache a
+      // complete, successful load to avoid seeding partial data.
+      if (nextMembers && nextInvites && sub) {
+        clientDataCache.invalidate(CLIENT_CACHE_KEYS.TEAM);
+        void clientDataCache.get<TeamSnapshot>(
+          CLIENT_CACHE_KEYS.TEAM,
+          async () => ({
+            members: nextMembers,
+            invites: nextInvites,
+            accountType: sub.accountType || "organization",
+            userRole: sub.userRole || "viewer",
+            isHomeWorkspace: sub.isHomeWorkspace !== false,
+          }),
+          { ttl: 30000 }
+        );
       }
     } catch {
       setError("Failed to load team data");
@@ -339,6 +373,10 @@ export default function TeamPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {/* Workspace switcher — this is where users land after accepting an
+              invite, so the joined org must be switchable right here (multi-
+              workspace users only; renders nothing otherwise). */}
+          <WorkspaceSwitcherInline />
           {/* Everyone on the team can open chat; the badge shows unread from others. */}
           <Link
             href="/chat"

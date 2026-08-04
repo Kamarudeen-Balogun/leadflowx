@@ -60,24 +60,52 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
     return () => clearInterval(interval);
   }, [isOpen, fetchNotifications]);
 
+  // Lock background page scroll while the panel is open. Without this, scrolling
+  // inside the panel on mobile chains to the page behind it (the panel scrolls,
+  // then the whole app scrolls too). Restore the previous overflow on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [isOpen]);
+
   const markAllRead = async () => {
-    await fetch("/api/notifications", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ markAllRead: true }),
-    });
+    // Optimistic: flip everything to read locally and drop the badge instantly,
+    // then fire-and-forget the request. No refetch — the local state already
+    // reflects the end state, so re-pulling the whole list just added latency.
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setUnreadCount(0);
     onRead?.();
-    fetchNotifications();
+    try {
+      await fetch("/api/notifications", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markAllRead: true }),
+      });
+    } catch (err) {
+      console.error("Failed to mark all read:", err);
+    }
   };
 
   const markRead = async (id: string) => {
-    await fetch("/api/notifications", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, read: true }),
-    });
+    // Optimistic single mark — update this row and the count immediately.
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id && !n.read ? { ...n, read: true } : n))
+    );
+    setUnreadCount((prev) => Math.max(0, prev - 1));
     onRead?.();
-    fetchNotifications();
+    try {
+      await fetch("/api/notifications", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, read: true }),
+      });
+    } catch (err) {
+      console.error("Failed to mark read:", err);
+    }
   };
 
   const deleteNotification = async (id: string, e: React.MouseEvent) => {
@@ -101,8 +129,10 @@ export function NotificationPanel({ isOpen, onClose, onRead }: NotificationPanel
   };
 
   const handleClick = async (notif: Notification) => {
+    // Fire-and-forget the read mark (it's optimistic) so navigation isn't
+    // gated on the network round-trip.
     if (!notif.read) {
-      await markRead(notif.id);
+      void markRead(notif.id);
     }
     
     // Determine the route based on notification type

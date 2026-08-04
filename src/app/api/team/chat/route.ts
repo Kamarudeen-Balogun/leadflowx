@@ -22,12 +22,46 @@ const DEFAULT_LIMIT = 40;
 const MAX_LIMIT = 100;
 const MAX_BODY = 4000;
 
+// Shared include so GET/POST serialize identical shapes (incl. the quoted reply).
+const MESSAGE_INCLUDE = {
+  sender: { select: { id: true, name: true, email: true, avatarUrl: true } },
+  reactions: { select: { userId: true, emoji: true } },
+  receipts: { select: { userId: true, readAt: true } },
+  replyTo: {
+    select: {
+      id: true,
+      senderId: true,
+      kind: true,
+      body: true,
+      deletedAt: true,
+      sender: { select: { name: true, email: true } },
+    },
+  },
+} as const;
+
 type SenderSel = {
   id: string;
   name: string | null;
   email: string;
   avatarUrl: string | null;
 };
+
+type ReplyRef = {
+  id: string;
+  senderId: string;
+  kind: string;
+  body: string | null;
+  deletedAt: Date | null;
+  sender: { name: string | null; email: string };
+} | null;
+
+/** A short, safe one-line preview of a quoted message. */
+function replyPreview(r: NonNullable<ReplyRef>): string | null {
+  if (r.deletedAt) return null;
+  if (r.body) return r.body.replace(/\s+/g, " ").trim().slice(0, 120);
+  const label: Record<string, string> = { image: "📷 Photo", video: "🎬 Video", voice: "🎤 Voice note", file: "📎 Document" };
+  return label[r.kind] || "Attachment";
+}
 
 async function serializeMessage(
   m: {
@@ -40,6 +74,8 @@ async function serializeMessage(
     createdAt: Date;
     editedAt: Date | null;
     deletedAt: Date | null;
+    replyToId?: string | null;
+    replyTo?: ReplyRef;
     sender: SenderSel;
     reactions: { userId: string; emoji: string }[];
     receipts: { userId: string; readAt: Date }[];
@@ -76,6 +112,16 @@ async function serializeMessage(
     deleted,
     reactions: Array.from(reactionMap.entries()).map(([emoji, userIds]) => ({ emoji, userIds })),
     receipts: m.receipts.map((r) => ({ userId: r.userId, readAt: r.readAt.toISOString() })),
+    replyTo:
+      m.replyTo != null
+        ? {
+            id: m.replyTo.id,
+            senderId: m.replyTo.senderId,
+            senderName: m.replyTo.sender.name || m.replyTo.sender.email.split("@")[0],
+            kind: m.replyTo.kind,
+            preview: replyPreview(m.replyTo),
+          }
+        : null,
   };
 }
 
@@ -104,11 +150,7 @@ export async function GET(request: NextRequest) {
     where,
     orderBy: { createdAt: since ? "asc" : "desc" },
     take: limit,
-    include: {
-      sender: { select: { id: true, name: true, email: true, avatarUrl: true } },
-      reactions: { select: { userId: true, emoji: true } },
-      receipts: { select: { userId: true, readAt: true } },
-    },
+    include: MESSAGE_INCLUDE,
   });
 
   // Resolve each sender's per-org role + office title from their membership.
@@ -138,13 +180,25 @@ export async function GET(request: NextRequest) {
   // client needs: the org id for the realtime channel and the member count for
   // "read by all" receipts.
   if (!since) {
-    const memberCount = await prisma.orgMembership.count({ where: { organizationId: auth.organizationId } });
+    const [memberCount, members] = await Promise.all([
+      prisma.orgMembership.count({ where: { organizationId: auth.organizationId } }),
+      prisma.orgMembership.findMany({
+        where: { organizationId: auth.organizationId },
+        select: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+      }),
+    ]);
     return NextResponse.json({
       messages,
       currentUserId: auth.userId,
       organizationId: auth.organizationId,
       organizationName: auth.organizationName,
       memberCount,
+      members: members.map((m) => ({
+        id: m.user.id,
+        name: m.user.name,
+        email: m.user.email,
+        avatarUrl: m.user.avatarUrl,
+      })),
       uploadsEnabled: isR2Configured(),
     });
   }
@@ -161,6 +215,7 @@ export async function POST(request: NextRequest) {
   const text: string = typeof body.body === "string" ? body.body.trim().slice(0, MAX_BODY) : "";
   const attachmentUrl: string | null = typeof body.attachmentKey === "string" ? body.attachmentKey : null;
   const attachmentMeta = body.attachmentMeta ? JSON.stringify(body.attachmentMeta).slice(0, 2000) : null;
+  const replyToIdRaw: string | null = typeof body.replyToId === "string" ? body.replyToId : null;
 
   // A message must carry something: text, or an attachment.
   if (kind === "text" && !text) {
@@ -168,6 +223,17 @@ export async function POST(request: NextRequest) {
   }
   if (kind !== "text" && !attachmentUrl) {
     return NextResponse.json({ error: "Attachment is missing. Please try the upload again." }, { status: 400 });
+  }
+
+  // Validate the reply target is a real message in THIS org (prevents cross-org
+  // quoting or replying to a stranger's message id).
+  let replyToId: string | null = null;
+  if (replyToIdRaw) {
+    const parent = await prisma.chatMessage.findFirst({
+      where: { id: replyToIdRaw, organizationId: auth.organizationId },
+      select: { id: true },
+    });
+    replyToId = parent?.id ?? null;
   }
 
   try {
@@ -179,12 +245,9 @@ export async function POST(request: NextRequest) {
         body: text || null,
         attachmentUrl,
         attachmentMeta,
+        replyToId,
       },
-      include: {
-        sender: { select: { id: true, name: true, email: true, avatarUrl: true } },
-        reactions: { select: { userId: true, emoji: true } },
-        receipts: { select: { userId: true, readAt: true } },
-      },
+      include: MESSAGE_INCLUDE,
     });
 
     const membership = await prisma.orgMembership.findUnique({

@@ -39,11 +39,22 @@ export async function POST(request: NextRequest) {
   // Ensure the user exists in our DB (prevents sessions for deleted users).
   const user = await prisma.user.findUnique({
     where: { id: verifiedId },
-    select: { id: true, email: true },
+    select: { id: true, email: true, emailVerified: true },
   });
 
   if (!user) {
     return NextResponse.json({ error: 'User not found in database' }, { status: 404 });
+  }
+
+  // Never mint a session for an unverified account. Password sign-in can succeed
+  // in Supabase even before the app's own email verification, so this is the
+  // gate that forces an unverified user through the verify-code flow. The client
+  // (login page) reads `needsVerification` to show a re-verify button.
+  if (!user.emailVerified) {
+    return NextResponse.json(
+      { error: 'Please verify your email to continue.', needsVerification: true, email: user.email },
+      { status: 403 },
+    );
   }
 
   const cookieValue = await createSessionCookie(verifiedId, verifiedEmail);

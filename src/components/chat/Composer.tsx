@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { EmojiPicker } from "./EmojiPicker";
 import { uploadChatFile, kindForFile, type UploadResult } from "@/lib/chat-upload";
-import type { ChatAttachmentMeta } from "@/hooks/useTeamChat";
+import type { ChatAttachmentMeta, ChatReplyRef } from "@/hooks/useTeamChat";
 
 /**
  * Chat composer: text + emoji insert, file/image/video attach, and hold-to-record
@@ -12,15 +12,16 @@ import type { ChatAttachmentMeta } from "@/hooks/useTeamChat";
  */
 
 interface Props {
-  onSend: (args: { body?: string; kind?: string; attachmentKey?: string; attachmentMeta?: ChatAttachmentMeta | null }) => Promise<boolean>;
+  onSend: (args: { body?: string; kind?: string; attachmentKey?: string; attachmentMeta?: ChatAttachmentMeta | null; replyToId?: string | null; replyTo?: ChatReplyRef | null }) => Promise<boolean>;
   onError: (msg: string) => void;
   uploadsEnabled: boolean;
+  replyTo?: ChatReplyRef | null;
+  onCancelReply?: () => void;
 }
 
-export function Composer({ onSend, onError, uploadsEnabled }: Props) {
+export function Composer({ onSend, onError, uploadsEnabled, replyTo, onCancelReply }: Props) {
   const [text, setText] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
-  const [sending, setSending] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
 
   // voice recording state
@@ -53,14 +54,21 @@ export function Composer({ onSend, onError, uploadsEnabled }: Props) {
     el.style.height = Math.min(el.scrollHeight, 140) + "px";
   }, [text]);
 
-  const sendText = useCallback(async () => {
+  // Focus the input when the user starts a reply.
+  useEffect(() => {
+    if (replyTo) textareaRef.current?.focus();
+  }, [replyTo]);
+
+  const sendText = useCallback(() => {
     const body = text.trim();
-    if (!body || sending) return;
-    setSending(true);
-    const ok = await onSend({ body, kind: "text" });
-    setSending(false);
-    if (ok) setText("");
-  }, [text, sending, onSend]);
+    if (!body) return;
+    // Optimistic UX: clear the field instantly so the user can keep typing/
+    // firing messages without waiting for the network round-trip.
+    setText("");
+    const reply = replyTo || null;
+    onCancelReply?.();
+    void onSend({ body, kind: "text", replyToId: reply?.id ?? null, replyTo: reply });
+  }, [text, onSend, replyTo, onCancelReply]);
 
   const handleFiles = useCallback(
     async (files: FileList | null, kindOverride?: "image" | "video" | "file") => {
@@ -78,16 +86,20 @@ export function Composer({ onSend, onError, uploadsEnabled }: Props) {
       });
       setUploadPct(null);
       if (result) {
+        const reply = replyTo || null;
+        onCancelReply?.();
         await onSend({
           body: text.trim() || undefined,
           kind: result.kind,
           attachmentKey: result.key,
           attachmentMeta: result.meta,
+          replyToId: reply?.id ?? null,
+          replyTo: reply,
         });
         setText("");
       }
     },
-    [uploadsEnabled, onError, onSend, text]
+    [uploadsEnabled, onError, onSend, text, replyTo, onCancelReply]
   );
 
   // ── Voice recording (MediaRecorder) ──────────────────────────────────────
@@ -165,6 +177,24 @@ export function Composer({ onSend, onError, uploadsEnabled }: Props) {
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="border-t border-border-subtle bg-surface-container px-2 sm:px-4 py-2">
+      {/* Reply preview: quoting a specific message (WhatsApp-style). */}
+      {replyTo && (
+        <div className="mb-2 flex items-center gap-2 px-2 py-1.5 rounded-lg bg-surface-container-high border-l-2 border-primary">
+          <span className="material-symbols-outlined text-primary text-base">reply</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold text-primary">Replying to {replyTo.senderName}</p>
+            <p className="text-[11px] text-text-secondary truncate">{replyTo.preview ?? "Message"}</p>
+          </div>
+          <button
+            onClick={onCancelReply}
+            className="w-7 h-7 shrink-0 flex items-center justify-center rounded-full text-text-secondary hover:text-error hover:bg-error/10"
+            title="Cancel reply"
+          >
+            <span className="material-symbols-outlined text-base">close</span>
+          </button>
+        </div>
+      )}
+
       {uploadPct !== null && (
         <div className="mb-2 flex items-center gap-2 px-2">
           <div className="flex-1 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
@@ -276,7 +306,6 @@ export function Composer({ onSend, onError, uploadsEnabled }: Props) {
           {text.trim() ? (
             <button
               onClick={sendText}
-              disabled={sending}
               className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-primary text-white hover:opacity-90 disabled:opacity-50 transition-opacity mb-0.5"
               title="Send"
             >
