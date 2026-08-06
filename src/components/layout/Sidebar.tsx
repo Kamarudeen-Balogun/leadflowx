@@ -1,23 +1,123 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
+import { NAV_GROUPS, QUICK_LINKS, type NavLink, type NavGroup } from "@/lib/nav-model";
 
-// ── Mobile Bottom Navigation Component ────────────────────────────────────────
-const MobileBottomNav = ({ onNavClick }: { onNavClick?: () => void }) => {
+// ── Shared grouped navigation list ───────────────────────────────────────────
+// Rendered in BOTH the desktop expanded panel and the mobile "More" drawer, so
+// the grouped nav (Workspace / Settings / Account) is identical on every screen.
+function GroupedNav({
+  pathname,
+  isAdmin,
+  onHelpClick,
+  onNavigate,
+  onSignOut,
+}: {
+  pathname: string;
+  isAdmin: boolean;
+  onHelpClick?: () => void;
+  onNavigate: () => void;
+  onSignOut: () => void;
+}) {
+  const visible = (item: NavLink) => !item.adminOnly || isAdmin;
+
+  const runAction = (item: NavLink) => {
+    if (item.action === "help") onHelpClick?.();
+    else if (item.action === "signout") onSignOut();
+    onNavigate();
+  };
+
+  return (
+    <nav className="flex-1 py-4 px-3 space-y-5 overflow-y-auto">
+      {NAV_GROUPS.map((group: NavGroup) => {
+        const groupItems = group.items.filter(visible);
+        if (groupItems.length === 0) return null;
+        return (
+          <div key={group.title} className="space-y-0.5">
+            {/* Group demarcation: tiny uppercase label + a fading gradient rule. */}
+            <div className="flex items-center gap-2 px-3 pb-1.5">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-text-secondary/70 whitespace-nowrap">
+                {group.title}
+              </span>
+              <span className="h-px flex-1 bg-gradient-to-r from-border-subtle/80 to-transparent" />
+            </div>
+            {groupItems.map((item) => {
+              // Action items (Help / Sign out) render as buttons.
+              if (item.action) {
+                if (item.action === "help" && !onHelpClick) return null;
+                return (
+                  <button
+                    key={item.label}
+                    onClick={() => runAction(item)}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-200 w-full ${
+                      item.action === "signout"
+                        ? "text-text-secondary hover:bg-error/10 hover:text-error"
+                        : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-xl">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              }
+
+              const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href!}
+                  onClick={onNavigate}
+                  data-tour={item.tourId}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-200 group relative ${
+                    isActive ? "bg-primary/10 text-primary-light" : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
+                  }`}
+                >
+                  {isActive && (
+                    <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-full" />
+                  )}
+                  <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
+                  {item.badge && (
+                    <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-tertiary/20 text-tertiary">{item.badge}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
+// ── Mobile Bottom Navigation ─────────────────────────────────────────────────
+// 4 quick workspace items (links) + a "More" button that opens the grouped nav
+// drawer. "More" is NOT a link to /settings — it reveals every buried page.
+const MobileBottomNav = ({
+  onNavClick,
+  onMoreClick,
+  moreActive,
+}: {
+  onNavClick?: () => void;
+  onMoreClick: () => void;
+  moreActive: boolean;
+}) => {
   const pathname = usePathname();
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 bg-surface-container border-t border-border-subtle flex items-center justify-around sm:hidden safe-area-bottom">
-      {navItems.map((item) => {
+      {QUICK_LINKS.map((item) => {
         const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
         return (
           <Link
             key={item.href}
-            href={item.href}
+            href={item.href!}
             onClick={onNavClick}
             data-tour={item.tourId}
             className={`flex flex-col items-center justify-center min-h-[44px] px-2 py-2 transition-colors min-w-0 flex-1 max-w-[20%] touch-manipulation ${
@@ -31,17 +131,22 @@ const MobileBottomNav = ({ onNavClick }: { onNavClick?: () => void }) => {
           </Link>
         );
       })}
+
+      {/* More — opens the grouped nav drawer */}
+      <button
+        onClick={onMoreClick}
+        data-tour="nav-settings"
+        aria-label="More"
+        className={`flex flex-col items-center justify-center min-h-[44px] px-2 py-2 transition-colors min-w-0 flex-1 max-w-[20%] touch-manipulation ${
+          moreActive ? "text-primary-light" : "text-text-secondary"
+        }`}
+      >
+        <span className={`material-symbols-outlined text-xl ${moreActive ? "font-variation-fill-1" : ""}`}>menu</span>
+        <span className="text-[9px] font-medium truncate w-full text-center leading-tight mt-0.5">More</span>
+      </button>
     </nav>
   );
 };
-
-const navItems = [
-  { label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-  { label: "Pipeline", href: "/pipeline", icon: "view_kanban", tourId: "nav-pipeline" },
-  { label: "Workflows", href: "/workflows", icon: "account_tree", tourId: "nav-workflows" },
-  { label: "AI Agents", href: "/agents", icon: "psychology", badge: "ACTIVE", tourId: "nav-agents" },
-  { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
-];
 
 interface SidebarProps {
   onHelpClick?: () => void;
@@ -49,12 +154,12 @@ interface SidebarProps {
 
 export function Sidebar({ onHelpClick }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [collapsed, setCollapsed] = useState(true);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -75,14 +180,10 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
     if (saved === "false") setCollapsed(false);
   }, []);
 
-  // Admin analytics sits just above Settings when the user is an admin.
-  const items = isAdmin
-    ? [
-        ...navItems.slice(0, navItems.length - 1),
-        { label: "Analytics", href: "/admin/analytics", icon: "monitoring" },
-        navItems[navItems.length - 1],
-      ]
-    : navItems;
+  // Close the mobile drawer whenever the route changes (a nav link was tapped).
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -110,11 +211,71 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
     }
   };
 
+  // Collapsed icon bar: the quick workspace items + a Settings/More icon.
+  const iconBarItems: NavLink[] = [
+    ...QUICK_LINKS,
+    { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
+  ];
+
   // ─ Desktop: icon bar sidebar ───────────────────────────────────────────
   return (
     <>
       {/* Mobile bottom nav */}
-      <MobileBottomNav onNavClick={handleNavClick} />
+      <MobileBottomNav
+        onNavClick={handleNavClick}
+        onMoreClick={() => setMobileMenuOpen(true)}
+        moreActive={mobileMenuOpen}
+      />
+
+      {/* Mobile "More" drawer — the grouped nav (Workspace / Settings / Account) */}
+      {mobileMenuOpen && (
+        <div className="sm:hidden fixed inset-0 z-[60]">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm animate-fade-in" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="absolute left-0 top-0 bottom-0 w-[84%] max-w-xs bg-surface-container border-r border-border-subtle flex flex-col animate-slide-right">
+            {/* Header */}
+            <div className="p-4 border-b border-border-subtle flex items-center justify-between">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 flex items-center justify-center shrink-0">
+                  <img src="/logo.svg" alt="LeadFlowX" className="w-9 h-9" />
+                </div>
+                <span className="text-headline-lg font-bold tracking-tight truncate">LeadFlowX</span>
+              </div>
+              <button
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="w-9 h-9 rounded-lg flex items-center justify-center text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            {/* Workspace switcher (only shown when the user has 2+ workspaces) */}
+            <WorkspaceSwitcher />
+
+            {/* Grouped navigation */}
+            <GroupedNav
+              pathname={pathname}
+              isAdmin={isAdmin}
+              onHelpClick={onHelpClick}
+              onNavigate={() => setMobileMenuOpen(false)}
+              onSignOut={handleLogout}
+            />
+
+            {/* User profile */}
+            <div className="p-4 border-t border-border-subtle">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0">
+                  <span className="text-sm font-bold">{userName ? userName.charAt(0).toUpperCase() : 'U'}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{userName || "User"}</p>
+                  <p className="text-xs text-text-secondary truncate">{userEmail || ""}</p>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Desktop: collapsed icon bar */}
       <aside className="hidden sm:flex fixed left-0 top-0 bottom-0 bg-surface-container border-r border-border-subtle flex-col z-40" style={{ width: 'var(--spacing-sidebar-icon)' }}>
@@ -127,7 +288,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
 
         {/* Navigation icons */}
         <nav className="flex-1 py-4 px-3 space-y-1">
-          {items.map((item, index) => {
+          {iconBarItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             const isSettings = item.href === "/settings";
             return (
@@ -137,9 +298,9 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                   <div className="h-px bg-border-subtle mx-1 my-2" />
                 )}
                 <Link
-                  href={item.href}
+                  href={item.href!}
                   onClick={handleNavClick}
-                  onMouseEnter={() => setHoveredItem(item.href)}
+                  onMouseEnter={() => setHoveredItem(item.href!)}
                   onMouseLeave={() => setHoveredItem(null)}
                   data-tour={item.tourId}
                   className={`flex items-center justify-center w-full py-2.5 rounded-lg transition-colors duration-200 group relative ${
@@ -210,7 +371,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
       {collapsed === false && (
         <>
           <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 animate-fade-in hidden sm:block" onClick={handleToggle} />
-          <aside className="fixed left-0 top-0 bottom-0 w-sidebar bg-surface-container border-r border-border-subtle flex flex-col z-50 animate-slide-right hidden sm:flex">
+          <aside className="fixed left-0 top-0 bottom-0 w-sidebar bg-surface-container border-r border-border-subtle flex-col z-50 animate-slide-right hidden sm:flex">
             {/* Header */}
             <div className="p-4 border-b border-border-subtle">
               <div className="flex items-center gap-3">
@@ -224,55 +385,18 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
             {/* Workspace switcher (only shown when the user has 2+ workspaces) */}
             <WorkspaceSwitcher />
 
-            {/* Navigation */}
-            <nav className="flex-1 py-4 px-3 space-y-1">
-              {items.map((item, index) => {
-                const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
-                const isSettings = item.href === "/settings";
-                return (
-                  <div key={item.href}>
-                    {/* Add separator line before Settings */}
-                    {isSettings && (
-                      <div className="h-px bg-border-subtle mx-3 my-3" />
-                    )}
-                    <Link
-                      href={item.href}
-                      onClick={handleNavClick}
-                      data-tour={item.tourId}
-                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 group relative ${
-                        isActive ? "bg-primary/10 text-primary-light" : "text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
-                      }`}
-                    >
-                      {isActive && (
-                        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-full" />
-                      )}
-                      <span className={`material-symbols-outlined text-xl ${isActive ? "font-variation-fill-1" : ""}`}>
-                        {item.icon}
-                      </span>
-                      <span>{item.label}</span>
-                      {item.badge && (
-                        <span className="ml-auto text-[10px] font-bold px-1.5 py-0.5 rounded bg-tertiary/20 text-tertiary">{item.badge}</span>
-                      )}
-                    </Link>
-                  </div>
-                );
-              })}
-
-              {/* Help link */}
-              {onHelpClick && (
-                <button
-                  onClick={onHelpClick}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-label-md font-semibold uppercase tracking-wider transition-colors duration-200 text-text-secondary hover:bg-surface-container-high hover:text-text-primary w-full"
-                >
-                  <span className="material-symbols-outlined text-xl">help</span>
-                  <span>Help</span>
-                </button>
-              )}
-            </nav>
+            {/* Grouped navigation (Workspace / Settings / Account) */}
+            <GroupedNav
+              pathname={pathname}
+              isAdmin={isAdmin}
+              onHelpClick={onHelpClick}
+              onNavigate={handleNavClick}
+              onSignOut={handleLogout}
+            />
 
             {/* User profile */}
             <div className="p-4 border-t border-border-subtle">
-              <div className="flex items-center gap-3 mb-3">
+              <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center text-primary shrink-0">
                   <span className="text-sm font-bold">{userName ? userName.charAt(0).toUpperCase() : 'U'}</span>
                 </div>
@@ -281,13 +405,6 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                   <p className="text-xs text-text-secondary truncate">{userEmail || ""}</p>
                 </div>
               </div>
-               <button
-                 onClick={handleLogout}
-                 className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-medium text-text-secondary hover:text-error hover:bg-error/10 transition-colors"
-               >
-                 <span className="material-symbols-outlined text-sm">logout</span>
-                 Sign Out
-               </button>
             </div>
 
             {/* Collapse button */}

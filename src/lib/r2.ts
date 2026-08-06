@@ -60,21 +60,27 @@ export function isValidMime(kind: ChatUploadKind, mime: string): boolean {
 
 const CHAT_BUCKET = process.env.R2_BUCKET_CHAT || process.env.R2_BUCKET_UPLOADS || "";
 
-/** True only when every credential needed to sign R2 requests is present. */
-export function isR2Configured(): boolean {
+/** True when the core R2 credentials (account + keys) are present. */
+function hasR2Creds(): boolean {
   return Boolean(
     process.env.R2_ACCOUNT_ID &&
       process.env.R2_ACCESS_KEY_ID &&
-      process.env.R2_SECRET_ACCESS_KEY &&
-      CHAT_BUCKET
+      process.env.R2_SECRET_ACCESS_KEY,
   );
+}
+
+/** True only when every credential needed to sign R2 requests is present. */
+export function isR2Configured(): boolean {
+  return Boolean(hasR2Creds() && CHAT_BUCKET);
 }
 
 let _client: S3Client | null = null;
 
-/** Lazily build the S3 client. Returns null when R2 isn't configured. */
+/** Lazily build the S3 client. Returns null when R2 credentials are absent.
+ *  Depends only on the core credentials, not any specific bucket, so both the
+ *  chat and public-asset helpers can share one client. */
 function client(): S3Client | null {
-  if (!isR2Configured()) return null;
+  if (!hasR2Creds()) return null;
   if (_client) return _client;
   const endpoint =
     process.env.R2_ENDPOINT ||
@@ -144,4 +150,62 @@ export async function deleteObject(key: string | null | undefined): Promise<void
   } catch (err) {
     console.error("[R2] Failed to delete object", key, err);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Public assets (company logos)
+//
+// Unlike chat media — which lives in a PRIVATE bucket and is read via
+// short-lived presigned GET URLs — a company logo must resolve to a STABLE,
+// PUBLIC URL: emails are opened days later in arbitrary clients with no auth,
+// so a presigned (expiring) URL would break. We therefore upload logos to a
+// bucket that is exposed publicly (R2 "public development URL" or a custom
+// domain) and store that absolute URL on Organization.brandLogoUrl.
+//
+// Required env for public assets:
+//   R2_BUCKET_PUBLIC       bucket exposed publicly (falls back to R2_BUCKET_UPLOADS)
+//   R2_PUBLIC_BASE_URL     public origin serving that bucket, e.g.
+//                          https://pub-xxxx.r2.dev  or  https://cdn.yourdomain.com
+// ---------------------------------------------------------------------------
+
+const PUBLIC_BUCKET = process.env.R2_BUCKET_PUBLIC || process.env.R2_BUCKET_UPLOADS || "";
+const PUBLIC_BASE_URL = (process.env.R2_PUBLIC_BASE_URL || "").replace(/\/$/, "");
+
+/** True only when a public bucket + its public base URL are both configured. */
+export function isR2PublicConfigured(): boolean {
+  return Boolean(
+    process.env.R2_ACCOUNT_ID &&
+      process.env.R2_ACCESS_KEY_ID &&
+      process.env.R2_SECRET_ACCESS_KEY &&
+      PUBLIC_BUCKET &&
+      PUBLIC_BASE_URL,
+  );
+}
+
+/**
+ * Upload bytes to the public bucket and return the stable public URL. The key
+ * is caller-supplied and deterministic (e.g. `logos/<orgId>/logo.png`) so a
+ * re-upload overwrites in place; callers should cache-bust the returned URL if
+ * they overwrite an existing key. Throws when public assets aren't configured.
+ */
+export async function uploadPublicObject(opts: {
+  key: string;
+  body: Buffer | Uint8Array;
+  contentType: string;
+  cacheControl?: string;
+}): Promise<{ url: string; key: string }> {
+  const c = client();
+  if (!c || !isR2PublicConfigured()) throw new Error("R2 public assets are not configured");
+
+  await c.send(
+    new PutObjectCommand({
+      Bucket: PUBLIC_BUCKET,
+      Key: opts.key,
+      Body: opts.body,
+      ContentType: opts.contentType || "application/octet-stream",
+      CacheControl: opts.cacheControl || "public, max-age=31536000, immutable",
+    }),
+  );
+
+  return { url: `${PUBLIC_BASE_URL}/${opts.key}`, key: opts.key };
 }

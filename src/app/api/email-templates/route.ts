@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { sanitizePlainText, sanitizeHexColor } from "@/lib/sanitize";
-import { TEMPLATE_STYLES } from "@/lib/email-styles";
+import { TEMPLATE_STYLES, isSafeHeader } from "@/lib/email-styles";
 import { isPaidPlan } from "@/lib/branding";
 import { getFreeBrandedSendsRemaining, FREE_CUSTOM_STYLED_SEND_LIMIT } from "@/lib/trial-branding";
 
@@ -21,16 +21,13 @@ function toHex(value: unknown): string | null {
   return /^#[0-9a-fA-F]{6}$/.test(s) ? s : null;
 }
 
-// The header may be a hex or a conservative linear-gradient(...) string. Mirror
-// the allow-list used in email-styles.ts so a stored value always renders.
+// The header may be a hex or a conservative linear-gradient(...) string. Validate
+// with the renderer's own isSafeHeader (imported, not re-declared) so the save
+// allow-list can never drift from what wrapEmailHTML will actually accept.
 function toHeader(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const t = value.trim();
-  const hex = toHex(t);
-  if (hex) return hex;
-  return /^linear-gradient\(\s*-?\d{1,3}deg\s*(,\s*#[0-9a-fA-F]{6}(\s+\d{1,3}%)?){2,4}\s*\)$/.test(t)
-    ? t
-    : null;
+  return isSafeHeader(t) ? t : null;
 }
 
 // User-owned outreach email templates, scoped to the caller's organization.
@@ -98,7 +95,13 @@ export async function GET() {
     }),
     prisma.organization.findUnique({
       where: { id: auth.organizationId },
-      select: { plan: true, subscriptionEndsAt: true },
+      select: {
+        plan: true,
+        subscriptionEndsAt: true,
+        name: true,
+        brandLogoUrl: true,
+        brandColor: true,
+      },
     }),
   ]);
 
@@ -115,6 +118,13 @@ export async function GET() {
     paid,
     customStyledSendLimit: FREE_CUSTOM_STYLED_SEND_LIMIT,
     customStyledSendsRemaining,
+    // Org branding so the template editor's live preview matches a real send
+    // (logo + brand name in the header, accent color). The preview also uses
+    // `paid`/`customStyledSendsRemaining` to fall back to the platform look when
+    // a free org has exhausted its demo allowance.
+    brandName: org?.name || null,
+    brandLogoUrl: org?.brandLogoUrl || null,
+    brandColor: org?.brandColor || null,
   });
 }
 

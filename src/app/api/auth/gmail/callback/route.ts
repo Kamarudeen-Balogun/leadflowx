@@ -13,11 +13,11 @@ export async function GET(request: NextRequest) {
   const redirectUri = getRedirectUri(request.nextUrl.origin);
 
   if (error) {
-    return NextResponse.redirect(new URL(`/settings?tab=email&error=${encodeURIComponent(error)}`, request.url));
+    return NextResponse.redirect(new URL(`/email-setup?error=${encodeURIComponent(error)}`, request.url));
   }
 
   if (!code || !organizationId) {
-    return NextResponse.redirect(new URL('/settings?tab=email&error=missing_params', request.url));
+    return NextResponse.redirect(new URL('/email-setup?error=missing_params', request.url));
   }
 
   try {
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest) {
         });
         if (accountCount >= org.maxEmailAccounts) {
           return NextResponse.redirect(
-            new URL('/settings?tab=email&error=Email+account+limit+reached.+Upgrade+your+plan+for+more.', request.url)
+            new URL('/email-setup?error=Email+account+limit+reached.+Upgrade+your+plan+for+more.', request.url)
           );
         }
       }
@@ -75,12 +75,12 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Redirect back to the settings Email tab with success
-    return NextResponse.redirect(new URL('/settings?tab=email&gmail_connected=true', request.url));
+    // Redirect back to the canonical Email page with success
+    return NextResponse.redirect(new URL('/email-setup?gmail_connected=true', request.url));
   } catch (err: any) {
     console.error('Gmail OAuth callback error:', err);
     return NextResponse.redirect(
-      new URL(`/settings?tab=email&error=${encodeURIComponent(err.message)}`, request.url)
+      new URL(`/email-setup?error=${encodeURIComponent(err.message)}`, request.url)
     );
   }
 }

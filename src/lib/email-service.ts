@@ -145,6 +145,31 @@ function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+// ── Support Reply ────────────────────────────────────────────────────────────
+// Styled reply an admin sends from /admin/feedback back to a user who submitted
+// the in-app Contact Support form. Uses the same branded wrapper as the welcome
+// and lifecycle emails, and sends from the replyable contact address.
+export function feedbackReplyEmail(
+  name: string | null | undefined,
+  originalSubject: string,
+  replyBody: string
+): Omit<EmailOptions, 'to'> {
+  // Preserve the admin's line breaks; each source line is already escaped by the
+  // API route before this runs.
+  const bodyHtml = replyBody
+    .split('\n')
+    .map((line) => line.trim() === '' ? '<br />' : `<p style="font-size: 14px; color: #CBD5E1; margin: 0 0 12px; line-height: 1.6;">${line}</p>`)
+    .join('');
+
+  const content = `<tr><td><h1 style="font-size: 22px; font-weight: 700; margin: 0 0 8px; text-align: center;">${name ? `Hi ${name},` : 'Hello,'}</h1><p style="font-size: 14px; color: #94A3B8; text-align: center; margin: 0 0 24px;">Thanks for reaching out to LeadFlowX support.</p><table width="100%" cellpadding="0" cellspacing="0" style="background: rgba(59, 130, 246, 0.1); border-radius: 12px; margin-bottom: 24px;"><tr><td style="padding: 20px;">${bodyHtml}</td></tr></table><p style="font-size: 12px; color: #64748B; text-align: center; margin: 0 0 8px;">In reply to: <strong style="color: #94A3B8;">${originalSubject}</strong></p><p style="font-size: 13px; color: #64748B; text-align: center; margin: 16px 0 0;">Just reply to this email if you need anything else.<br /><br />Best regards,<br /><strong style="color: #F8FAFC;">The LeadFlowX Team</strong></p></td></tr>`;
+  return {
+    subject: `Re: ${originalSubject}`,
+    html: getEmailWrapper(content, 'LeadFlowX Support'),
+    text: `${name ? `Hi ${name},` : 'Hello,'}\n\n${replyBody}\n\nIn reply to: ${originalSubject}\n\nBest regards,\nThe LeadFlowX Team`,
+    useContactEmail: true,
+  };
+}
+
 // ── Segment-Based Emails ────────────────────────────────────────────────────────
 
 import { UserSegment } from './user-segmentation';

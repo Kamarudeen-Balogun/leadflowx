@@ -199,8 +199,12 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
         senderCompany,
       });
       html = wrapEmailHTML(html, options.templateStyle || "professional", resolved.branding);
-      // Burn one free-allowance unit for non-paid orgs that actually got branding.
-      if (resolved.willConsumeFreeSend && orgId) {
+      // Burn one free-allowance unit for non-paid orgs that actually got
+      // branding — but NEVER for a test send. A test email previews the real
+      // branded look, so we still wrap it above; charging the lifetime demo
+      // allowance for a preview would silently drain the free quota (a free org
+      // that uploaded a logo lost a unit every time it hit "send test").
+      if (resolved.willConsumeFreeSend && orgId && !options.isTest) {
         try {
           const { incrementFreeBrandedSendCount } = await import("./trial-branding");
           await incrementFreeBrandedSendCount(orgId);

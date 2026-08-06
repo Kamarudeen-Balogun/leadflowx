@@ -113,7 +113,9 @@ export function TeamChatClient() {
   }, []);
   useEffect(() => {
     const el = scrollRef.current;
-    if (el && atBottomRef.current) el.scrollTop = el.scrollHeight;
+    // scrollTo (a method call) rather than assigning el.scrollTop keeps the
+    // React Compiler's immutability check happy; both do an instant jump.
+    if (el && atBottomRef.current) el.scrollTo({ top: el.scrollHeight });
   }, [messages.length, messages[messages.length - 1]?.body, messages[messages.length - 1]?.attachmentUrl]);
 
   // WhatsApp-style receipts: when a message becomes visible, mark it read.

@@ -40,7 +40,12 @@ export function useCachedFetch<T = any>(
 ): Result<T> {
   const { ttl = 30000, enabled = true, select } = options;
   const selectRef = useRef(select);
-  selectRef.current = select;
+  // Keep the latest transform without making `run` depend on it (an inline
+  // `select` would otherwise change identity every render). Written in an
+  // effect, not during render, so React's ref rules stay satisfied.
+  useEffect(() => {
+    selectRef.current = select;
+  });
 
   // Seed synchronously from cache so the first render already has data.
   const [data, setData] = useState<T | undefined>(() =>

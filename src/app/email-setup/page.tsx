@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useEffect, useCallback, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
+import { EmailTemplatesManager } from "@/components/email/EmailTemplatesManager";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -508,6 +510,13 @@ function EmailSetupContent() {
 
       {/* Page header */}
       <div className="mb-6">
+        <Link
+          href="/settings"
+          className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary transition-colors mb-3"
+        >
+          <span className="material-symbols-outlined text-sm">arrow_back</span>
+          Back to Settings
+        </Link>
         <h1 className="text-headline-xl font-bold tracking-tight">Email Setup</h1>
         <p className="text-text-secondary text-sm mt-1">
           Manage email accounts, sender profiles, and template styles
@@ -935,6 +944,14 @@ function EmailSetupContent() {
               );
             })}
           </div>
+        </GlassCard>
+
+        {/* ── Custom Template Manager ─────────────────────────────────────── */}
+        {/* The full CRUD editor (create/edit/delete, set-default, live preview),
+            consolidated here from the old Settings → Email tab. Its showToast
+            signature matches this page's toast state exactly. */}
+        <GlassCard>
+          <EmailTemplatesManager showToast={(message, variant, icon) => setToast({ message, variant, icon })} />
         </GlassCard>
       </div>
     </div>

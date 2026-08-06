@@ -103,7 +103,9 @@ export function useTeamChat() {
   // newest message timestamp we've seen, for incremental (?since=) fetches
   const latestRef = useRef<string | null>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
-  messagesRef.current = messages;
+  useEffect(() => {
+    messagesRef.current = messages;
+  });
   const tempSeq = useRef(0);
 
   // The current user's sender shape, used to render optimistic (own) bubbles.

@@ -77,7 +77,7 @@ export interface EmailBrandingOptions {
 }
 
 /** True for a 6-digit hex like #7c3aed. */
-function isHex(value: unknown): value is string {
+export function isHex(value: unknown): value is string {
   return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
@@ -85,8 +85,13 @@ function isHex(value: unknown): value is string {
  * A header may be a hex or a simple `linear-gradient(...)` string. Allow only a
  * conservative gradient shape (angle + hex stops) so a custom value can't inject
  * arbitrary CSS/markup into the inline style attribute.
+ *
+ * This is the single source of truth for the header allow-list: it is both what
+ * the renderer accepts here AND what the save API (email-templates route) uses
+ * to validate before persisting, so a stored header can never be one the
+ * renderer would reject. Do not fork this regex — import it.
  */
-function isSafeHeader(value: unknown): value is string {
+export function isSafeHeader(value: unknown): value is string {
   if (typeof value !== "string") return false;
   if (isHex(value)) return true;
   return /^linear-gradient\(\s*-?\d{1,3}deg\s*(,\s*#[0-9a-fA-F]{6}(\s+\d{1,3}%)?){2,4}\s*\)$/.test(value);

@@ -1220,3 +1220,32 @@ model ChatReceipt {
   @@index([messageId])
   @@map("chat_receipts")
 }
+
+// ── Support Feedback ─────────────────────────────────────────────────────────
+// Messages submitted from the in-app "Contact Support" form. Visible only to
+// platform admins on /admin/feedback, where they are grouped by category and
+// status. Admins reply via a styled email sent to the submitter's email.
+model Feedback {
+  id             String   @id @default(cuid())
+  // Submitter context (captured at submit time; kept even if the user is later removed).
+  userId         String?
+  organizationId String?
+  name           String?
+  email          String   // reply-to address the submitter saw on the form
+  category       String   @default("other") // question | bug | feature | billing | feedback | other
+  subject        String
+  message        String
+  status         String   @default("open") // open | in_progress | resolved
+  // Optional follow-up reminder an admin can set to resurface this item.
+  remindAt       DateTime?
+  adminNotes     String?  // private admin-only notes
+  repliedAt      DateTime? // last time an admin sent a styled reply
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+  @@index([remindAt])
+  @@map("feedback")
+}

@@ -367,6 +367,10 @@ export default function TeamPage() {
     <div className="max-w-3xl mx-auto animate-fade-in">
       <div className="flex items-center justify-between mb-6">
         <div>
+          <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors mb-3">
+            <span className="material-symbols-outlined text-base">arrow_back</span>
+            Back to Settings
+          </Link>
           <h1 className="text-headline-xl font-bold tracking-tight">Team</h1>
           <p className="text-text-secondary text-sm mt-1">
             {members.length} member{members.length !== 1 ? "s" : ""}
@@ -530,7 +534,7 @@ export default function TeamPage() {
             <div className="flex-1 min-w-0">
               <h3 className="text-sm font-semibold text-text-primary">Leave this workspace</h3>
               <p className="text-xs text-text-secondary mt-0.5">
-                You'll lose access to this company's leads and data. Your personal workspace is unaffected.
+                You&apos;ll lose access to this company&apos;s leads and data. Your personal workspace is unaffected.
               </p>
             </div>
             <Button variant="secondary" onClick={() => setShowLeave(true)} className="shrink-0">
@@ -627,8 +631,8 @@ export default function TeamPage() {
         message={
           <>
             Make <span className="font-semibold text-text-primary">{transferTarget?.name || transferTarget?.email}</span> the
-            owner of this workspace? They'll gain full control, including billing. You'll step down to{" "}
-            <span className="font-semibold text-text-primary">admin</span> and won't be able to undo this yourself — only the
+            owner of this workspace? They&apos;ll gain full control, including billing. You&apos;ll step down to{" "}
+            <span className="font-semibold text-text-primary">admin</span> and won&apos;t be able to undo this yourself — only the
             new owner can transfer it back.
           </>
         }
