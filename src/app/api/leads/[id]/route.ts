@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 import { triggerWorkflowsForStatusChange } from "@/lib/workflow-engine";
+import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
 import {
   sanitizeName,
   sanitizeEmail,
@@ -169,6 +170,15 @@ export async function PUT(
       triggerWorkflowsForStatusChange(id, auth.organizationId, existing.pipelineStage, updateData.pipelineStage).catch((err) =>
         console.error("[Leads] workflow status trigger failed:", err)
       );
+      // Manual stage change only (not every AI re-score). Fire-and-forget.
+      void dispatchWebhookEvent(auth.organizationId, "lead.stage_changed", {
+        leadId: id,
+        name: lead.name,
+        email: lead.email,
+        company: lead.company,
+        fromStage: existing.pipelineStage,
+        toStage: updateData.pipelineStage,
+      });
       if (updateData.pipelineStage === "WON") {
         await createNotification({
           type: "lead_won",

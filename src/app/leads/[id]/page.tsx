@@ -201,6 +201,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [outreachSent, setOutreachSent] = useState(false);
   const [regeneratingOutreach, setRegeneratingOutreach] = useState(false);
 
+  // AI "next best action" suggestion (Phase 5) — fetched on demand.
+  const [nextAction, setNextAction] = useState<{ action: string; reason: string } | null>(null);
+  const [nextActionLoading, setNextActionLoading] = useState(false);
+
   // Interval editing state
   const [editingInterval, setEditingInterval] = useState(false);
   const [editIntervalValue, setEditIntervalValue] = useState<number>(5);
@@ -335,6 +339,54 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
     setLead((prev) => (prev ? { ...prev, outreachSubject: tpl.subject, outreachBody: tpl.body } : prev));
     setOutreachSent(false);
     setToast({ message: `Loaded template "${tpl.template_name}"`, icon: "format_paint", variant: "success" });
+  };
+
+  // AI: suggest the single best next action for this lead (Phase 5).
+  const fetchNextAction = useCallback(async () => {
+    setNextActionLoading(true);
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/next-action`, { method: "POST" });
+      if (!res.ok) {
+        setToast({ message: await friendlyError(res), icon: "error", variant: "info" });
+        return;
+      }
+      const data = await readJson<{ action: string; reason: string }>(res);
+      if (data?.action) {
+        setNextAction({ action: data.action, reason: data.reason });
+      }
+    } catch {
+      setToast({ message: "Couldn't suggest a next action", icon: "error", variant: "info" });
+    } finally {
+      setNextActionLoading(false);
+    }
+  }, [resolved.id]);
+
+  // AI: draft a reply to an inbound message, then open the send modal prefilled
+  // with the draft (reuses the same outreachSubject/outreachBody send path).
+  const handleDraftReply = async (reply: { id: string; body: string; subject: string | null }) => {
+    try {
+      const res = await fetch(`/api/leads/${resolved.id}/draft-reply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: reply.body, subject: reply.subject || undefined }),
+      });
+      if (!res.ok) {
+        setToast({ message: await friendlyError(res), icon: "error", variant: "info" });
+        return;
+      }
+      const data = await readJson<{ subject: string; body: string }>(res);
+      if (data?.body) {
+        setOutreachEditSubject(data.subject);
+        setOutreachEditBody(data.body);
+        setLead((prev) => (prev ? { ...prev, outreachSubject: data.subject, outreachBody: data.body } : prev));
+        setOutreachSent(false);
+        setShowResponses(false);
+        setShowEngageModal(true);
+        setToast({ message: "Reply drafted — review and send", icon: "auto_awesome", variant: "ai" });
+      }
+    } catch {
+      setToast({ message: "Couldn't draft a reply", icon: "error", variant: "info" });
+    }
   };
 
   const fetchSequence = useCallback(async () => {
@@ -1200,6 +1252,47 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             </div>
           </div>
         </div>
+      </div>
+
+      {/* AI: Suggested next action (Phase 5) */}
+      <div className="glass-card rounded-xl p-4 border border-border-subtle bg-gradient-to-r from-primary/5 to-secondary/5">
+        {nextAction ? (
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-primary text-lg">tips_and_updates</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-wider font-semibold text-text-secondary">Suggested next action</p>
+              <p className="text-sm font-semibold text-text-primary">{nextAction.action}</p>
+              <p className="text-xs text-text-secondary mt-0.5">{nextAction.reason}</p>
+            </div>
+            <button
+              onClick={fetchNextAction}
+              disabled={nextActionLoading}
+              title="Refresh suggestion"
+              className="text-text-secondary hover:text-text-primary transition-colors shrink-0 cursor-pointer"
+            >
+              <span className={`material-symbols-outlined text-lg ${nextActionLoading ? "animate-spin" : ""}`}>
+                {nextActionLoading ? "progress_activity" : "refresh"}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-primary text-lg">tips_and_updates</span>
+              </div>
+              <p className="text-sm text-text-secondary truncate">Not sure what to do next with this lead?</p>
+            </div>
+            <Button variant="ai" size="sm" onClick={fetchNextAction} disabled={nextActionLoading}>
+              <span className={`material-symbols-outlined text-sm ${nextActionLoading ? "animate-spin" : ""}`}>
+                {nextActionLoading ? "progress_activity" : "auto_awesome"}
+              </span>
+              {nextActionLoading ? "Thinking..." : "Suggest"}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Two Column Layout */}
@@ -2116,6 +2209,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
             isOpen={showResponses}
             onClose={() => setShowResponses(false)}
             leadId={resolved.id}
+            onDraftReply={handleDraftReply}
           />
 
           {/* Engage Modal */}

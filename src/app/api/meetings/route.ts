@@ -5,6 +5,8 @@ import { consumeCredits, CREDIT_COSTS } from "@/lib/credits";
 import { overlapsAny } from "@/lib/scheduling";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { allocateMeetingCodes, meetingManageUrl } from "@/lib/meeting-codes";
+import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
+import { getHostBusyTimes, pushMeetingToCalendar } from "@/lib/google-calendar";
 import { sanitizeEmail, sanitizeName, sanitizeString, checkRateLimit } from "@/lib/sanitize";
 
 // GET /api/meetings — list the current user's meetings (optionally by window).
@@ -95,7 +97,13 @@ export async function POST(request: NextRequest) {
     },
     select: { startsAt: true, endsAt: true },
   });
-  if (overlapsAny(startsAt, endsAt, nearby)) {
+  // Include Google Calendar busy blocks in the overlap check (fail open).
+  const busy = await getHostBusyTimes(
+    auth.userId,
+    new Date(startsAt.getTime() - dayPad).toISOString(),
+    new Date(endsAt.getTime() + dayPad).toISOString(),
+  );
+  if (overlapsAny(startsAt, endsAt, busy.length ? nearby.concat(busy) : nearby)) {
     return NextResponse.json({ error: "This time overlaps another meeting on your calendar" }, { status: 409 });
   }
 
@@ -155,6 +163,22 @@ export async function POST(request: NextRequest) {
     manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
     bookingCode: codes?.bookingCode,
   });
+
+  // Notify subscribed webhook endpoints (Zapier/Make/custom). Fire-and-forget.
+  void dispatchWebhookEvent(auth.organizationId, "meeting.booked", {
+    meetingId: meeting.id,
+    title,
+    startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
+    location,
+    inviteeName,
+    inviteeEmail,
+    leadId,
+    source: "host",
+  });
+
+  // Mirror to the host's Google Calendar (adds a Meet link). Fire-and-forget.
+  void pushMeetingToCalendar(meeting.id);
 
   return NextResponse.json({ meeting }, { status: 201 });
 }

@@ -6,6 +6,8 @@ import { ingestLead } from "@/lib/lead-ingest";
 import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { allocateMeetingCodes, meetingManageUrl } from "@/lib/meeting-codes";
 import { createNotification } from "@/lib/notifications";
+import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
+import { getHostBusyTimes, pushMeetingToCalendar } from "@/lib/google-calendar";
 
 /**
  * PUBLIC booking endpoint. Like the lead-capture form, this is intentionally
@@ -67,6 +69,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     select: { startsAt: true, endsAt: true },
   });
 
+  // Busy-block: subtract the host's Google Calendar busy intervals so they can't
+  // be double-booked. FAIL OPEN — getHostBusyTimes swallows every error and
+  // returns [], so a calendar/token outage never blanks the booking page.
+  const busy = await getHostBusyTimes(
+    profile.userId,
+    rangeStart.toISOString(),
+    rangeEnd.toISOString(),
+  );
+  const existingWithBusy = busy.length ? existing.concat(busy) : existing;
+
   const slotsByDay: { date: string; slots: { start: string; end: string }[] }[] = [];
   for (let i = 0; i < days; i++) {
     const day = new Date(rangeStart.getTime() + i * 24 * 60 * 60_000);
@@ -75,7 +87,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       rules,
       slotMinutes: profile.slotMinutes,
       bufferMinutes: profile.bufferMinutes,
-      existing,
+      existing: existingWithBusy,
       now,
     });
     if (slots.length) {
@@ -168,7 +180,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     },
     select: { startsAt: true, endsAt: true },
   });
-  if (overlapsAny(startsAt, endsAt, nearby, bufferMs)) {
+  // Also honor Google Calendar busy blocks (fail open: ignore on any error).
+  const busy = await getHostBusyTimes(
+    profile.userId,
+    new Date(startsAt.getTime() - dayPad).toISOString(),
+    new Date(endsAt.getTime() + dayPad).toISOString(),
+  );
+  if (overlapsAny(startsAt, endsAt, busy.length ? nearby.concat(busy) : nearby, bufferMs)) {
     return NextResponse.json({ error: "Sorry, that slot was just taken. Please pick another." }, { status: 409, headers: CORS_HEADERS });
   }
 
@@ -263,6 +281,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     organizationId: profile.organizationId,
     data: { meetingId: meeting.id, inviteeName, inviteeEmail: email, startsAt: startsAt.toISOString() },
   }).catch(() => {});
+
+  // Notify subscribed webhook endpoints (Zapier/Make/custom). Fire-and-forget.
+  void dispatchWebhookEvent(profile.organizationId, "meeting.booked", {
+    meetingId: meeting.id,
+    title,
+    startsAt: startsAt.toISOString(),
+    endsAt: endsAt.toISOString(),
+    inviteeName,
+    inviteeEmail: email,
+    leadId,
+    source: "public",
+  });
+
+  // Mirror to the host's Google Calendar (adds a Meet link). Fire-and-forget —
+  // the Meet link lands on the meeting on the next fetch; never blocks booking.
+  void pushMeetingToCalendar(meeting.id);
 
   return NextResponse.json(
     { success: true, meetingId: meeting.id, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },

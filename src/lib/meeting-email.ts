@@ -1,5 +1,6 @@
 import { sendEmail } from "./email-sender";
 import { wrapLifecycleEmail } from "./email-service";
+import { googleCalendarUrl, outlookCalendarUrl } from "./ics";
 import { prisma } from "./prisma";
 import { absoluteUrl } from "./site";
 
@@ -64,6 +65,15 @@ function formatRange(start: Date, end: Date, timezone: string): string {
 function meetingContent(m: MeetingEmailInput, forHost: boolean): string {
   const when = formatRange(m.startsAt, m.endsAt, m.timezone || "UTC");
   const icsUrl = absoluteUrl(`/api/meetings/${m.meetingId}/ics`);
+  const calLink = {
+    title: m.title,
+    description: m.notes,
+    location: m.location,
+    startsAt: m.startsAt,
+    endsAt: m.endsAt,
+  };
+  const googleUrl = googleCalendarUrl(calLink);
+  const outlookUrl = outlookCalendarUrl(calLink);
   const other = forHost
     ? `${m.inviteeName} (${m.inviteeEmail})`
     : `${m.hostName} (${m.hostEmail})`;
@@ -106,12 +116,18 @@ function meetingContent(m: MeetingEmailInput, forHost: boolean): string {
     ${
       cancelled
         ? ""
-        : `<table width="100%" cellpadding="0" cellspacing="0"><tr><td style="text-align:center;">
-      <a href="${icsUrl}" style="display:inline-block;background:linear-gradient(135deg,#3B82F6,#8B5CF6);color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Add to calendar</a>
-      ${showManage ? `<a href="${m.manageUrl}" style="display:inline-block;margin-left:8px;background:rgba(255,255,255,0.08);color:#F8FAFC;padding:14px 24px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Reschedule or cancel</a>` : ""}
-    </td></tr></table>${codeBlock}`
+        : `<table width="100%" cellpadding="0" cellspacing="0">
+      <tr><td style="text-align:center;padding-bottom:10px;">
+        <a href="${googleUrl}" style="display:inline-block;background:linear-gradient(135deg,#3B82F6,#8B5CF6);color:#fff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px;">Add to Google Calendar</a>
+      </td></tr>
+      <tr><td style="text-align:center;">
+        <a href="${outlookUrl}" style="display:inline-block;margin:0 4px;background:rgba(255,255,255,0.08);color:#F8FAFC;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">Outlook</a>
+        <a href="${icsUrl}" style="display:inline-block;margin:0 4px;background:rgba(255,255,255,0.08);color:#F8FAFC;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">Download .ics</a>
+        ${showManage ? `<a href="${m.manageUrl}" style="display:inline-block;margin:0 4px;background:rgba(255,255,255,0.08);color:#F8FAFC;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;">Reschedule or cancel</a>` : ""}
+      </td></tr>
+    </table>${codeBlock}`
     }
-    ${cancelled ? "" : `<p style="font-size:12px;color:#64748B;text-align:center;margin:20px 0 0;">The calendar file (.ics) works with Google Calendar, Outlook, and Apple Calendar.</p>`}
+    ${cancelled ? "" : `<p style="font-size:12px;color:#64748B;text-align:center;margin:20px 0 0;">One tap adds it to Google or Outlook. The .ics file works with Apple Calendar and desktop apps.</p>`}
   </td></tr>`;
 }
 

@@ -1,5 +1,35 @@
 import { prisma } from "./prisma";
 import { sendTelegramNotification } from "./telegram";
+import { sendSlackNotification } from "./slack";
+
+// High-signal notification types that are worth pushing to a Slack channel.
+// Everything else (credits, throttled/system chatter) stays out to avoid noise.
+const SLACK_TYPES = new Set<string>([
+  "lead_imported",
+  "lead_won",
+  "lead_lost",
+  "meeting_booked",
+  "meeting_cancelled",
+  "meeting_rescheduled",
+  "reply_received",
+  "reply_positive",
+  "reply_negative",
+  "reply_questions",
+]);
+
+// Fire-and-forget Slack push for high-signal types. Never throws.
+function fanOutSlack(input: {
+  type: string;
+  title: string;
+  message: string;
+  organizationId: string;
+}) {
+  if (!SLACK_TYPES.has(input.type)) return;
+  sendSlackNotification(input.organizationId, {
+    title: input.title,
+    message: input.message,
+  }).catch((err) => console.error("[Notifications] Slack error:", err));
+}
 
 interface CreateNotificationInput {
   type: string;
@@ -150,6 +180,7 @@ export async function createNotification(input: CreateNotificationInput) {
             leadId: leadId || undefined,
           }, organizationId).catch((err) => console.error("[Notifications] Telegram error:", err));
         }
+        fanOutSlack({ type, title, message, organizationId });
         return recent; // Return existing notification
       }
     }
@@ -174,6 +205,8 @@ export async function createNotification(input: CreateNotificationInput) {
       leadId: leadId || undefined,
     }, organizationId).catch((err) => console.error("[Notifications] Telegram error:", err));
   }
+
+  fanOutSlack({ type, title, message, organizationId });
 
   return notification;
 }

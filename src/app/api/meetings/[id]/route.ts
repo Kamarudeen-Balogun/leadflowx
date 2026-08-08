@@ -5,6 +5,8 @@ import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { meetingManageUrl } from "@/lib/meeting-codes";
 import { overlapsAny } from "@/lib/scheduling";
 import { createNotification } from "@/lib/notifications";
+import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
+import { patchMeetingCalendarEvent, removeMeetingCalendarEvent } from "@/lib/google-calendar";
 
 // PATCH /api/meetings/[id] — update a meeting. Owner only.
 // Supports two kinds of change:
@@ -131,6 +133,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         organizationId: auth.organizationId,
         data: { meetingId: updated.id, cancelledBy: "host" },
       }).catch(() => {});
+      void dispatchWebhookEvent(auth.organizationId, "meeting.cancelled", {
+        meetingId: updated.id,
+        title: updated.title,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        inviteeName: updated.inviteeName,
+        inviteeEmail: updated.inviteeEmail,
+        leadId: updated.leadId,
+      });
+      // Remove the mirrored Google Calendar event. Fire-and-forget.
+      void removeMeetingCalendarEvent(updated.id);
     } else {
       void createNotification({
         type: "meeting_rescheduled",
@@ -140,6 +153,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         organizationId: auth.organizationId,
         data: { meetingId: updated.id, rescheduledBy: "host", startsAt: startsAt.toISOString() },
       }).catch(() => {});
+      void dispatchWebhookEvent(auth.organizationId, "meeting.rescheduled", {
+        meetingId: updated.id,
+        title: updated.title,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        inviteeName: updated.inviteeName,
+        inviteeEmail: updated.inviteeEmail,
+        leadId: updated.leadId,
+      });
+      // Move/edit the mirrored Google Calendar event. Fire-and-forget.
+      void patchMeetingCalendarEvent(updated.id);
     }
   }
 
@@ -157,6 +181,10 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
     select: { id: true },
   });
   if (!meeting) return NextResponse.json({ error: "Meeting not found" }, { status: 404 });
+
+  // Remove the mirrored Google Calendar event first (it reads the row). Awaited
+  // but best-effort — never throws, so a calendar error can't block the delete.
+  await removeMeetingCalendarEvent(meeting.id);
 
   await prisma.meeting.delete({ where: { id: meeting.id } });
   return NextResponse.json({ success: true });

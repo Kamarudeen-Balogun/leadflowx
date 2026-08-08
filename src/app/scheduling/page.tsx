@@ -5,6 +5,7 @@ import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
+import { NewMeetingModal } from "@/components/ui/NewMeetingModal";
 
 interface AvailabilityRule {
   day: number;
@@ -65,6 +66,7 @@ export default function SchedulingPage() {
   const [sourceTab, setSourceTab] = useState<SourceTab>("all");
   const [query, setQuery] = useState("");
   const [showConfig, setShowConfig] = useState(false);
+  const [showNewMeeting, setShowNewMeeting] = useState(false);
 
   // "now" captured on mount so render stays pure (no Date.now() during render).
   const [nowTs, setNowTs] = useState(0);
@@ -307,10 +309,16 @@ export default function SchedulingPage() {
             Manage every meeting — the ones you booked with leads and the ones people booked themselves through your public link.
           </p>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setShowConfig((s) => !s)}>
-          <span className="material-symbols-outlined text-base">tune</span>
-          {showConfig ? "Hide booking settings" : "Booking page settings"}
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setShowConfig((s) => !s)}>
+            <span className="material-symbols-outlined text-base">tune</span>
+            {showConfig ? "Hide booking settings" : "Booking page settings"}
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => setShowNewMeeting(true)}>
+            <span className="material-symbols-outlined text-base">add</span>
+            New meeting
+          </Button>
+        </div>
       </div>
 
       {/* Stat tiles */}
@@ -620,6 +628,16 @@ export default function SchedulingPage() {
             </div>
           </GlassCard>
         </div>
+      )}
+
+      {showNewMeeting && (
+        <NewMeetingModal
+          onClose={() => setShowNewMeeting(false)}
+          onCreated={() => {
+            setToast({ message: "Meeting scheduled", variant: "success", icon: "check_circle" });
+            load();
+          }}
+        />
       )}
 
       {toast && <Toast message={toast.message} variant={toast.variant} icon={toast.icon} onClose={() => setToast(null)} />}

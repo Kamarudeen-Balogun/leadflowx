@@ -6,7 +6,7 @@
 import { prisma } from './prisma';
 import { sendEmail } from './email-service';
 import { createNotification } from './notifications';
-import { sanitizeUrl } from './sanitize';
+import { safeFetch } from './safe-fetch';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -864,67 +864,8 @@ async function actionNotify(config: ActionConfig, context: WorkflowContext): Pro
 }
 
 // Block SSRF: a workflow's web_request URL is user-configured, so it must not be
-// allowed to reach internal/cloud-metadata endpoints. We enforce http(s) only
-// and reject hosts that are (or resolve to) private, loopback, or link-local
-// addresses — including the cloud metadata IP 169.254.169.254.
-function isBlockedIp(ip: string): boolean {
-  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 10) return true;                        // 10.0.0.0/8
-    if (a === 127) return true;                       // loopback
-    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
-    if (a === 192 && b === 168) return true;          // 192.168.0.0/16
-    if (a === 169 && b === 254) return true;          // link-local + metadata
-    if (a === 0) return true;                         // 0.0.0.0/8
-    if (a === 100 && b >= 64 && b <= 127) return true;// CGNAT 100.64/10
-    return false;
-  }
-  // IPv6 loopback / link-local / unique-local
-  const low = ip.toLowerCase();
-  if (low === '::1' || low === '::') return true;
-  if (low.startsWith('fe80') || low.startsWith('fc') || low.startsWith('fd')) return true;
-  if (low.startsWith('::ffff:')) return isBlockedIp(low.slice(7)); // v4-mapped
-  return false;
-}
-
-async function assertSafeRequestUrl(rawUrl: string): Promise<string> {
-  const clean = sanitizeUrl(rawUrl); // strips javascript:/data:/file:/vbscript:
-  if (!clean) throw new Error('Invalid request URL');
-
-  const parsed = new URL(clean);
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error('Only http(s) URLs are allowed');
-  }
-
-  const host = parsed.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') || host.endsWith('.local')) {
-    throw new Error('Request to internal host is not allowed');
-  }
-
-  // If the host is a literal IP, check it directly. Otherwise resolve it and
-  // reject if any resolved address is private/loopback/link-local.
-  if (/^[\d.]+$/.test(host) || host.includes(':')) {
-    if (isBlockedIp(host.replace(/^\[|\]$/g, ''))) {
-      throw new Error('Request to private/loopback address is not allowed');
-    }
-  } else {
-    const dns = await import('dns');
-    const { lookup } = dns.promises;
-    try {
-      const results = await lookup(host, { all: true });
-      if (results.some((r) => isBlockedIp(r.address))) {
-        throw new Error('Host resolves to a private/loopback address');
-      }
-    } catch (err: any) {
-      if (err?.message?.includes('private')) throw err;
-      throw new Error('Could not resolve request host');
-    }
-  }
-
-  return clean;
-}
-
+// allowed to reach internal/cloud-metadata endpoints. The hardened guard lives
+// in ./safe-fetch (shared with the webhook/Slack integrations).
 async function actionWebRequest(config: ActionConfig, context: WorkflowContext): Promise<any> {
   const rawUrl = replaceVariables(config.url || '', context);
   const method = config.method || 'POST';
@@ -935,28 +876,15 @@ async function actionWebRequest(config: ActionConfig, context: WorkflowContext):
     throw new Error('No URL specified');
   }
 
-  // SSRF guard + scheme validation before any network call.
-  const url = await assertSafeRequestUrl(rawUrl);
-
-  // Bound the request so a hung endpoint can't stall the workflow run.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
-
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        ...headers,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      redirect: 'error', // don't let a redirect bounce us to an internal host
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  // SSRF guard + scheme validation + bounded request (10s, no redirects).
+  const response = await safeFetch(rawUrl, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
 
   if (!response.ok) {
     throw new Error(`Web request failed: ${response.status} ${response.statusText}`);

@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback, Suspense } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
+import { IntegrationsSection } from "@/components/settings/IntegrationsSection";
 import Link from "next/link";
 
 // ── Main Page ────────────────────────────────────────────────────────────────
@@ -636,6 +637,9 @@ function ConnectedAccountsContent() {
             </div>
           )}
         </GlassCard>
+
+        {/* Slack + outbound webhooks */}
+        <IntegrationsSection showToast={showToast} />
 
         {/* More integrations coming soon */}
         <GlassCard className="opacity-60">

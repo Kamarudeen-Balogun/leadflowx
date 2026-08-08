@@ -621,3 +621,112 @@ Generate the complete email sequence with appropriate spacing between emails.`,
     delayUnit: 'days' as const,
   }];
 }
+
+// =============================================
+// REPLY DRAFTING — respond to an inbound message
+// =============================================
+
+export async function draftReply(params: {
+  lead: LeadInput & { pipelineStage?: string; intentScore?: number };
+  inboundMessage: string;
+  inboundSubject?: string;
+  senderName?: string;
+  senderTitle?: string;
+  senderCompany?: string;
+}): Promise<{ subject: string; body: string }> {
+  const { lead, inboundMessage } = params;
+  const senderName = params.senderName || "User";
+  const senderTitle = params.senderTitle || "Sales Representative";
+  const senderCompany = params.senderCompany || "Company";
+
+  const result = await callAI([
+    {
+      role: "system",
+      content: `You are an elite B2B sales rep writing a REPLY to a message a lead just sent you. You are responding to THEIR message — read it carefully and answer what they actually said.
+
+RULES:
+1. **Address their message directly** — answer their questions, acknowledge their concerns, match their tone. If they asked about pricing, address pricing. If they raised an objection, handle it. If they're interested, move toward a concrete next step.
+2. **Subject line**: reply-style — reuse or lightly adapt their subject (a "Re:" style is fine). Keep it under 60 chars.
+3. **Body** (under 180 words): human, specific, no filler. No "I hope this email finds you well." No buzzwords. Reference the specifics of what they wrote.
+4. **CTA**: one clear, low-pressure next step that fits where the conversation is (book a call, answer a follow-up question, send a resource).
+5. **Sign off**: ${senderName}, ${senderTitle} at ${senderCompany}.
+
+Respond in JSON: {"subject": "...", "body": "..."}`,
+    },
+    {
+      role: "user",
+      content: `LEAD:
+${buildLeadProfile(lead)}
+${lead.pipelineStage ? `PIPELINE STAGE: ${lead.pipelineStage}` : ""}
+
+WHAT WE KNOW (research):
+${lead.notes || "Limited context"}
+
+THE MESSAGE THEY SENT US${params.inboundSubject ? ` (subject: "${params.inboundSubject}")` : ""}:
+"""
+${inboundMessage}
+"""
+
+Write a reply that directly answers their message and moves the conversation forward.`,
+    },
+  ]);
+
+  const parsed = parseJSON(result);
+  if (parsed && (parsed.subject || parsed.body)) {
+    return {
+      subject: parsed.subject || (params.inboundSubject ? `Re: ${params.inboundSubject}` : "Re: your message"),
+      body: parsed.body || result,
+    };
+  }
+
+  return {
+    subject: params.inboundSubject ? `Re: ${params.inboundSubject}` : "Re: your message",
+    body: result,
+  };
+}
+
+// =============================================
+// NEXT-ACTION SUGGESTION — what to do next with this lead
+// =============================================
+
+export async function suggestNextAction(params: {
+  lead: LeadInput & { pipelineStage?: string; intentScore?: number };
+  lastReply?: { body: string; sentiment?: string | null; createdAt?: string } | null;
+  hasOpenDraft?: boolean;
+  daysSinceLastActivity?: number | null;
+}): Promise<{ action: string; reason: string }> {
+  const { lead } = params;
+
+  const result = await callAI([
+    {
+      role: "system",
+      content: `You are a B2B sales strategist. Given a lead's current state, recommend the single best NEXT ACTION the rep should take. Be concrete and actionable — a rep should be able to do it immediately.
+
+Good actions look like: "Send a follow-up email", "Book a discovery call", "Reply to their question about pricing", "Wait 3 days then nudge", "Move to closed-lost", "Ask for the technical decision-maker".
+
+Respond in JSON: {"action": "short imperative (under 8 words)", "reason": "one sentence explaining why, referencing their specific situation"}`,
+    },
+    {
+      role: "user",
+      content: `LEAD STATE:
+${buildLeadProfile(lead)}
+PIPELINE STAGE: ${lead.pipelineStage || "unknown"}
+INTENT SCORE: ${lead.intentScore ?? "unknown"}/100
+${params.daysSinceLastActivity != null ? `DAYS SINCE LAST ACTIVITY: ${params.daysSinceLastActivity}` : ""}
+${params.hasOpenDraft ? "There is an unsent outreach draft ready." : ""}
+${params.lastReply ? `THEIR LAST REPLY (${params.lastReply.sentiment || "unknown sentiment"}):\n"""\n${params.lastReply.body.slice(0, 800)}\n"""` : "No replies received yet."}
+
+What is the single best next action?`,
+    },
+  ]);
+
+  const parsed = parseJSON(result);
+  if (parsed && parsed.action) {
+    return {
+      action: String(parsed.action).slice(0, 80),
+      reason: String(parsed.reason || "").slice(0, 300),
+    };
+  }
+
+  return { action: "Review this lead", reason: result.slice(0, 200) };
+}

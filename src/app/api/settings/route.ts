@@ -128,7 +128,7 @@ export async function PUT(request: NextRequest) {
     'autoScoringEnabled', 'autoEmailEnabled', 'defaultEmailTemplate', 'replyTrackingEnabled',
     'leadStaleDays', 'maxRetries', 'retryDelay', 'enrichmentPriority', 'scoringModel',
     'emailProvider', 'smtpHost', 'smtpPort', 'smtpUser', 'imapHost', 'imapPort',
-    'imapUser', 'telegramBotToken', 'telegramChatId', 'slackWebhookUrl',
+    'imapUser', 'telegramBotToken', 'telegramChatId',
     'intentThreshold', 'highIntentTarget', 'enrichmentRateTarget', 'darkMode',
     'notifyEmailReply', 'notifyPositiveReply', 'notifyNegativeReply', 'notifySequenceComplete', 'notifyDailyDigest',
     'emailTemplateStyle',

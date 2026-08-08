@@ -613,6 +613,14 @@ model Meeting {
   cancelledAt    DateTime?
   rescheduledAt  DateTime?
   bookedAt       DateTime?
+
+  // Google Calendar sync (Phase 4). Dedicated columns — NOT overloading the
+  // user-entered `location`. Populated fire-and-forget after the booking, so a
+  // calendar/API outage never blocks a booking; null when sync is off or failed.
+  externalEventId    String? // Google Calendar event id
+  externalCalendarId String? // usually "primary"
+  meetLink           String? // auto-generated Google Meet URL
+
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -653,6 +661,29 @@ model EmailAccount {
   @@map("email_accounts")
 }
 
+// Google Calendar (Phase 4). Distinct from EmailAccount: a calendar is tied to a
+// specific host *user* (whose availability drives busy-block and who owns the
+// pushed events), whereas EmailAccount is org-scoped sending infrastructure.
+// One row per (user, provider). Tokens are encrypted at rest.
+model CalendarAccount {
+  id                 String    @id @default(cuid())
+  provider           String    @default("google")
+  organizationId     String
+  userId             String // the host whose calendar this is
+  email              String // the connected Google account email
+  externalId         String    @default("primary") // target calendar id
+  oauthToken         String? // encrypted access token
+  oauthRefreshToken  String? // encrypted refresh token
+  oauthTokenExpiry   DateTime?
+  isActive           Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([userId, provider])
+  @@index([organizationId])
+  @@map("calendar_accounts")
+}
+
 model Unsubscribe {
   id          String   @id @default(cuid())
   email       String
@@ -679,6 +710,26 @@ model AppSettings {
   @@unique([key, organizationId])
   @@index([organizationId])
   @@map("app_settings")
+}
+
+// Outbound webhook endpoints for Zapier/Make/custom integrations. Each org can
+// register multiple URLs, each subscribed to a set of event types. `secret` is
+// the encrypted HMAC signing key; `events` is a JSON string array (matching the
+// codebase convention for list-valued columns).
+model WebhookEndpoint {
+  id             String    @id @default(cuid())
+  organizationId String
+  url            String
+  secret         String // encrypted HMAC signing secret
+  events         String    @default("[]") // JSON string array of subscribed event types
+  isActive       Boolean   @default(true)
+  lastStatus     Int? // last delivery HTTP status
+  lastDeliveryAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([organizationId])
+  @@map("webhook_endpoints")
 }
 
 model Notification {

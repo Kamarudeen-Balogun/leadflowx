@@ -23,6 +23,10 @@ interface ResponseViewerProps {
   isOpen: boolean;
   onClose: () => void;
   leadId: string;
+  // When provided, each reply shows a "Draft reply" button. The parent handles
+  // the AI draft + prefilling the send modal; it resolves when done so the
+  // per-row spinner can clear.
+  onDraftReply?: (reply: { id: string; body: string; subject: string | null }) => Promise<void> | void;
 }
 
 const sentimentColors: Record<string, string> = {
@@ -41,10 +45,11 @@ const urgencyColors: Record<string, string> = {
   low: "bg-gray-500/20 text-gray-400",
 };
 
-export function ResponseViewer({ isOpen, onClose, leadId }: ResponseViewerProps) {
+export function ResponseViewer({ isOpen, onClose, leadId, onDraftReply }: ResponseViewerProps) {
   const [replies, setReplies] = useState<Reply[]>([]);
   const [loading, setLoading] = useState(false);
   const [analyzingId, setAnalyzingId] = useState<string | null>(null);
+  const [draftingId, setDraftingId] = useState<string | null>(null);
 
   const fetchReplies = async () => {
     setLoading(true);
@@ -78,6 +83,16 @@ export function ResponseViewer({ isOpen, onClose, leadId }: ResponseViewerProps)
       console.error("Failed to analyze reply:", err);
     } finally {
       setAnalyzingId(null);
+    }
+  };
+
+  const handleDraftReply = async (reply: Reply) => {
+    if (!onDraftReply) return;
+    setDraftingId(reply.id);
+    try {
+      await onDraftReply({ id: reply.id, body: reply.body, subject: reply.subject });
+    } finally {
+      setDraftingId(null);
     }
   };
 
@@ -193,6 +208,23 @@ export function ResponseViewer({ isOpen, onClose, leadId }: ResponseViewerProps)
                         {analyzingId === reply.id ? "progress_activity" : "psychology"}
                       </span>
                       {analyzingId === reply.id ? "Analyzing..." : "Run Analysis"}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Draft reply (AI) — prefills the send modal on the lead page */}
+                {onDraftReply && (
+                  <div className="pt-2 border-t border-border-subtle">
+                    <Button
+                      variant="ai"
+                      size="sm"
+                      onClick={() => handleDraftReply(reply)}
+                      disabled={draftingId === reply.id}
+                    >
+                      <span className={`material-symbols-outlined text-sm ${draftingId === reply.id ? "animate-spin" : ""}`}>
+                        {draftingId === reply.id ? "progress_activity" : "auto_awesome"}
+                      </span>
+                      {draftingId === reply.id ? "Drafting..." : "Draft reply"}
                     </Button>
                   </div>
                 )}

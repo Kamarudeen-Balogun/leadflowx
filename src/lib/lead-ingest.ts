@@ -18,6 +18,7 @@ import { triggerWorkflowsForNewLead } from "@/lib/workflow-engine";
 import { scoreLeadRelevance } from "@/lib/ai-relevance";
 import { enqueueLead, getAutoProcess, processQueue } from "@/lib/queue-processor";
 import { createNotification } from "@/lib/notifications";
+import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
 import {
   normalizeLeadData,
   mergeLeadData,
@@ -380,6 +381,18 @@ export async function ingestLead(
     title: lead.title || undefined,
     linkedin: lead.linkedin || undefined,
   }).catch((err) => console.error("[lead-ingest] Make.com enrichment trigger failed:", err));
+
+  // Notify subscribed outbound webhooks (Zapier/Make/custom). Created path only —
+  // merges/duplicates don't emit lead.created. Fire-and-forget.
+  void dispatchWebhookEvent(lead.organizationId, "lead.created", {
+    leadId: lead.id,
+    name: lead.name,
+    email: lead.email,
+    company: lead.company,
+    title: lead.title,
+    source: sourceId,
+    intentScore: lead.intentScore,
+  });
 
   return { ok: true, status: "created", leadId: lead.id, source: sourceId };
 }
