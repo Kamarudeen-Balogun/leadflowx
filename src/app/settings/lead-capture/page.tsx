@@ -75,11 +75,11 @@ export default function LeadCapturePage() {
       {/* Header with Back Link */}
       <div className="mb-6">
         <Link
-          href="/settings"
+          href="/dashboard"
           className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors mb-3"
         >
           <span className="material-symbols-outlined text-base">arrow_back</span>
-          Back to Settings
+          Back to Dashboard
         </Link>
         <h1 className="text-headline-xl font-bold tracking-tight">Lead Capture</h1>
         <p className="text-text-secondary text-sm mt-1">
