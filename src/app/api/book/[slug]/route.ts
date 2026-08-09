@@ -102,6 +102,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         description: profile.description,
         timezone: profile.timezone,
         slotMinutes: profile.slotMinutes,
+        meetingType: profile.meetingType,
+        // Only reveal a physical location for non-video meetings.
+        meetingLocation: profile.meetingType === "video" ? null : profile.meetingLocation,
         hasAvailability: rules.length > 0,
       },
       days: slotsByDay,
@@ -234,6 +237,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const title = profile.title || "Meeting";
+  // The meeting type + physical location come from the host's booking profile
+  // (the invitee doesn't choose). Video meetings get a Google Meet link generated
+  // on push when the host has a calendar connected.
+  const meetingType = ["video", "in_person", "phone"].includes(profile.meetingType)
+    ? profile.meetingType
+    : "video";
+  const meetingLocation = meetingType === "video" ? null : profile.meetingLocation || null;
   const codes = await allocateMeetingCodes();
   const meeting = await prisma.meeting.create({
     data: {
@@ -245,6 +255,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       inviteeEmail: email,
       title,
       notes,
+      location: meetingLocation,
+      meetingType,
       startsAt,
       endsAt,
       status: "confirmed",
@@ -256,21 +268,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   const host = await prisma.user.findUnique({ where: { id: profile.userId }, select: { name: true, email: true } });
-  void sendMeetingConfirmations({
-    meetingId: meeting.id,
-    organizationId: profile.organizationId,
-    title,
-    startsAt,
-    endsAt,
-    timezone: profile.timezone,
-    hostName: host?.name || "Your host",
-    hostEmail: host?.email || email,
-    inviteeName,
-    inviteeEmail: email,
-    notes,
-    manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
-    bookingCode: codes?.bookingCode,
-  });
+  // Push to the host's calendar first (generates the Meet link for a video
+  // meeting), then email the invitee with the join link. Fire-and-forget so the
+  // booking response isn't blocked; fails open to no-link.
+  void (async () => {
+    const effectiveMeetLink = await pushMeetingToCalendar(meeting.id).catch(() => null);
+    await sendMeetingConfirmations({
+      meetingId: meeting.id,
+      organizationId: profile.organizationId,
+      title,
+      startsAt,
+      endsAt,
+      timezone: profile.timezone,
+      location: meetingLocation,
+      meetingType,
+      meetLink: effectiveMeetLink,
+      hostName: host?.name || "Your host",
+      hostEmail: host?.email || email,
+      inviteeName,
+      inviteeEmail: email,
+      notes,
+      manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
+      bookingCode: codes?.bookingCode,
+    });
+  })();
 
   // In-app notification so the host sees the booking in their notification panel.
   void createNotification({
@@ -288,15 +309,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     title,
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
+    location: meetingLocation,
+    meetingType,
     inviteeName,
     inviteeEmail: email,
     leadId,
     source: "public",
   });
 
-  // Mirror to the host's Google Calendar (adds a Meet link). Fire-and-forget —
-  // the Meet link lands on the meeting on the next fetch; never blocks booking.
-  void pushMeetingToCalendar(meeting.id);
+  // (The calendar push + Meet-link generation happens in the push→email IIFE
+  // above, so the confirmation email carries the join link — no separate push here.)
 
   return NextResponse.json(
     { success: true, meetingId: meeting.id, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },

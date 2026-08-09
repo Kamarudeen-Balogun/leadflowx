@@ -7,6 +7,10 @@ import { overlapsAny } from "@/lib/scheduling";
 import { createNotification } from "@/lib/notifications";
 import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
 import { patchMeetingCalendarEvent, removeMeetingCalendarEvent } from "@/lib/google-calendar";
+import { sanitizeUrl } from "@/lib/sanitize";
+
+// Meeting delivery types the API accepts. Anything else is ignored on edit.
+const MEETING_TYPES = new Set(["video", "in_person", "phone"]);
 
 // PATCH /api/meetings/[id] — update a meeting. Owner only.
 // Supports two kinds of change:
@@ -88,6 +92,25 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     scheduleOrDetailsChanged = true;
   }
 
+  // ── Meeting type / custom video link ──────────────────────────────────────
+  // Switching type (video/in_person/phone) or pasting a Zoom/Teams link. A
+  // non-video type clears any custom link; a custom link is only kept for video.
+  let effectiveType = meeting.meetingType;
+  if (body.meetingType != null && MEETING_TYPES.has(String(body.meetingType))) {
+    effectiveType = String(body.meetingType);
+    data.meetingType = effectiveType;
+    scheduleOrDetailsChanged = true;
+  }
+  if (body.meetLink != null) {
+    const link = String(body.meetLink) ? sanitizeUrl(String(body.meetLink)).slice(0, 1000) : "";
+    // Only persist a custom link on a video meeting; otherwise drop it.
+    data.meetLink = effectiveType === "video" && link ? link : null;
+    scheduleOrDetailsChanged = true;
+  } else if (data.meetingType && effectiveType !== "video") {
+    // Type changed away from video → a stale custom/Meet link no longer applies.
+    data.meetLink = null;
+  }
+
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   }
@@ -112,6 +135,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       endsAt,
       timezone: profile?.timezone || "UTC",
       location: updated.location,
+      meetingType: updated.meetingType,
+      meetLink: updated.meetLink,
       hostName: host?.name || "Your host",
       hostEmail: host?.email || updated.inviteeEmail,
       inviteeName: updated.inviteeName,

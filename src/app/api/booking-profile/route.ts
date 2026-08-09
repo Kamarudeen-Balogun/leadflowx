@@ -4,6 +4,9 @@ import { getAuthContext } from "@/lib/auth";
 import { isValidAvailability } from "@/lib/scheduling";
 import { sanitizePlainText } from "@/lib/sanitize";
 
+// Public-booking meeting delivery types the host can set as their default.
+const MEETING_TYPES = new Set(["video", "in_person", "phone"]);
+
 // A conservative slug: lowercase alnum + single hyphens, 3–40 chars.
 function normalizeSlug(input: string): string {
   return input
@@ -71,6 +74,23 @@ export async function PUT(request: NextRequest) {
   if (typeof body.description === "string") data.description = sanitizePlainText(body.description).slice(0, 1000);
   if (typeof body.timezone === "string") data.timezone = body.timezone.slice(0, 64);
   if (typeof body.isActive === "boolean") data.isActive = body.isActive;
+
+  // Default meeting type + physical location for public bookings. For "video",
+  // slots auto-generate a Google Meet link (when connected), so no location is
+  // stored. For in_person/phone the location holds the address / number.
+  if (body.meetingType != null) {
+    const t = String(body.meetingType);
+    if (!MEETING_TYPES.has(t)) {
+      return NextResponse.json({ error: "Invalid meeting type" }, { status: 400 });
+    }
+    data.meetingType = t;
+    if (t === "video") data.meetingLocation = null;
+  }
+  if (typeof body.meetingLocation === "string") {
+    const loc = sanitizePlainText(body.meetingLocation).slice(0, 500);
+    // Only meaningful for in_person/phone; ignored (nulled) for video above.
+    if (data.meetingType !== "video") data.meetingLocation = loc || null;
+  }
 
   if (body.slotMinutes != null) {
     const n = Number(body.slotMinutes);

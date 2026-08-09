@@ -17,12 +17,12 @@ const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
 const DEFAULT_REDIRECT_URI =
   process.env.GOOGLE_CALENDAR_REDIRECT_URI || 'http://localhost:3000/api/auth/calendar/callback';
 
-// events → create/patch/delete; freebusy → busy-block. calendar.events.owned is
-// implied by calendar.events. We intentionally request the narrowest pair.
-const SCOPES = [
-  'https://www.googleapis.com/auth/calendar.events',
-  'https://www.googleapis.com/auth/calendar.freebusy',
-].join(' ');
+// A single scope: calendar.events grants create/patch/delete AND read (list) of
+// events, which is all we need. Busy-block reads the host's events via
+// events.list rather than freeBusy.query, so we DON'T request calendar.freebusy
+// — that scope is often unavailable on the consent screen and needs no separate
+// grant here. Narrowest footprint that does the job.
+const SCOPES = ['https://www.googleapis.com/auth/calendar.events'].join(' ');
 
 /** True when the platform has Google OAuth credentials configured at all. */
 export function isCalendarConfigured(): boolean {
@@ -298,6 +298,12 @@ export async function deleteCalendarEvent(accountId: string, calendarId: string,
  * Busy intervals for a host between two instants. Returns [] on ANY error so
  * callers fail open. Shaped as { startsAt, endsAt } to drop straight into the
  * scheduling `existing` array.
+ *
+ * Uses events.list (covered by the calendar.events scope) instead of
+ * freeBusy.query (which would need calendar.freebusy). We expand recurring
+ * events (singleEvents), skip events the user marked "free" (transparency), and
+ * skip all-day events (which have `date` not `dateTime` — treating a whole day
+ * as busy would wipe the booking page).
  */
 export async function getBusyTimes(
   accountId: string,
@@ -307,17 +313,28 @@ export async function getBusyTimes(
 ): Promise<{ startsAt: Date; endsAt: Date }[]> {
   try {
     const accessToken = await getValidCalendarAccessToken(accountId);
-    const res = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ timeMin: timeMinISO, timeMax: timeMaxISO, items: [{ id: calendarId }] }),
+    const params = new URLSearchParams({
+      timeMin: timeMinISO,
+      timeMax: timeMaxISO,
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      maxResults: '250',
+      // Only fields we need — keeps the response small.
+      fields: 'items(start,end,status,transparency)',
     });
+    const res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params.toString()}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
     if (!res.ok) return [];
     const data = await res.json();
-    const busy = data?.calendars?.[calendarId]?.busy;
-    if (!Array.isArray(busy)) return [];
-    return busy
-      .map((b: any) => ({ startsAt: new Date(b.start), endsAt: new Date(b.end) }))
+    const items = data?.items;
+    if (!Array.isArray(items)) return [];
+    return items
+      .filter((e: any) => e?.status !== 'cancelled' && e?.transparency !== 'transparent')
+      // Timed events only (dateTime); all-day events use `date` — ignore them.
+      .filter((e: any) => e?.start?.dateTime && e?.end?.dateTime)
+      .map((e: any) => ({ startsAt: new Date(e.start.dateTime), endsAt: new Date(e.end.dateTime) }))
       .filter((b: { startsAt: Date; endsAt: Date }) => !isNaN(b.startsAt.getTime()) && !isNaN(b.endsAt.getTime()));
   } catch {
     return [];
@@ -345,29 +362,46 @@ export async function getHostBusyTimes(userId: string, timeMinISO: string, timeM
   return getBusyTimes(account.id, account.externalId || 'primary', timeMinISO, timeMaxISO);
 }
 
-/** Push a freshly-created meeting to the host's calendar and store the ids. */
-export async function pushMeetingToCalendar(meetingId: string): Promise<void> {
+/**
+ * Push a freshly-created meeting to the host's calendar and store the ids.
+ * Returns the effective join link (auto-generated Google Meet, or the custom
+ * link the host already set), or null. Callers that need the link in the
+ * confirmation email should AWAIT this for video meetings before sending.
+ *
+ * A Google Meet link is auto-generated ONLY for a video meeting with no custom
+ * link. A custom link (Zoom/Teams/etc.) is preserved and shown as the event's
+ * location; in-person/phone put their address/number there instead.
+ */
+export async function pushMeetingToCalendar(meetingId: string): Promise<string | null> {
   try {
-    if (!isCalendarConfigured()) return;
+    if (!isCalendarConfigured()) return null;
     const meeting = await prisma.meeting.findUnique({ where: { id: meetingId } });
-    if (!meeting) return;
+    if (!meeting) return null;
     const account = await getActiveCalendarAccount(meeting.userId);
-    if (!account) return;
+    if (!account) return meeting.meetLink ?? null;
 
     const profile = await prisma.bookingProfile
       .findUnique({ where: { userId: meeting.userId }, select: { timezone: true } })
       .catch(() => null);
 
+    const isVideo = meeting.meetingType === 'video';
+    const hasCustomLink = Boolean(meeting.meetLink);
+    // Only ask Google to mint a Meet link for a video meeting without one.
+    const withMeet = isVideo && !hasCustomLink;
+    // The event's own location: a clickable custom video URL, or the physical
+    // address / phone for in-person / phone meetings. Auto-Meet needs no location.
+    const eventLocation = isVideo ? (hasCustomLink ? meeting.meetLink : null) : meeting.location;
+
     const created = await createCalendarEvent(account.id, account.externalId || 'primary', {
       summary: meeting.title,
       description: meeting.notes,
-      location: meeting.location,
+      location: eventLocation,
       startISO: meeting.startsAt.toISOString(),
       endISO: meeting.endsAt.toISOString(),
       timezone: profile?.timezone || 'UTC',
       attendeeEmail: meeting.inviteeEmail,
       attendeeName: meeting.inviteeName,
-      withMeet: true,
+      withMeet,
     });
 
     await prisma.meeting.update({
@@ -375,11 +409,15 @@ export async function pushMeetingToCalendar(meetingId: string): Promise<void> {
       data: {
         externalEventId: created.externalEventId,
         externalCalendarId: created.externalCalendarId,
-        meetLink: created.meetLink,
+        // Only persist a newly-generated Meet link; never clobber a custom link.
+        ...(withMeet && created.meetLink ? { meetLink: created.meetLink } : {}),
       },
     });
+
+    return (withMeet ? created.meetLink : meeting.meetLink) ?? null;
   } catch (err) {
     console.error('[calendar] push failed (continuing):', (err as Error)?.message);
+    return null;
   }
 }
 

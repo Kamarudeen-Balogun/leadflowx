@@ -7,7 +7,10 @@ import { sendMeetingConfirmations } from "@/lib/meeting-email";
 import { allocateMeetingCodes, meetingManageUrl } from "@/lib/meeting-codes";
 import { dispatchWebhookEvent } from "@/lib/outbound-webhooks";
 import { getHostBusyTimes, pushMeetingToCalendar } from "@/lib/google-calendar";
-import { sanitizeEmail, sanitizeName, sanitizeString, checkRateLimit } from "@/lib/sanitize";
+import { sanitizeEmail, sanitizeName, sanitizeString, sanitizeUrl, checkRateLimit } from "@/lib/sanitize";
+
+// Meeting delivery types the API accepts. Anything else falls back to "video".
+const MEETING_TYPES = new Set(["video", "in_person", "phone"]);
 
 // GET /api/meetings — list the current user's meetings (optionally by window).
 export async function GET(request: NextRequest) {
@@ -55,8 +58,18 @@ export async function POST(request: NextRequest) {
 
   const title = sanitizeString(String(body.title || "")).slice(0, 200) || "Meeting";
   const notes = body.notes ? sanitizeString(String(body.notes)).slice(0, 2000) : null;
-  const location = body.location ? sanitizeString(String(body.location)).slice(0, 500) : null;
   const leadId = body.leadId ? String(body.leadId) : null;
+
+  // Meeting type + where. For video, the host may paste a custom join link
+  // (Zoom/Teams/etc.); with none, a Google Meet link is generated on push when a
+  // calendar is connected. For in_person/phone, `location` holds the address/number.
+  const meetingType = MEETING_TYPES.has(String(body.meetingType)) ? String(body.meetingType) : "video";
+  const customMeetLink = body.meetLink ? sanitizeUrl(String(body.meetLink)).slice(0, 1000) : "";
+  const rawLocation = body.location ? sanitizeString(String(body.location)).slice(0, 500) : "";
+  // For video, `location` is just an optional label (e.g. "Zoom"); the link lives
+  // in meetLink. For in_person/phone, `location` is the address/number.
+  const location = rawLocation || null;
+  const meetLink = meetingType === "video" && customMeetLink ? customMeetLink : null;
 
   const startsAt = new Date(body.startsAt);
   const endsAt = new Date(body.endsAt);
@@ -134,6 +147,8 @@ export async function POST(request: NextRequest) {
       title,
       notes,
       location,
+      meetingType,
+      meetLink,
       startsAt,
       endsAt,
       status: "confirmed",
@@ -144,25 +159,34 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  // Fire confirmation emails without blocking the response.
   const host = await prisma.user.findUnique({ where: { id: auth.userId }, select: { name: true, email: true } });
   const profile = await prisma.bookingProfile.findUnique({ where: { userId: auth.userId }, select: { timezone: true } });
-  void sendMeetingConfirmations({
-    meetingId: meeting.id,
-    organizationId: auth.organizationId,
-    title,
-    startsAt,
-    endsAt,
-    timezone: profile?.timezone || "UTC",
-    location,
-    hostName: host?.name || "Your host",
-    hostEmail: host?.email || inviteeEmail,
-    inviteeName,
-    inviteeEmail,
-    notes,
-    manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
-    bookingCode: codes?.bookingCode,
-  });
+
+  // Mirror to the host's Google Calendar FIRST (this is what generates the Google
+  // Meet link for a video meeting), THEN send confirmations so the invite carries
+  // the join link. Wrapped in a fire-and-forget task so the HTTP response isn't
+  // blocked; every step fails open (push returns the existing/custom link or null).
+  void (async () => {
+    const effectiveMeetLink = (await pushMeetingToCalendar(meeting.id).catch(() => null)) || meetLink;
+    await sendMeetingConfirmations({
+      meetingId: meeting.id,
+      organizationId: auth.organizationId,
+      title,
+      startsAt,
+      endsAt,
+      timezone: profile?.timezone || "UTC",
+      location,
+      meetingType,
+      meetLink: effectiveMeetLink,
+      hostName: host?.name || "Your host",
+      hostEmail: host?.email || inviteeEmail,
+      inviteeName,
+      inviteeEmail,
+      notes,
+      manageUrl: codes ? meetingManageUrl(codes.manageToken) : undefined,
+      bookingCode: codes?.bookingCode,
+    });
+  })();
 
   // Notify subscribed webhook endpoints (Zapier/Make/custom). Fire-and-forget.
   void dispatchWebhookEvent(auth.organizationId, "meeting.booked", {
@@ -171,14 +195,12 @@ export async function POST(request: NextRequest) {
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     location,
+    meetingType,
     inviteeName,
     inviteeEmail,
     leadId,
     source: "host",
   });
-
-  // Mirror to the host's Google Calendar (adds a Meet link). Fire-and-forget.
-  void pushMeetingToCalendar(meeting.id);
 
   return NextResponse.json({ meeting }, { status: 201 });
 }

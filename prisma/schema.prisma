@@ -564,6 +564,12 @@ model BookingProfile {
   // Weekly availability template: JSON array of { day: 0-6, start: "HH:MM", end: "HH:MM" }.
   // Empty array = no public availability (page shows "not currently accepting bookings").
   availability   String   @default("[]")
+  // Default meeting type applied to self-booked meetings: "video" | "in_person"
+  // | "phone". For video, a Google Meet link is auto-generated when the host has
+  // a calendar connected. For in_person/phone, `meetingLocation` is shown to the
+  // invitee and copied onto each booking's `location`.
+  meetingType     String  @default("video")
+  meetingLocation String? // address (in_person) or number (phone); ignored for video
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -594,7 +600,11 @@ model Meeting {
 
   title    String
   notes    String?
-  location String? // free text: video link, phone, address, etc.
+  location String? // in-person address / phone number / label for the video link
+  // How the meeting happens: "video" (meetLink holds the join URL), "in_person"
+  // (location holds the address), or "phone" (location holds the number). Drives
+  // whether we auto-generate a Google Meet link and how the email renders "Where".
+  meetingType String @default("video")
 
   startsAt DateTime
   endsAt   DateTime
@@ -613,6 +623,9 @@ model Meeting {
   cancelledAt    DateTime?
   rescheduledAt  DateTime?
   bookedAt       DateTime?
+  // When the 30-minutes-before reminder was sent (null = not yet). Idempotency
+  // guard for the send-meeting-reminders cron so a meeting is reminded only once.
+  reminderSentAt DateTime?
 
   // Google Calendar sync (Phase 4). Dedicated columns — NOT overloading the
   // user-entered `location`. Populated fire-and-forget after the booking, so a

@@ -15,6 +15,8 @@ interface ProfileInfo {
   description: string | null;
   timezone: string;
   slotMinutes: number;
+  meetingType?: string | null;
+  meetingLocation?: string | null;
   hasAvailability: boolean;
 }
 
@@ -311,6 +313,20 @@ export function BookingWidget({
               timeZone: viewerTz,
             }).format(new Date(selected.start))}
           </div>
+          {(() => {
+            const mt = profile.meetingType || "video";
+            const label =
+              mt === "in_person"
+                ? profile.meetingLocation
+                  ? `In person · ${profile.meetingLocation}`
+                  : "In person"
+                : mt === "phone"
+                  ? profile.meetingLocation
+                    ? `Phone call · ${profile.meetingLocation}`
+                    : "Phone call — we'll call you"
+                  : "Video call — a join link will be emailed to you";
+            return <div className="lfx-capture-subtext mt-1 text-xs">{label}</div>;
+          })()}
           <button
             type="button"
             onClick={() => setSelected(null)}

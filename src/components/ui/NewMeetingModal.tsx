@@ -41,6 +41,8 @@ export function NewMeetingModal({ onClose, onCreated }: NewMeetingModalProps) {
   const [titleTouched, setTitleTouched] = useState(false);
   const [startsAt, setStartsAt] = useState("");
   const [duration, setDuration] = useState(30);
+  const [meetingType, setMeetingType] = useState<"video" | "in_person" | "phone">("video");
+  const [meetLink, setMeetLink] = useState("");
   const [location, setLocation] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -110,11 +112,15 @@ export function NewMeetingModal({ onClose, onCreated }: NewMeetingModalProps) {
     try {
       const start = new Date(startsAt);
       const end = new Date(start.getTime() + duration * 60000);
+      // For video the optional link goes in meetLink (blank ⇒ auto Google Meet);
+      // for in-person/phone the address/number goes in location.
       const body: Record<string, unknown> = {
         title,
         startsAt: start.toISOString(),
         endsAt: end.toISOString(),
-        location: location || undefined,
+        meetingType,
+        meetLink: meetingType === "video" && meetLink.trim() ? meetLink.trim() : undefined,
+        location: meetingType !== "video" && location.trim() ? location.trim() : undefined,
         notes: notes || undefined,
       };
       if (mode === "lead" && selectedLead) {
@@ -307,17 +313,59 @@ export function NewMeetingModal({ onClose, onCreated }: NewMeetingModalProps) {
             </select>
           </div>
 
-          {/* Location */}
+          {/* Meeting type */}
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">Location (optional)</label>
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Zoom, office, phone, etc."
-              className={inputClass}
-            />
+            <label className="block text-sm font-medium text-text-primary mb-1.5">Meeting type</label>
+            <div className="flex gap-1 rounded-lg border border-border p-1">
+              {([
+                { key: "video", label: "Video", icon: "videocam" },
+                { key: "in_person", label: "In person", icon: "place" },
+                { key: "phone", label: "Phone", icon: "call" },
+              ] as const).map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setMeetingType(t.key)}
+                  className={`flex-1 flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-all ${
+                    meetingType === t.key ? "bg-primary text-white" : "text-text-secondary hover:text-text-primary"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]">{t.icon}</span>
+                  {t.label}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Where — depends on the meeting type */}
+          {meetingType === "video" ? (
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1.5">Video link (optional)</label>
+              <input
+                type="url"
+                value={meetLink}
+                onChange={(e) => setMeetLink(e.target.value)}
+                placeholder="Paste Zoom / Teams / Meet link…"
+                className={inputClass}
+              />
+              <p className="mt-1 text-xs text-text-muted">
+                Leave blank to auto-generate a Google Meet link (when your calendar is connected).
+              </p>
+            </div>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-text-primary mb-1.5">
+                {meetingType === "phone" ? "Phone number" : "Address"}
+              </label>
+              <input
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder={meetingType === "phone" ? "e.g. +1 555 123 4567" : "e.g. 123 Main St, or office name"}
+                className={inputClass}
+              />
+            </div>
+          )}
 
           {/* Notes */}
           <div>

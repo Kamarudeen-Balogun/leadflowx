@@ -22,6 +22,8 @@ interface Profile {
   bufferMinutes: number;
   availability: string;
   isActive: boolean;
+  meetingType: string;
+  meetingLocation: string | null;
 }
 interface Meeting {
   id: string;
@@ -123,6 +125,8 @@ export default function SchedulingPage() {
           isActive: profile.isActive,
           slug: profile.slug,
           availability: rules,
+          meetingType: profile.meetingType,
+          meetingLocation: profile.meetingLocation,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -412,6 +416,38 @@ export default function SchedulingPage() {
                   onChange={(e) => setProfile({ ...profile, bufferMinutes: Number(e.target.value) })}
                 />
               </label>
+              <label className="block">
+                <span className="mb-1 block text-xs font-medium text-text-secondary">Meeting type</span>
+                <select
+                  className={inputClass}
+                  value={profile.meetingType}
+                  onChange={(e) =>
+                    setProfile({
+                      ...profile,
+                      meetingType: e.target.value,
+                      // Clear the stored location when switching to video.
+                      meetingLocation: e.target.value === "video" ? null : profile.meetingLocation,
+                    })
+                  }
+                >
+                  <option value="video">Video call (auto Google Meet)</option>
+                  <option value="in_person">In person</option>
+                  <option value="phone">Phone</option>
+                </select>
+              </label>
+              {profile.meetingType !== "video" && (
+                <label className="block sm:col-span-2">
+                  <span className="mb-1 block text-xs font-medium text-text-secondary">
+                    {profile.meetingType === "phone" ? "Phone number invitees will call" : "Address invitees will visit"}
+                  </span>
+                  <input
+                    className={inputClass}
+                    value={profile.meetingLocation || ""}
+                    placeholder={profile.meetingType === "phone" ? "e.g. +1 555 123 4567" : "e.g. 123 Main St, Suite 4"}
+                    onChange={(e) => setProfile({ ...profile, meetingLocation: e.target.value })}
+                  />
+                </label>
+              )}
             </div>
             <label className="flex items-center gap-2 text-sm text-text-secondary">
               <input
