@@ -44,6 +44,36 @@ interface EmailAccountLite {
   email: string;
 }
 
+// Full-context conversation thread for one reply (GET /api/inbox/[id]/thread).
+interface ThreadMessage {
+  kind: "outbound" | "inbound";
+  id: string;
+  subject: string | null;
+  body: string;
+  at: string;
+  source?: "sequence" | "manual" | "test";
+  step?: number;
+  bodyStored?: boolean;
+  fromEmail?: string;
+  fromName?: string | null;
+  sentiment?: string | null;
+  focused?: boolean;
+}
+
+interface ThreadData {
+  lead: InboxLead & { title?: string | null };
+  focus: {
+    id: string;
+    sentiment: string | null;
+    confidence: number | null;
+    summary: string | null;
+    suggestedAction: string | null;
+    urgency: string | null;
+    keyPoints: string[];
+  };
+  thread: ThreadMessage[];
+}
+
 const CATEGORY_META: Record<string, { label: string; icon: string }> = {
   lead: { label: "Lead", icon: "person" },
   question: { label: "Question", icon: "help" },
@@ -71,6 +101,26 @@ const SENTIMENT_KEYS = [
   "not_interested",
   "negative",
 ] as const;
+
+const ACTION_LABELS: Record<string, string> = {
+  schedule_call: "Schedule a call",
+  send_info: "Send more info",
+  follow_up_later: "Follow up later",
+  remove_from_sequence: "Remove from sequence",
+  manual_review: "Needs manual review",
+};
+
+const URGENCY_META: Record<string, { label: string; color: string }> = {
+  high: { label: "High urgency", color: "text-rose-400 bg-rose-500/10 border-rose-500/30" },
+  medium: { label: "Medium urgency", color: "text-amber-400 bg-amber-500/10 border-amber-500/30" },
+  low: { label: "Low urgency", color: "text-slate-400 bg-slate-500/10 border-slate-500/30" },
+};
+
+const SOURCE_LABELS: Record<string, string> = {
+  sequence: "Automated sequence",
+  manual: "Manual send",
+  test: "Test send",
+};
 
 function timeAgo(iso: string): string {
   const secs = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -113,6 +163,11 @@ export function InboxManager() {
   const [replyAccountId, setReplyAccountId] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [sending, setSending] = useState(false);
+
+  // Full-context thread modal
+  const [threadTarget, setThreadTarget] = useState<InboxReply | null>(null);
+  const [thread, setThread] = useState<ThreadData | null>(null);
+  const [threadLoading, setThreadLoading] = useState(false);
 
   // Debounce the search box so we don't refetch on every keystroke.
   useEffect(() => {
@@ -210,6 +265,41 @@ export function InboxManager() {
     },
     [accounts, replyAccountId, markRead],
   );
+
+  // Open the full-context thread: everything sent to + received from this lead,
+  // chronological, with the AI analysis for the message in hand. Marks it read.
+  const openThread = useCallback(
+    async (it: InboxReply) => {
+      setThreadTarget(it);
+      setThread(null);
+      setThreadLoading(true);
+      markRead(it);
+      try {
+        const res = await fetch(`/api/inbox/${it.id}/thread`);
+        if (res.ok) {
+          setThread(await res.json());
+        } else {
+          setToast({ message: "Could not load conversation", variant: "error", icon: "error" });
+          setThreadTarget(null);
+        }
+      } catch {
+        setToast({ message: "Could not load conversation", variant: "error", icon: "error" });
+        setThreadTarget(null);
+      } finally {
+        setThreadLoading(false);
+      }
+    },
+    [markRead],
+  );
+
+  // Jump straight from the thread modal into the reply composer.
+  const replyFromThread = useCallback(() => {
+    if (!threadTarget) return;
+    const it = threadTarget;
+    setThreadTarget(null);
+    setThread(null);
+    openReply(it);
+  }, [threadTarget, openReply]);
 
   // AI draft — reuses the per-lead draft-reply route (falls back to latest reply
   // server-side, but we pass the exact message the rep is looking at).
@@ -361,7 +451,10 @@ export function InboxManager() {
                 <p className="text-sm text-text-secondary whitespace-pre-wrap break-words line-clamp-4">{it.body}</p>
 
                 <div className="flex items-center gap-2 flex-wrap pt-1 border-t border-border-subtle/60">
-                  <Button size="sm" onClick={() => openReply(it)}>
+                  <Button size="sm" onClick={() => openThread(it)}>
+                    <span className="material-symbols-outlined text-sm">open_in_full</span>Open
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => openReply(it)}>
                     <span className="material-symbols-outlined text-sm">reply</span>Reply
                   </Button>
                   <select
@@ -385,6 +478,137 @@ export function InboxManager() {
               </GlassCard>
             );
           })}
+        </div>
+      )}
+
+      {/* Full-context conversation thread */}
+      {threadTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setThreadTarget(null)}
+        >
+          <GlassCard
+            className="!p-0 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden"
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 p-5 border-b border-border-subtle">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-text-primary truncate">
+                  Conversation with {thread?.lead.name || threadTarget.fromName || threadTarget.fromEmail}
+                </h3>
+                <p className="text-xs text-text-secondary mt-0.5 truncate">
+                  {(thread?.lead.company ? `${thread.lead.company} · ` : "")}
+                  {thread?.lead.email || threadTarget.fromEmail}
+                  {thread?.lead.pipelineStage ? ` · ${thread.lead.pipelineStage.replace(/_/g, " ").toLowerCase()}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {thread?.lead && (
+                  <Link href={`/leads/${thread.lead.id}`} className="p-2 rounded-lg hover:bg-surface-container/60 text-text-secondary" title="View lead">
+                    <span className="material-symbols-outlined text-lg">open_in_new</span>
+                  </Link>
+                )}
+                <button onClick={() => setThreadTarget(null)} className="p-2 rounded-lg hover:bg-surface-container/60 text-text-secondary" title="Close">
+                  <span className="material-symbols-outlined text-lg">close</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {threadLoading || !thread ? (
+                <div className="flex items-center justify-center py-16">
+                  <span className="material-symbols-outlined text-3xl text-text-secondary animate-spin">progress_activity</span>
+                </div>
+              ) : (
+                <>
+                  {/* AI analysis for the message in hand */}
+                  {(thread.focus.summary || thread.focus.sentiment || thread.focus.keyPoints.length > 0) && (
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="material-symbols-outlined text-primary text-lg">auto_awesome</span>
+                        <span className="text-xs font-semibold text-text-primary">AI analysis of this reply</span>
+                        {thread.focus.sentiment && SENTIMENT_META[thread.focus.sentiment] && (
+                          <span className={`text-xs px-2 py-0.5 rounded-full border ${SENTIMENT_META[thread.focus.sentiment].color}`}>
+                            {SENTIMENT_META[thread.focus.sentiment].label}
+                          </span>
+                        )}
+                        {thread.focus.urgency && URGENCY_META[thread.focus.urgency] && (
+                          <span className={`text-xs px-2 py-0.5 rounded-full border ${URGENCY_META[thread.focus.urgency].color}`}>
+                            {URGENCY_META[thread.focus.urgency].label}
+                          </span>
+                        )}
+                      </div>
+                      {thread.focus.summary && <p className="text-sm text-text-secondary">{thread.focus.summary}</p>}
+                      {thread.focus.keyPoints.length > 0 && (
+                        <ul className="text-xs text-text-secondary list-disc pl-5 space-y-0.5">
+                          {thread.focus.keyPoints.map((kp, i) => <li key={i}>{kp}</li>)}
+                        </ul>
+                      )}
+                      {thread.focus.suggestedAction && ACTION_LABELS[thread.focus.suggestedAction] && (
+                        <p className="text-xs text-text-secondary">
+                          <span className="font-semibold text-text-primary">Suggested: </span>
+                          {ACTION_LABELS[thread.focus.suggestedAction]}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Chronological messages */}
+                  {thread.thread.length === 0 ? (
+                    <p className="text-sm text-text-secondary text-center py-8">No messages found for this lead.</p>
+                  ) : (
+                    thread.thread.map((m) => {
+                      const outbound = m.kind === "outbound";
+                      return (
+                        <div key={`${m.kind}-${m.id}`} className={`flex ${outbound ? "justify-end" : "justify-start"}`}>
+                          <div
+                            className={`max-w-[85%] rounded-xl border p-3 ${
+                              outbound
+                                ? "bg-surface-container/60 border-border-subtle"
+                                : m.focused
+                                  ? "bg-primary/10 border-primary/40"
+                                  : "bg-secondary/5 border-border-subtle"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <span className={`material-symbols-outlined text-sm ${outbound ? "text-text-secondary" : "text-primary"}`}>
+                                {outbound ? "send" : "mail"}
+                              </span>
+                              <span className="text-xs font-semibold text-text-primary">
+                                {outbound
+                                  ? (m.source ? SOURCE_LABELS[m.source] || "Sent" : "Sent")
+                                  : (m.fromName || m.fromEmail || "Reply")}
+                              </span>
+                              {typeof m.step === "number" && (
+                                <span className="text-[10px] text-text-secondary">step {m.step}</span>
+                              )}
+                              <span className="text-[10px] text-text-secondary ml-auto">{timeAgo(m.at)}</span>
+                            </div>
+                            {m.subject && <p className="text-xs font-medium text-text-primary mb-1">{m.subject}</p>}
+                            {m.body ? (
+                              <p className="text-sm text-text-secondary whitespace-pre-wrap break-words">{m.body}</p>
+                            ) : m.bodyStored === false ? (
+                              <p className="text-xs text-text-secondary/70 italic">Body not archived for this send — only subject and time were recorded.</p>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="flex justify-end gap-2 p-4 border-t border-border-subtle">
+              <Button variant="secondary" onClick={() => setThreadTarget(null)}>Close</Button>
+              <Button onClick={replyFromThread}>
+                <span className="material-symbols-outlined text-sm">reply</span>Reply
+              </Button>
+            </div>
+          </GlassCard>
         </div>
       )}
 
