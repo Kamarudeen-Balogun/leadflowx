@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
 import { Toast } from "@/components/ui/Toast";
 import { QueueControl } from "@/components/ui/QueueControl";
+import { useCachedFetch } from "@/hooks/useCachedFetch";
+import { CLIENT_CACHE_KEYS } from "@/lib/client-cache";
 
 interface AgentConfig {
   agentType: string;
@@ -51,39 +53,22 @@ const agentMeta: Record<string, { name: string; icon: string; description: strin
 };
 
 export default function AgentsPage() {
-  const [configs, setConfigs] = useState<AgentConfig[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Agent configs come from the shared stale-while-revalidate cache: returning to
+  // this page paints the last-known configs instantly and refreshes them silently
+  // in the background, instead of flashing a full-page spinner on every visit.
+  const {
+    data: configsData,
+    loading,
+    refresh: refreshConfigs,
+    mutate: mutateConfigs,
+  } = useCachedFetch<AgentConfig[]>(CLIENT_CACHE_KEYS.AGENT_CONFIGS, "/api/agents/config", {
+    ttl: 60000,
+    select: (raw) => (Array.isArray(raw) ? raw : []),
+  });
+  const configs = configsData ?? [];
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [lastResults, setLastResults] = useState<Record<string, RunResult>>({});
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
-
-  const fetchConfigs = useCallback(async () => {
-    try {
-      const res = await fetch("/api/agents/config");
-      if (!res.ok) {
-        throw new Error(`Failed to fetch: ${res.status}`);
-      }
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        setConfigs(data);
-      } else {
-        console.error("Unexpected response format:", data);
-        setConfigs([]);
-      }
-    } catch (err) {
-      console.error("Failed to fetch agent configs:", err);
-      setConfigs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Call fetchConfigs directly in component body (not in useEffect)
-  // to avoid cascading renders from setState in effect
-  useEffect(() => {
-    void fetchConfigs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleToggle = async (agentType: string, enabled: boolean) => {
     await fetch("/api/agents/config", {
@@ -92,8 +77,8 @@ export default function AgentsPage() {
       body: JSON.stringify({ agentType, enabled }),
     });
 
-    setConfigs((prev) =>
-      prev.map((c) => (c.agentType === agentType ? { ...c, enabled } : c))
+    mutateConfigs(
+      configs.map((c) => (c.agentType === agentType ? { ...c, enabled } : c))
     );
 
     setToast({
@@ -126,7 +111,7 @@ export default function AgentsPage() {
           icon: "check_circle",
           variant: "success",
         });
-        fetchConfigs();
+        refreshConfigs();
       } else {
         setToast({
           message: `Error: ${(result as any).error || "Agent run failed"}`,

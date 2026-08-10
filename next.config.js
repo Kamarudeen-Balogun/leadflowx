@@ -9,6 +9,17 @@ const nextConfig = {
   experimental: {
     // Enable optimized package imports
     optimizePackageImports: ['@supabase/supabase-js', '@supabase/ssr', 'lucide-react', 'recharts'],
+    // Keep the client-side Router Cache around longer so navigating back to a
+    // page you just left reuses the cached RSC payload instead of refetching the
+    // whole segment. Pairs with the client data cache (useCachedFetch /
+    // DataProvider): the router keeps the rendered shell warm, the data cache
+    // keeps the fetched data warm — together they remove the "reloads on every
+    // visit" flash. `static` covers prefetched links; `dynamic` covers pages
+    // navigated to without a prefetch.
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
 
   // Image optimization

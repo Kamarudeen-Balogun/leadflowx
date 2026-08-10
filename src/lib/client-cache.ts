@@ -19,6 +19,9 @@ export const CLIENT_CACHE_KEYS = {
   LEADS: "leadflow_client_leads",
   SETTINGS: "leadflow_client_settings",
   TEAM: "leadflow_client_team",
+  WORKFLOWS: "leadflow_client_workflows",
+  AGENT_CONFIGS: "leadflow_client_agent_configs",
+  NOTIFICATIONS: "leadflow_client_notifications",
 } as const;
 
 /**

@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { WorkflowBuilder } from "@/components/ui/WorkflowBuilder";
 import { WorkflowMonitor } from "@/components/ui/WorkflowMonitor";
+import { useCachedFetch } from "@/hooks/useCachedFetch";
+import { CLIENT_CACHE_KEYS } from "@/lib/client-cache";
 
 interface WorkflowStep {
   id: string;
@@ -71,9 +73,25 @@ const actionTypeIcons: Record<string, string> = {
 };
 
 export default function WorkflowsPage() {
-  const [workflows, setWorkflows] = useState<Workflow[]>([]);
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Workflows + templates come from the shared stale-while-revalidate cache, so
+  // revisiting this page paints the last-known list instantly and refreshes it
+  // silently in the background instead of showing a spinner on every navigation.
+  // Both datasets ship from one endpoint, so they share one cache entry.
+  const {
+    data,
+    loading,
+    refresh: refreshData,
+    mutate: mutateData,
+  } = useCachedFetch<{ workflows: Workflow[]; templates: Template[] }>(
+    CLIENT_CACHE_KEYS.WORKFLOWS,
+    "/api/workflows?templates=true",
+    {
+      ttl: 30000,
+      select: (raw) => ({ workflows: raw?.workflows || [], templates: raw?.templates || [] }),
+    }
+  );
+  const workflows = data?.workflows ?? [];
+  const templates = data?.templates ?? [];
   const [showTemplates, setShowTemplates] = useState(false);
   const [showBuilder, setShowBuilder] = useState(false);
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
@@ -84,24 +102,6 @@ export default function WorkflowsPage() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
   const [creatingFromTemplate, setCreatingFromTemplate] = useState(false);
-
-  const fetchData = useCallback(async () => {
-    try {
-      const res = await fetch("/api/workflows?templates=true");
-      if (!res.ok) throw new Error("Failed to fetch");
-      const data = await res.json();
-      setWorkflows(data.workflows || []);
-      setTemplates(data.templates || []);
-    } catch (err) {
-      console.error("Failed to fetch workflows:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
 
   // Read ?category= once on mount (reading window.location avoids wrapping the
   // whole page in a Suspense boundary just for useSearchParams).
@@ -124,9 +124,10 @@ export default function WorkflowsPage() {
 
       if (!res.ok) throw new Error("Failed to update");
 
-      setWorkflows((prev) =>
-        prev.map((w) => (w.id === workflowId ? { ...w, isActive: active } : w))
-      );
+      mutateData({
+        workflows: workflows.map((w) => (w.id === workflowId ? { ...w, isActive: active } : w)),
+        templates,
+      });
 
       setToast({
         message: active ? "Workflow activated" : "Workflow deactivated",
@@ -152,7 +153,10 @@ export default function WorkflowsPage() {
 
       if (!res.ok) throw new Error("Failed to delete");
 
-      setWorkflows((prev) => prev.filter((w) => w.id !== deleteConfirm.id));
+      mutateData({
+        workflows: workflows.filter((w) => w.id !== deleteConfirm.id),
+        templates,
+      });
       setSelectedWorkflow(null);
       setDeleteConfirm(null);
 
@@ -178,7 +182,7 @@ export default function WorkflowsPage() {
       if (!res.ok) throw new Error("Failed to create");
 
       const newWorkflow = await res.json();
-      setWorkflows((prev) => [newWorkflow, ...prev]);
+      mutateData({ workflows: [newWorkflow, ...workflows], templates });
       setShowTemplates(false);
       setSelectedTemplate(null);
 
@@ -509,7 +513,7 @@ export default function WorkflowsPage() {
                 // Save workflow
                 console.log('Saving workflow:', workflow);
                 setShowBuilder(false);
-                fetchData();
+                refreshData();
               }}
               onCancel={() => setShowBuilder(false)}
             />
