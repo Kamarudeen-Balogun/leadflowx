@@ -21,7 +21,7 @@ const STEP_BY_USE_CASE: Record<string, Step> = {
     key: "lead_capture",
     title: "Set up lead capture",
     description: "Create a capture link or QR code and start collecting leads.",
-    href: "/settings/lead-capture",
+    href: "/lead-capture",
     icon: "qr_code_2",
     cta: "Create capture link",
   },

@@ -88,7 +88,14 @@ const nextConfig = {
   // Redirects for cleaner URLs
   async redirects() {
     return [
-      // Add any redirects here if needed
+      // Standalone features moved out of /settings to their own top-level URLs.
+      // These 308s keep old bookmarks and OAuth callbacks working.
+      { source: '/settings/lead-capture/:path*', destination: '/lead-capture/:path*', permanent: true },
+      { source: '/settings/automation',          destination: '/automation',          permanent: true },
+      { source: '/settings/audit-log',           destination: '/audit-log',           permanent: true },
+      { source: '/settings/team',                destination: '/team',                permanent: true },
+      { source: '/settings/subscription',        destination: '/subscription',        permanent: true },
+      { source: '/settings/connected-accounts',  destination: '/connected-accounts',  permanent: true },
     ];
   },
 

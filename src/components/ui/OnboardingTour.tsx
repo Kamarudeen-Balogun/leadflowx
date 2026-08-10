@@ -151,7 +151,7 @@ const subscriptionSteps: TourStep[] = [
     message: "Your credit balance is shown here. Credits are used for various actions like enriching leads, sending emails, and AI processing.",
     desktopPosition: "bottom",
     mobilePosition: "top",
-    route: "/settings/subscription",
+    route: "/subscription",
     skipIfNotFound: true,
     pageSpecific: true,
     pageKey: "subscription-tour-seen",
@@ -162,7 +162,7 @@ const subscriptionSteps: TourStep[] = [
     message: "Running low on credits? Watch short video ads to earn free credits and continue using the platform.",
     desktopPosition: "bottom",
     mobilePosition: "top",
-    route: "/settings/subscription",
+    route: "/subscription",
     skipIfNotFound: true,
     pageSpecific: true,
     pageKey: "subscription-tour-seen",
@@ -173,7 +173,7 @@ const subscriptionSteps: TourStep[] = [
     message: "Upgrade to a paid plan for more leads, email accounts, and advanced features. Monthly and yearly options available.",
     desktopPosition: "top",
     mobilePosition: "top",
-    route: "/settings/subscription",
+    route: "/subscription",
     skipIfNotFound: true,
     pageSpecific: true,
     pageKey: "subscription-tour-seen",
@@ -192,7 +192,7 @@ function getStepsForRoute(route: string): TourStep[] {
     const seen = localStorage.getItem("workflows-tour-seen");
     if (!seen) return workflowSteps;
   }
-  if (route.startsWith("/settings/subscription")) {
+  if (route.startsWith("/subscription")) {
     const seen = localStorage.getItem("subscription-tour-seen");
     if (!seen) return subscriptionSteps;
   }

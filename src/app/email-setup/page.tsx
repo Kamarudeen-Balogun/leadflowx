@@ -9,6 +9,7 @@ import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { TEMPLATE_STYLES } from "@/lib/email-styles";
 import { EmailTemplatesManager } from "@/components/email/EmailTemplatesManager";
+import { InboxManager } from "@/components/email/InboxManager";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -66,6 +67,10 @@ export default function EmailSetupPage() {
 }
 
 function EmailSetupContent() {
+  // Active tab — Inbox is the default/first view; account + template setup lives
+  // under the second "Templates & Connection" tab.
+  const [activeTab, setActiveTab] = useState<"inbox" | "settings">("inbox");
+
   // Email accounts
   const [accounts, setAccounts] = useState<EmailAccount[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
@@ -519,10 +524,41 @@ function EmailSetupContent() {
         </Link>
         <h1 className="text-headline-xl font-bold tracking-tight">Email Setup</h1>
         <p className="text-text-secondary text-sm mt-1">
-          Manage email accounts, sender profiles, and template styles
+          Read and reply to lead messages, and manage email accounts and template styles
         </p>
       </div>
 
+      {/* ── Tabs ──────────────────────────────────────────────────────────── */}
+      <div className="flex items-center gap-1 mb-6 border-b border-border-subtle">
+        <button
+          onClick={() => setActiveTab("inbox")}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium -mb-px border-b-2 transition-colors ${
+            activeTab === "inbox"
+              ? "border-primary text-text-primary"
+              : "border-transparent text-text-secondary hover:text-text-primary"
+          }`}
+        >
+          <span className="material-symbols-outlined text-base">inbox</span>
+          Inbox
+        </button>
+        <button
+          onClick={() => setActiveTab("settings")}
+          className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium -mb-px border-b-2 transition-colors ${
+            activeTab === "settings"
+              ? "border-primary text-text-primary"
+              : "border-transparent text-text-secondary hover:text-text-primary"
+          }`}
+        >
+          <span className="material-symbols-outlined text-base">tune</span>
+          Templates &amp; Connection
+        </button>
+      </div>
+
+      {/* ── Tab 1: Inbox ──────────────────────────────────────────────────── */}
+      {activeTab === "inbox" && <InboxManager />}
+
+      {/* ── Tab 2: Templates & Connection ─────────────────────────────────── */}
+      {activeTab === "settings" && (
       <div className="space-y-6">
         {/* ── Email Accounts ──────────────────────────────────────────────── */}
         <GlassCard>
@@ -954,6 +990,7 @@ function EmailSetupContent() {
           <EmailTemplatesManager showToast={(message, variant, icon) => setToast({ message, variant, icon })} />
         </GlassCard>
       </div>
+      )}
     </div>
   );
 }

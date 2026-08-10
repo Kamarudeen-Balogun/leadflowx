@@ -130,17 +130,17 @@ function ConnectedAccountsContent() {
     if (twitterConnected === 'true') {
       setToast({ message: "Twitter/X connected successfully!", variant: "success", icon: "check_circle" });
       fetchSocialAccounts();
-      router.replace('/settings/connected-accounts');
+      router.replace('/connected-accounts');
     } else if (twitterError) {
       setToast({ message: `Twitter connection failed: ${twitterError}`, variant: "info", icon: "error" });
-      router.replace('/settings/connected-accounts');
+      router.replace('/connected-accounts');
     } else if (telegramConnected === 'true') {
       setToast({ message: "Telegram connected successfully!", variant: "success", icon: "check_circle" });
       checkTelegramStatus();
-      router.replace('/settings/connected-accounts');
+      router.replace('/connected-accounts');
     } else if (telegramError) {
       setToast({ message: `Telegram connection failed: ${telegramError}`, variant: "info", icon: "error" });
-      router.replace('/settings/connected-accounts');
+      router.replace('/connected-accounts');
     }
   }, [searchParams, router, fetchSocialAccounts, checkTelegramStatus]);
 

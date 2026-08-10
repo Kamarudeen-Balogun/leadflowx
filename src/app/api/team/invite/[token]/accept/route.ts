@@ -114,5 +114,5 @@ export async function GET(
   // Land on the team page with a success flag so the UI can toast + explain the
   // workspace switch (and how billing works for their role).
   const joinedFlag = alreadyMember ? "joined=already" : "joined=1";
-  return NextResponse.redirect(`${appUrl}/settings/team?${joinedFlag}`);
+  return NextResponse.redirect(`${appUrl}/team?${joinedFlag}`);
 }

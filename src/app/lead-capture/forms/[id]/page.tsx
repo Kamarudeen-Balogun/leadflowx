@@ -150,7 +150,7 @@ export default function FormBuilderPage({
         return;
       }
       // Head back to the list; the new/updated form is visible there.
-      router.push("/settings/lead-capture/forms");
+      router.push("/lead-capture/forms");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -173,7 +173,7 @@ export default function FormBuilderPage({
     <div className="max-w-3xl mx-auto animate-fade-in px-3 sm:px-4 py-4 sm:py-6 pb-20 sm:pb-6">
       <div className="mb-6">
         <Link
-          href="/settings/lead-capture/forms"
+          href="/lead-capture/forms"
           className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors mb-3"
         >
           <span className="material-symbols-outlined text-base">arrow_back</span>
@@ -383,7 +383,7 @@ export default function FormBuilderPage({
           <Button onClick={save} disabled={saving || !state.name.trim()}>
             {saving ? "Saving..." : isNew ? "Create form" : "Save changes"}
           </Button>
-          <Link href="/settings/lead-capture/forms">
+          <Link href="/lead-capture/forms">
             <Button variant="secondary">Cancel</Button>
           </Link>
         </div>

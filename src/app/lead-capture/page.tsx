@@ -99,7 +99,7 @@ export default function LeadCapturePage() {
             Build a tailored capture form with the exact fields you need, then share its
             own link. Great for events, campaigns, and specific offers.
           </p>
-          <Link href="/settings/lead-capture/forms">
+          <Link href="/lead-capture/forms">
             <Button className="mt-3">Manage forms</Button>
           </Link>
         </GlassCard>

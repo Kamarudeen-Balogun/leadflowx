@@ -135,7 +135,7 @@ export function TeamChatClient() {
       {/* ── Header (fixed; never scrolls) ── */}
       <header className="flex items-center gap-2 px-3 sm:px-4 h-14 border-b border-border-subtle bg-surface-container shrink-0">
         <button
-          onClick={() => router.push("/settings/team")}
+          onClick={() => router.push("/team")}
           className="w-9 h-9 flex items-center justify-center rounded-full text-text-secondary hover:bg-surface-container-high hover:text-text-primary transition-colors"
           title="Back to team"
         >

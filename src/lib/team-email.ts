@@ -94,7 +94,7 @@ export async function notifyRoleChanged(opts: {
   const content =
     heading("Your role was updated") +
     paragraph(`${opts.name ? opts.name + "," : "Hi,"} your role in <strong style="color:#F8FAFC;">${opts.orgName}</strong> is now <strong style="color:#F8FAFC;">${opts.newRole}</strong> (updated by ${opts.actorName}).`) +
-    button("Open workspace", `${APP_URL}/settings/team`);
+    button("Open workspace", `${APP_URL}/team`);
   return sendEmail({
     to: opts.email,
     subject: `Your role in ${opts.orgName} changed to ${opts.newRole}`,
@@ -112,7 +112,7 @@ export async function notifyOwnershipReceived(opts: {
   const content =
     heading(`You're now the owner of ${opts.orgName}`) +
     paragraph(`${opts.name ? opts.name + "," : "Hi,"} ${opts.actorName} has transferred ownership of <strong style="color:#F8FAFC;">${opts.orgName}</strong> to you. You now have full control, including billing and the ability to manage every member.`) +
-    button("Open workspace", `${APP_URL}/settings/team`);
+    button("Open workspace", `${APP_URL}/team`);
   return sendEmail({
     to: opts.email,
     subject: `You're now the owner of ${opts.orgName}`,
@@ -130,7 +130,7 @@ export async function notifyOwnershipTransferred(opts: {
   const content =
     heading("Ownership transferred") +
     paragraph(`${opts.name ? opts.name + "," : "Hi,"} you've transferred ownership of <strong style="color:#F8FAFC;">${opts.orgName}</strong> to <strong style="color:#F8FAFC;">${opts.newOwnerName}</strong>. Your role is now <strong style="color:#F8FAFC;">admin</strong>. If this wasn't you, contact support immediately.`) +
-    button("Open workspace", `${APP_URL}/settings/team`);
+    button("Open workspace", `${APP_URL}/team`);
   return sendEmail({
     to: opts.email,
     subject: `You transferred ownership of ${opts.orgName}`,
@@ -147,7 +147,7 @@ export async function notifyAdminsOfActivity(opts: {
   const content =
     heading(`Team activity in ${opts.orgName}`) +
     paragraph(opts.summary) +
-    button("View team", `${APP_URL}/settings/team`);
+    button("View team", `${APP_URL}/team`);
   const html = wrapLifecycleEmail(content, "Team activity");
   await Promise.all(
     opts.recipients.map((to) =>

@@ -64,9 +64,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Tools",
     items: [
-      { label: "Lead Capture", href: "/settings/lead-capture", icon: "qr_code_2", description: "Share a link, QR code, or embed form to capture leads" },
-      { label: "Approval Queue", href: "/settings/automation", icon: "approval", description: "Review and manage pending approval requests" },
-      { label: "Audit Log", href: "/settings/audit-log", icon: "history", description: "Track all actions and changes in your workspace" },
+      { label: "Lead Capture", href: "/lead-capture", icon: "qr_code_2", description: "Share a link, QR code, or embed form to capture leads" },
+      { label: "Approval Queue", href: "/automation", icon: "approval", description: "Review and manage pending approval requests" },
+      { label: "Audit Log", href: "/audit-log", icon: "history", description: "Track all actions and changes in your workspace" },
     ],
   },
   {
@@ -75,9 +75,9 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Account",
     items: [
       { label: "Settings", href: "/settings", icon: "settings", description: "Profile, KPI targets, notifications, and theme" },
-      { label: "Team & Sub-Accounts", href: "/settings/team", icon: "groups", description: "Invite team members, manage roles and permissions" },
-      { label: "Subscription & Billing", href: "/settings/subscription", icon: "payments", description: "Manage your plan and payment method" },
-      { label: "Connected Accounts", href: "/settings/connected-accounts", icon: "hub", description: "Manage LinkedIn, Twitter/X, Telegram and more" },
+      { label: "Team & Sub-Accounts", href: "/team", icon: "groups", description: "Invite team members, manage roles and permissions" },
+      { label: "Subscription & Billing", href: "/subscription", icon: "payments", description: "Manage your plan and payment method" },
+      { label: "Connected Accounts", href: "/connected-accounts", icon: "hub", description: "Manage LinkedIn, Twitter/X, Telegram and more" },
       { label: "Notifications", href: "/notifications", icon: "notifications", description: "View alerts for replies and sequence updates" },
       { label: "Analytics", href: "/admin/analytics", icon: "monitoring", description: "Platform analytics", adminOnly: true },
       { label: "Feedback", href: "/admin/feedback", icon: "forum", description: "Support requests and product feedback", adminOnly: true },

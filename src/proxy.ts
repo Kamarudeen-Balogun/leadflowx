@@ -155,7 +155,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // ── Trial expiry check ────────────────────────────────────────────────
-  if (isProtectedPage && session && pathname !== '/settings/subscription') {
+  if (isProtectedPage && session && pathname !== '/subscription') {
     try {
       const supabaseCheck = createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -175,7 +175,7 @@ export async function proxy(request: NextRequest) {
 
       const org = (userRecord as any)?.organizations;
       if (org && org.plan === 'free' && org.trialEndsAt && new Date(org.trialEndsAt) < new Date()) {
-        return NextResponse.redirect(new URL('/settings/subscription', request.url));
+        return NextResponse.redirect(new URL('/subscription', request.url));
       }
     } catch (error: any) {
       // Handle SSL/network errors gracefully

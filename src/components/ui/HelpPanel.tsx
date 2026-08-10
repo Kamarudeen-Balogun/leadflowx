@@ -63,7 +63,7 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/email-setup",
     docsLabel: "Email Setup Guide",
   },
-  "/settings/connected-accounts": {
+  "/connected-accounts": {
     title: "Connected Accounts",
     description: "Link Telegram and social accounts for alerts and outreach.",
     tips: [
@@ -101,7 +101,7 @@ const pageHelpMap: Record<string, PageHelp> = {
 function getHelpForPath(pathname: string): PageHelp | null {
   // Try exact match first
   if (pageHelpMap[pathname]) return pageHelpMap[pathname];
-  // Try prefix match (e.g., /leads/xxx → no help, /settings/subscription → settings)
+  // Try prefix match (e.g., /leads/xxx → no help, /lead-capture/forms → lead-capture)
   for (const [path, help] of Object.entries(pageHelpMap)) {
     if (pathname.startsWith(path)) return help;
   }

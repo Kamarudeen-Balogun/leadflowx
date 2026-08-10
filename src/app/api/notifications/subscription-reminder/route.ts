@@ -66,11 +66,11 @@ const EMAIL_TEMPLATES = {
           </div>
 
           <div style="text-align: center; margin: 30px 0;">
-            <a href="${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription" 
+            <a href="${process.env.NEXT_PUBLIC_APP_URL}/subscription" 
                style="display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; margin: 10px;">
               Upgrade Your Plan
             </a>
-            <a href="${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription" 
+            <a href="${process.env.NEXT_PUBLIC_APP_URL}/subscription" 
                style="display: inline-block; background: #667eea; color: white; padding: 15px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; margin: 10px;">
               Watch Ads to Earn Credits
             </a>
@@ -116,8 +116,8 @@ const EMAIL_TEMPLATES = {
       2. Watch Ads
          Watch short ads to earn credits and keep using the platform for free.
       
-      Upgrade Your Plan: ${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription
-      Watch Ads to Earn Credits: ${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription
+      Upgrade Your Plan: ${process.env.NEXT_PUBLIC_APP_URL}/subscription
+      Watch Ads to Earn Credits: ${process.env.NEXT_PUBLIC_APP_URL}/subscription
       
       If you have any questions or need help, feel free to reach out to our support team.
       
@@ -183,11 +183,11 @@ const EMAIL_TEMPLATES = {
           </div>
 
           <div style="text-align: center; margin: 30px 0;">
-            <a href="${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription" 
+            <a href="${process.env.NEXT_PUBLIC_APP_URL}/subscription" 
                style="display: inline-block; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 15px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; margin: 10px;">
               Upgrade Your Plan
             </a>
-            <a href="${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription" 
+            <a href="${process.env.NEXT_PUBLIC_APP_URL}/subscription" 
                style="display: inline-block; background: #667eea; color: white; padding: 15px 40px; border-radius: 8px; text-decoration: none; font-weight: bold; margin: 10px;">
               Watch Ads to Earn Credits
             </a>
@@ -222,8 +222,8 @@ const EMAIL_TEMPLATES = {
       1. Subscribe to a paid plan for unlimited access
       2. Watch ads to earn credits for continued use
       
-      Upgrade Your Plan: ${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription
-      Watch Ads to Earn Credits: ${process.env.NEXT_PUBLIC_APP_URL}/settings/subscription
+      Upgrade Your Plan: ${process.env.NEXT_PUBLIC_APP_URL}/subscription
+      Watch Ads to Earn Credits: ${process.env.NEXT_PUBLIC_APP_URL}/subscription
       
       If you have any questions or need help, feel free to reach out to our support team.
       

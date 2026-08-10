@@ -94,10 +94,10 @@ export const typeRoutes: Record<string, string> = {
   telegram: "/settings",
   twitter: "/settings",
   linkedin: "/settings",
-  credits_low: "/settings/subscription",
-  credits_added: "/settings/subscription",
-  subscription: "/settings/subscription",
-  ad_watched: "/settings/subscription",
+  credits_low: "/subscription",
+  credits_added: "/subscription",
+  subscription: "/subscription",
+  ad_watched: "/subscription",
   reminder: "/pipeline",
 };
 

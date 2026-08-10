@@ -10,7 +10,7 @@ import {
 // GET /api/auth/calendar/callback — Google redirects here with ?code&state.
 // Exchanges the code, then upserts a CalendarAccount for the host (one row per
 // user+provider). Redirects back to the Integrations page either way.
-const DEST = '/settings/connected-accounts';
+const DEST = '/connected-accounts';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);

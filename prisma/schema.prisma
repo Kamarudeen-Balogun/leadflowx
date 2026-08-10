@@ -412,6 +412,8 @@ model EmailReply {
   urgency         String?
   keyPoints       String?
   analyzed        Boolean  @default(false)
+  readAt          DateTime? // inbox: when a user marked this message read (null = unread)
+  category        String?   // inbox: user-assigned label (lead, question, spam, follow_up, other)
   createdAt       DateTime @default(now())
 
   sequenceEmail SequenceEmail? @relation(fields: [sequenceEmailId], references: [id], onDelete: SetNull)
@@ -420,6 +422,7 @@ model EmailReply {
   @@index([leadId])
   @@index([sequenceEmailId])
   @@index([analyzed])
+  @@index([readAt])
   @@map("email_replies")
 }
 

@@ -74,7 +74,7 @@ export default function FormsListPage() {
     <div className="max-w-4xl mx-auto animate-fade-in px-3 sm:px-4 py-4 sm:py-6 pb-20 sm:pb-6">
       <div className="mb-6">
         <Link
-          href="/settings/lead-capture"
+          href="/lead-capture"
           className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary transition-colors mb-3"
         >
           <span className="material-symbols-outlined text-base">arrow_back</span>
@@ -88,7 +88,7 @@ export default function FormsListPage() {
               shareable link and feeds straight into your pipeline.
             </p>
           </div>
-          <Link href="/settings/lead-capture/forms/new">
+          <Link href="/lead-capture/forms/new">
             <Button className="whitespace-nowrap">
               <span className="material-symbols-outlined text-base">add</span>
               New form
@@ -122,7 +122,7 @@ export default function FormsListPage() {
               <p className="mt-2 text-sm text-text-secondary">
                 No custom forms yet. Create one to collect exactly the details you need.
               </p>
-              <Link href="/settings/lead-capture/forms/new">
+              <Link href="/lead-capture/forms/new">
                 <Button className="mt-4">Create your first form</Button>
               </Link>
             </div>
@@ -168,7 +168,7 @@ export default function FormsListPage() {
                   Preview
                 </Button>
               </a>
-              <Link href={`/settings/lead-capture/forms/${form.id}`}>
+              <Link href={`/lead-capture/forms/${form.id}`}>
                 <Button size="sm" variant="secondary">
                   <span className="material-symbols-outlined text-base">edit</span>
                   Edit
