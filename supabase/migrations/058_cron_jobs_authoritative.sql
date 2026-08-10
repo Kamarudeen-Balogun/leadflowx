@@ -57,10 +57,12 @@ END $$;
 -- These are the time-sensitive jobs that were previously NOT scheduled at all.
 -- ═══════════════════════════════════════════════════════════════════════════════
 
--- ── Process enrichment queue — every 2 minutes ──────────────────────────────────
+-- ── Process enrichment queue — every 5 minutes ──────────────────────────────────
+-- Schedule reduced from */2 to */5 (2026-08) to cut Vercel Fluid Active-CPU: the
+-- queue is idle most ticks, so 5-minute cadence is ample and ~60% cheaper.
 SELECT cron.schedule(
   'process-queue',
-  '*/2 * * * *',
+  '*/5 * * * *',
   $$
   SELECT net.http_get(
     url := '__APP_URL__/api/cron/process-queue',
@@ -69,10 +71,11 @@ SELECT cron.schedule(
   $$
 );
 
--- ── Check email replies (IMAP/Gmail poll) — every 5 minutes ─────────────────────
+-- ── Check email replies (IMAP/Gmail poll) — every 15 minutes ────────────────────
+-- Schedule reduced from */5 to */15 (2026-08) to cut Vercel Fluid Active-CPU.
 SELECT cron.schedule(
   'check-email-replies',
-  '*/5 * * * *',
+  '*/15 * * * *',
   $$
   SELECT net.http_get(
     url := '__APP_URL__/api/cron/check-email-replies',

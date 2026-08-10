@@ -65,52 +65,62 @@ export async function proxy(request: NextRequest) {
   supabaseResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 
   // ── Supabase session cookie refresh (for Supabase client-side use) ────
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            request.cookies.set(name, value);
-            supabaseResponse.cookies.set(name, value, {
-              ...options,
-              secure: true,
-              sameSite: 'lax',
-              path: '/',
+  // Only worth doing on PAGE navigations that actually carry a session. API and
+  // cron routes authenticate via getAuthContext()/Bearer using our own signed
+  // cookie (see note above) and never read this refreshed Supabase cookie, so
+  // running the network getUser() for them was pure waste — it fired on every
+  // cron tick (~hundreds/day) and every client poll (notifications, queue, chat).
+  // Skipping it there is the single biggest Fluid-CPU reduction; pages still get
+  // the refresh. Public/no-session page loads have no cookie to refresh either.
+  const isApiRoute = pathname.startsWith('/api/');
+  if (!isApiRoute && session) {
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              request.cookies.set(name, value);
+              supabaseResponse.cookies.set(name, value, {
+                ...options,
+                secure: true,
+                sameSite: 'lax',
+                path: '/',
+              });
             });
-          });
+          },
         },
-      },
-    }
-  );
+      }
+    );
 
-  // Try to refresh Supabase session (non-blocking, won't fail the request)
-  // Wrap in try-catch to handle SSL/network errors gracefully
-  // Use a timeout to prevent hanging on slow connections
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-    
-    await Promise.race([
-      supabase.auth.getUser(),
-      new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Supabase auth timeout')), 5000)
-      )
-    ]).finally(() => clearTimeout(timeoutId));
-  } catch (error: any) {
-    // Handle SSL/network errors gracefully
-    // Log the error but don't fail the request
-    if (error.message === 'Supabase auth timeout') {
-      console.warn('[Proxy] Supabase auth request timed out after 5s');
-    } else if (error.cause?.code === 'UND_ERR_SOCKET') {
-      // Socket closed by remote - common during development with hot reload
-      console.warn('[Proxy] Socket closed during Supabase auth refresh (non-critical)');
-    } else {
-      console.warn('[Proxy] Network error refreshing Supabase session:', error.message);
+    // Try to refresh Supabase session (non-blocking, won't fail the request)
+    // Wrap in try-catch to handle SSL/network errors gracefully
+    // Use a timeout to prevent hanging on slow connections
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+
+      await Promise.race([
+        supabase.auth.getUser(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('Supabase auth timeout')), 5000)
+        )
+      ]).finally(() => clearTimeout(timeoutId));
+    } catch (error: any) {
+      // Handle SSL/network errors gracefully
+      // Log the error but don't fail the request
+      if (error.message === 'Supabase auth timeout') {
+        console.warn('[Proxy] Supabase auth request timed out after 5s');
+      } else if (error.cause?.code === 'UND_ERR_SOCKET') {
+        // Socket closed by remote - common during development with hot reload
+        console.warn('[Proxy] Socket closed during Supabase auth refresh (non-critical)');
+      } else {
+        console.warn('[Proxy] Network error refreshing Supabase session:', error.message);
+      }
     }
   }
 

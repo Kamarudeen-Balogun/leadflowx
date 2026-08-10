@@ -1,11 +1,24 @@
 export const runtime = 'nodejs';
 
 import Imap from 'imap';
-import { simpleParser } from 'mailparser';
 import { prisma } from './prisma';
 import { decrypt } from './encryption';
 import { callAI } from './ai-agent';
 import { createNotification } from './notifications';
+
+// mailparser is a heavy dependency (MIME parsing + iconv encoding tables). It is
+// only needed when an unseen message actually has to be parsed — which most cron
+// ticks never hit. Load it lazily (cached) so idle check-email-replies cold starts
+// never pay its module-evaluation cost. Mirrors the lazy import of gmail-oauth.
+type SimpleParser = typeof import('mailparser')['simpleParser'];
+let _simpleParser: SimpleParser | null = null;
+async function loadSimpleParser(): Promise<SimpleParser> {
+  if (!_simpleParser) {
+    const mod = await import('mailparser');
+    _simpleParser = mod.simpleParser;
+  }
+  return _simpleParser;
+}
 
 interface EmailAccount {
   id: string;
@@ -30,14 +43,23 @@ export async function checkEmailReplies(
     where: { isActive: true, ...(organizationId ? { organizationId } : {}) },
   });
 
+  // Idle-tick fast path: with no active mailboxes there is nothing to poll, so
+  // return before arming any timers or connections. This is the common cron case.
+  if (accounts.length === 0) {
+    return { checked: 0, replies: 0 };
+  }
+
   let totalChecked = 0;
   let totalReplies = 0;
 
   // Add overall timeout to prevent serverless function timeout. This must stay
   // comfortably under the route's maxDuration so the handler can still return a
-  // JSON result instead of Vercel killing it with a 504.
+  // JSON result instead of Vercel killing it with a 504. The handle is cleared in
+  // `finally` so a fast, successful run doesn't keep a 45s timer (and the lambda)
+  // alive after the work is done.
+  let overallTimer: ReturnType<typeof setTimeout> | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => reject(new Error('Email check timed out')), 45000);
+    overallTimer = setTimeout(() => reject(new Error('Email check timed out')), 45000);
   });
 
   try {
@@ -64,6 +86,8 @@ export async function checkEmailReplies(
     ]);
   } catch (err) {
     console.error('[EmailListener] Overall check failed:', err);
+  } finally {
+    if (overallTimer) clearTimeout(overallTimer);
   }
 
   return { checked: totalChecked, replies: totalReplies };
@@ -133,42 +157,54 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
           }
 
           checked = results.length;
-          const f = imap.fetch(results, { bodies: '' });
+          // Load the heavy MIME parser lazily — only now that we actually have
+          // unseen messages to parse. Idle ticks never reach this point, so they
+          // never pay mailparser's evaluation cost.
+          loadSimpleParser().then((simpleParser) => {
+            const f = imap.fetch(results, { bodies: '' });
 
-          // Collect all parsed emails first, then process sequentially
-          const parsedEmails: any[] = [];
+            // Collect all parsed emails first, then process sequentially
+            const parsedEmails: any[] = [];
 
-          f.on('message', (msg) => {
-            msg.on('body', (stream) => {
-              simpleParser(stream).then((parsed) => {
-                parsedEmails.push(parsed);
-              }).catch((err) => {
-                console.error('Failed to parse email:', err);
+            f.on('message', (msg) => {
+              msg.on('body', (stream) => {
+                simpleParser(stream).then((parsed) => {
+                  parsedEmails.push(parsed);
+                }).catch((err) => {
+                  console.error('Failed to parse email:', err);
+                });
               });
             });
-          });
 
-          f.on('error', (err) => {
-            console.error('Fetch error:', err);
-          });
+            f.on('error', (err) => {
+              console.error('Fetch error:', err);
+            });
 
-          f.on('end', async () => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(connTimer);
+            f.on('end', async () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(connTimer);
 
-            // Process emails sequentially to avoid connection pool exhaustion
-            for (const parsed of parsedEmails) {
-              try {
-                const processed = await processIncomingEmail(parsed, account.id);
-                if (processed) replies++;
-              } catch (err) {
-                console.error('Failed to process email:', err);
+              // Process emails sequentially to avoid connection pool exhaustion
+              for (const parsed of parsedEmails) {
+                try {
+                  const processed = await processIncomingEmail(parsed, account.id);
+                  if (processed) replies++;
+                } catch (err) {
+                  console.error('Failed to process email:', err);
+                }
               }
-            }
 
-            imap.end();
-            resolve({ checked, replies });
+              imap.end();
+              resolve({ checked, replies });
+            });
+          }).catch((err) => {
+            console.error('Failed to load email parser:', err);
+            if (!settled) {
+              settled = true;
+              imap.end();
+              resolve({ checked, replies });
+            }
           });
         });
       });

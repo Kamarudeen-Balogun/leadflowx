@@ -9,8 +9,9 @@
 -- (see src/lib/cron-auth.ts). GET handler → net.http_get.
 --
 -- The route self-guards idempotency (meetings.reminderSentAt), so overlapping
--- runs can't double-send. Every 5 minutes gives at most a few-minute jitter on
--- the 30-minute lead time, which is fine for a reminder.
+-- runs can't double-send. Every 10 minutes gives 20–30 min of notice on the
+-- 30-minute lead time (REMINDER_LEAD_MS), which is fine for a reminder — and is
+-- half the invocations of the old */5 (2026-08 Vercel Fluid Active-CPU cut).
 --
 -- Before running, replace the two placeholders everywhere:
 --     __APP_URL__       e.g. https://leadflowx-neon.vercel.app   (no trailing /)
@@ -29,10 +30,10 @@ BEGIN
   END IF;
 END $$;
 
--- ── Meeting reminders — every 5 minutes ─────────────────────────────────────────
+-- ── Meeting reminders — every 10 minutes ────────────────────────────────────────
 SELECT cron.schedule(
   'send-meeting-reminders',
-  '*/5 * * * *',
+  '*/10 * * * *',
   $$
   SELECT net.http_get(
     url := '__APP_URL__/api/cron/send-meeting-reminders',

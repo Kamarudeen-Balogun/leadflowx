@@ -1,9 +1,13 @@
 name: Supabase Cron Jobs
 
+# DISABLED as a scheduler (2026-08): these jobs are owned by pg_cron
+# (supabase/migrations/058_cron_jobs_authoritative.sql), which already runs
+# process-queue and check-email-replies. Running them here too doubled the work
+# and burned Vercel Fluid CPU. Kept for MANUAL runs only (workflow_dispatch /
+# repository_dispatch); the automatic 15-minute schedule is intentionally removed.
 on:
-  schedule:
-    # Run every 15 minutes for process-queue (free tier friendly)
-    - cron: "*/15 * * * *"
+  # schedule:            # ← intentionally disabled; pg_cron is the scheduler
+  #   - cron: "*/15 * * * *"
   workflow_dispatch:
   repository_dispatch:
     types: [run-cron]

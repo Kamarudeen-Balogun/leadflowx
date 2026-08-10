@@ -1,7 +1,7 @@
 -- ───────────────────────────────────────────────────────────────────────────────
 -- LeadFlowX — Process Workflows Cron Job
 -- ───────────────────────────────────────────────────────────────────────────────
--- Adds a pg_cron job that calls /api/cron/process-workflows every 5 minutes.
+-- Adds a pg_cron job that calls /api/cron/process-workflows every 10 minutes.
 -- This job: (1) resumes paused workflow executions whose wait period has elapsed,
 --           (2) fires time_based workflow triggers.
 --
@@ -19,9 +19,10 @@ BEGIN
 END $$;
 
 -- ── Step 2: Schedule ─────────────────────────────────────────────────────────
+-- Schedule relaxed from */5 to */10 (2026-08) to cut Vercel Fluid Active-CPU.
 SELECT cron.schedule(
   'process-workflows',
-  '*/5 * * * *',
+  '*/10 * * * *',
   $$
   SELECT net.http_post(
     url := '__APP_URL__/api/cron/process-workflows',

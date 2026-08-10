@@ -26,10 +26,13 @@ BEGIN
   END IF;
 END $$;
 
--- ── Advance active email sequences — every 2 minutes ────────────────────────────
+-- ── Advance active email sequences — every 10 minutes ───────────────────────────
+-- Sequence steps use hour/day-scale delays, so 2-minute polling was pure waste.
+-- Set to */10 (2026-08) to keep Vercel Fluid Active-CPU low if/when this is
+-- applied (this job is not yet live in the DB).
 SELECT cron.schedule(
   'process-sequences',
-  '*/2 * * * *',
+  '*/10 * * * *',
   $$
   SELECT net.http_get(
     url := '__APP_URL__/api/cron/process-sequences',
