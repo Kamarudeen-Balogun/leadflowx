@@ -78,9 +78,51 @@ export async function POST(request: NextRequest) {
     // Check if user already exists
     const { data: existingUsers } = await adminClient.auth.admin.listUsers();
     const existingUser = existingUsers?.users?.find(u => u.email?.toLowerCase() === normalizedEmail);
-    
+
     if (existingUser) {
       return NextResponse.json({ error: 'An account with this email already exists' }, { status: 400 });
+    }
+
+    // Also look for an ORPHANED app row: a public.users record with NO auth.users
+    // partner (we just confirmed none exists above). This happens if a past signup
+    // half-completed, or an auth user was removed while the app row survived. Such
+    // an account can never be logged into, so the old existence check (auth-only)
+    // let signup proceed straight into a duplicate-key crash on users.email. Here
+    // we detect it and reclaim the email so the retry succeeds cleanly.
+    {
+      const { data: orphan } = await adminClient
+        .from('users')
+        .select('id, organizationId')
+        .eq('email', normalizedEmail)
+        .maybeSingle();
+
+      if (orphan) {
+        console.warn('[Signup] Reclaiming orphaned account (app row with no auth user):', normalizedEmail);
+        // Deleting the user row frees the users.email unique constraint and
+        // cascades its memberships/chat/marketing rows.
+        const { error: reclaimErr } = await adminClient.from('users').delete().eq('id', orphan.id);
+        if (reclaimErr) {
+          console.error('[Signup] Orphan reclaim failed (users delete):', {
+            message: reclaimErr.message, code: reclaimErr.code, details: reclaimErr.details,
+          });
+          return NextResponse.json(
+            { error: 'This email is linked to an account that needs a manual reset. Please contact support.' },
+            { status: 409 }
+          );
+        }
+        // Best-effort: if that personal org is now userless, remove it and its
+        // leads too (leads are ON DELETE RESTRICT, so clear them before the org).
+        if (orphan.organizationId) {
+          const { data: remaining } = await adminClient
+            .from('users').select('id').eq('organizationId', orphan.organizationId);
+          if (!remaining || remaining.length === 0) {
+            await adminClient.from('leads').delete().eq('organizationId', orphan.organizationId);
+            const { error: orgErr } = await adminClient
+              .from('organizations').delete().eq('id', orphan.organizationId);
+            if (orgErr) console.warn('[Signup] Orphan org cleanup left residue (non-fatal):', orgErr.message);
+          }
+        }
+      }
     }
 
     // Create user in Supabase Auth (without email confirmation)
@@ -151,8 +193,9 @@ export async function POST(request: NextRequest) {
 
     if (orgError || !org) {
       console.error('[Signup] Org creation error occurred');
-      // Clean up auth user
-      await adminClient.auth.admin.deleteUser(userId);
+      // Clean up auth user (checked — a silent failure here strands an auth user).
+      const { error: cleanupErr } = await adminClient.auth.admin.deleteUser(userId);
+      if (cleanupErr) console.error('[Signup] Cleanup failed to remove auth user after org error:', cleanupErr.message);
       return NextResponse.json({ error: 'Failed to create organization' }, { status: 500 });
     }
 
@@ -184,9 +227,11 @@ export async function POST(request: NextRequest) {
         hint: userError.hint,
       });
       // Clean up. Always delete the personal org we just created; never touch the
-      // inviter's existing org.
-      await adminClient.from('organizations').delete().eq('id', personalOrgId);
-      await adminClient.auth.admin.deleteUser(userId);
+      // inviter's existing org. Checked so a failed rollback is visible in logs.
+      const { error: orgDelErr } = await adminClient.from('organizations').delete().eq('id', personalOrgId);
+      if (orgDelErr) console.error('[Signup] Rollback failed to delete org after user error:', orgDelErr.message);
+      const { error: authDelErr } = await adminClient.auth.admin.deleteUser(userId);
+      if (authDelErr) console.error('[Signup] Rollback failed to delete auth user after user error:', authDelErr.message);
       return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
     }
 
@@ -225,10 +270,17 @@ export async function POST(request: NextRequest) {
         hint: membershipError.hint,
       });
       // Roll back the user (and our personal org) so auth doesn't resolve to a
-      // membership-less account.
-      await adminClient.from('users').delete().eq('id', userId);
-      await adminClient.from('organizations').delete().eq('id', personalOrgId);
-      await adminClient.auth.admin.deleteUser(userId);
+      // membership-less account. These deletes are CHECKED: an unchecked failure
+      // here is exactly what strands a public.users row with no auth partner (the
+      // orphan that dead-ends future signups). Delete the user LAST-but-verified,
+      // and if it fails, remove the auth user anyway so at least the pair is
+      // consistent (no auth row → the orphan-reclaim path above can recover it).
+      const { error: userDelErr } = await adminClient.from('users').delete().eq('id', userId);
+      if (userDelErr) console.error('[Signup] Rollback failed to delete user after membership error:', userDelErr.message);
+      const { error: orgDelErr } = await adminClient.from('organizations').delete().eq('id', personalOrgId);
+      if (orgDelErr) console.error('[Signup] Rollback failed to delete org after membership error:', orgDelErr.message);
+      const { error: authDelErr } = await adminClient.auth.admin.deleteUser(userId);
+      if (authDelErr) console.error('[Signup] Rollback failed to delete auth user after membership error:', authDelErr.message);
       return NextResponse.json({ error: 'Failed to create membership' }, { status: 500 });
     }
 
@@ -266,20 +318,32 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create verification code and send email via Resend
+    // Create verification code and send email via Resend. We track whether the
+    // email actually went out: a swallowed send failure (e.g. unverified sender
+    // domain) previously left the user with an account but no code and no signal.
+    let emailSent = false;
     const verificationResult = await createVerificationCode(normalizedEmail, 'signup');
-    
+
     if (verificationResult.success && verificationResult.code) {
       const emailContent = confirmationEmailCode(verificationResult.code, name);
-      await sendEmail({
+      const sendResult = await sendEmail({
         to: normalizedEmail,
         ...emailContent,
       });
+      emailSent = !!sendResult?.success;
+      if (!emailSent) {
+        console.error('[Signup] Verification email failed to send (account created). Check Resend domain/config for:', normalizedEmail);
+      }
+    } else {
+      console.error('[Signup] Failed to create verification code for:', normalizedEmail);
     }
 
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Account created. Please verify your email.',
+    return NextResponse.json({
+      success: true,
+      message: emailSent
+        ? 'Account created. Please verify your email.'
+        : 'Account created, but we could not send the verification code. Use "Resend code" on the next screen.',
+      emailSent,
       userId,
     });
   } catch (error) {
