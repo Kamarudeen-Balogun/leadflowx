@@ -7,7 +7,7 @@ import { requireAdmin } from '@/lib/admin-auth';
 // signals, and product-usage (from usage_events). All aggregation runs
 // server-side over the primary DB. Admin-gated.
 //
-// GET /api/admin/analytics?days=30
+// GET /api/flow/analytics?days=30
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

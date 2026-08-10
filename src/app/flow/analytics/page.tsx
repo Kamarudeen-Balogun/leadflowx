@@ -22,7 +22,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 // ─── Admin Analytics Dashboard ───────────────────────────────────────────────
 // Platform-wide business + product analytics. Admin-only: the page verifies the
 // caller's role via /api/settings and redirects non-admins. All data comes from
-// /api/admin/analytics (itself admin-gated server-side).
+// /api/flow/analytics (itself admin-gated server-side).
 
 interface AnalyticsData {
   rangeDays: number;
@@ -132,7 +132,7 @@ export default function AdminAnalyticsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/analytics?days=${days}`);
+      const res = await fetch(`/api/flow/analytics?days=${days}`);
       if (res.ok) setData(await res.json());
     } finally {
       setLoading(false);

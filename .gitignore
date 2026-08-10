@@ -50,6 +50,10 @@ next-env.d.ts
 # Misc
 .vercel
 
+# Local diagnostic scripts (read-only DB probes that load prod creds from .env;
+# personal tooling, never meant to ship). The _diag- prefix marks them local-only.
+scripts/_diag-*.mjs
+
 # Playwright auth (local only - NEVER push)
 .playwright-auth/
 
