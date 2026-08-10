@@ -46,6 +46,12 @@ interface SendEmailOptions {
     button?: string | null;
   } | null;
   isTest?: boolean; // test sends: track for reply round-trip, but don't notify
+  // Clean, human-readable outbound body to archive on the SentEmail row so the
+  // inbox conversation thread can show what was sent for one-off/manual sends.
+  // Sequence sends leave this unset — their body already lives on SequenceEmail.
+  // Pass the rendered (token-substituted) body BEFORE branding/tracking wrap so
+  // the stored copy isn't polluted with pixels, footers, and template chrome.
+  recordBody?: string;
 }
 
 interface SendResult {
@@ -301,6 +307,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<SendResult> 
             subject: options.subject,
             toEmail: options.to,
             isTest: !!options.isTest,
+            body: options.recordBody ?? null,
           },
         });
       } catch (err) {

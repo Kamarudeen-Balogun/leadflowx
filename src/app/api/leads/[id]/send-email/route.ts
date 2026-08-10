@@ -102,6 +102,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     senderTitle,
     senderCompany,
     templateStyle,
+    // Archive the rendered body (tokens substituted, before branding/tracking
+    // wrap) so the inbox thread shows exactly what this one-off send contained.
+    recordBody: renderedBody,
   });
 
   if (result.success) {

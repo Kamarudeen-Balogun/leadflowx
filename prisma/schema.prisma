@@ -439,6 +439,10 @@ model SentEmail {
   messageId      String   @unique // RFC-822 Message-ID we set: <trk_...@domain>
   providerId     String?  // Gmail internal id / SMTP messageId, for debugging
   subject        String?
+  body           String?  // rendered outbound body (one-off/manual sends) so the
+                          // inbox thread can show what was sent; null for sends
+                          // whose body lives elsewhere (sequences use SequenceEmail)
+                          // or isn't worth storing (auth/team system mail)
   toEmail        String
   isTest         Boolean  @default(false)
   createdAt      DateTime @default(now())

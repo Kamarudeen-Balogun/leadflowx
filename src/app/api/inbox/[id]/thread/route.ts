@@ -67,7 +67,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       where: { leadId },
       orderBy: { createdAt: "asc" },
       take: 100,
-      select: { id: true, subject: true, toEmail: true, isTest: true, createdAt: true },
+      select: { id: true, subject: true, body: true, toEmail: true, isTest: true, createdAt: true },
     }),
   ]);
 
@@ -110,15 +110,21 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     })),
     ...sentEmails
       .filter((se) => !isSequenceDup(se))
-      .map((se): ThreadMessage => ({
-        kind: "outbound",
-        id: se.id,
-        subject: se.subject,
-        body: "",
-        at: se.createdAt.toISOString(),
-        source: se.isTest ? "test" : "manual",
-        bodyStored: false,
-      })),
+      .map((se): ThreadMessage => {
+        // One-off/manual sends now archive their rendered body (HTML) on the
+        // SentEmail row. Normalize it to text for the thread bubble. Older sends
+        // (before body capture) have null → shown as a subject-only marker.
+        const text = se.body ? htmlToText(se.body) : "";
+        return {
+          kind: "outbound",
+          id: se.id,
+          subject: se.subject,
+          body: text,
+          at: se.createdAt.toISOString(),
+          source: se.isTest ? "test" : "manual",
+          bodyStored: !!text,
+        };
+      }),
     ...replies.map((r): ThreadMessage => ({
       kind: "inbound",
       id: r.id,
