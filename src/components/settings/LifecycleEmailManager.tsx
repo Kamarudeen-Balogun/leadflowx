@@ -59,7 +59,7 @@ export function LifecycleEmailManager({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/lifecycle-emails");
+      const res = await fetch("/api/flow/lifecycle-emails");
       if (!res.ok) {
         showToast("Failed to load lifecycle emails", "info", "error");
         return;
@@ -99,7 +99,7 @@ export function LifecycleEmailManager({
     setSaving(true);
     try {
       const isNew = !editing.id;
-      const res = await fetch("/api/admin/lifecycle-emails", {
+      const res = await fetch("/api/flow/lifecycle-emails", {
         method: isNew ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -127,7 +127,7 @@ export function LifecycleEmailManager({
   };
 
   const remove = async (id: string) => {
-    const res = await fetch(`/api/admin/lifecycle-emails?id=${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/flow/lifecycle-emails?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
     if (res.ok) {
@@ -139,7 +139,7 @@ export function LifecycleEmailManager({
   };
 
   const toggleActive = async (v: Variant) => {
-    const res = await fetch("/api/admin/lifecycle-emails", {
+    const res = await fetch("/api/flow/lifecycle-emails", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: v.id, isActive: !v.isActive }),
@@ -150,7 +150,7 @@ export function LifecycleEmailManager({
 
   const doPreview = async () => {
     if (!editing) return;
-    const res = await fetch("/api/admin/lifecycle-emails/test", {
+    const res = await fetch("/api/flow/lifecycle-emails/test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subject: editing.subject, body: editing.body, action: "preview" }),
@@ -165,7 +165,7 @@ export function LifecycleEmailManager({
 
   const sendTest = async () => {
     if (!editing) return;
-    const res = await fetch("/api/admin/lifecycle-emails/test", {
+    const res = await fetch("/api/flow/lifecycle-emails/test", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -192,7 +192,7 @@ export function LifecycleEmailManager({
     }
     setGenerating(true);
     try {
-      const res = await fetch("/api/admin/lifecycle-emails/generate", {
+      const res = await fetch("/api/flow/lifecycle-emails/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: aiPrompt, segment: editing.segment }),

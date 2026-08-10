@@ -146,7 +146,7 @@ function stripHtml(html: string): string {
 }
 
 // ── Support Reply ────────────────────────────────────────────────────────────
-// Styled reply an admin sends from /admin/feedback back to a user who submitted
+// Styled reply an admin sends from /flow/feedback back to a user who submitted
 // the in-app Contact Support form. Uses the same branded wrapper as the welcome
 // and lifecycle emails, and sends from the replyable contact address.
 export function feedbackReplyEmail(
