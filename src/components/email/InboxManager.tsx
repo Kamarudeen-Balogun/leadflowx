@@ -590,7 +590,7 @@ export function InboxManager() {
                             {m.body ? (
                               <p className="text-sm text-text-secondary whitespace-pre-wrap break-words">{m.body}</p>
                             ) : m.bodyStored === false ? (
-                              <p className="text-xs text-text-secondary/70 italic">Body not archived for this send — only subject and time were recorded.</p>
+                              <p className="text-xs text-text-secondary/70 italic">Full message text isn&apos;t available — messages older than 180 days are trimmed to save space, and some sends only recorded the subject.</p>
                             ) : null}
                           </div>
                         </div>

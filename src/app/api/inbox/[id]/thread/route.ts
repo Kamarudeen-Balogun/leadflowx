@@ -134,6 +134,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       fromEmail: r.fromEmail,
       fromName: r.fromName,
       sentiment: r.sentiment,
+      // Bodies past the retention window are trimmed to '' by the prune cron.
+      // Flag those so the thread shows the honest "text not available" note
+      // rather than a silent empty bubble (the AI summary still survives).
+      bodyStored: r.body.trim().length > 0,
       focused: r.id === reply.id,
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
