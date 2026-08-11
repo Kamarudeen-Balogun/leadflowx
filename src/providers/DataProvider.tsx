@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { clientDataCache, CLIENT_CACHE_KEYS } from "@/lib/client-cache";
+import { isPublicPage } from "@/lib/public-paths";
 
 interface Lead {
   id: string;
@@ -58,6 +59,13 @@ const BACKGROUND_REFRESH_INTERVAL = 120000;
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  // On public / logged-out pages (landing, /auth, marketing, public capture)
+  // this provider has no session and no reason to fetch app data. Left ungated,
+  // its /api/leads fetch 401s and hard-redirects anonymous visitors to /auth/
+  // login — the "landing page bounces me to login after a couple minutes" bug
+  // (the 2-min background poll re-triggers it). Gate every effect on this.
+  const isPublic = isPublicPage(pathname);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [leadsLoading, setLeadsLoading] = useState(true);
@@ -97,7 +105,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // this client-side bounce to recover.)
       if (err?.message === "UNAUTHORIZED" && typeof window !== "undefined") {
         const path = window.location.pathname;
-        if (!path.startsWith("/auth")) {
+        // Never bounce to login from a public/logged-out page (landing, /auth,
+        // marketing, public capture). Those legitimately have no session; a
+        // redirect there is the landing-page auto-redirect bug. Only protected
+        // app pages recover by sending the user to login.
+        if (!isPublicPage(path)) {
           window.location.href = `/auth/login?next=${encodeURIComponent(path)}`;
           return;
         }
@@ -172,8 +184,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [invalidateLeads]);
 
   // Initial load - only once
-  const pathname = usePathname();
   useEffect(() => {
+    // Public/logged-out pages: no session, no app data to load. Skip fetching
+    // (which would 401 and bounce to login) and settle the loading flags so any
+    // accidental consumer sees "done, empty" rather than a perpetual spinner.
+    if (isPublic) {
+      setLeadsLoading(false);
+      setSettingsLoading(false);
+      return;
+    }
     if (!initialLoadDone.current) {
       initialLoadDone.current = true;
       refreshLeads();
@@ -193,10 +212,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           .catch(() => {});
       }
     }
-  }, [refreshLeads, refreshSettings, pathname, router]);
+  }, [refreshLeads, refreshSettings, pathname, router, isPublic]);
 
-  // Background refresh - silent updates
+  // Background refresh - silent updates. Never poll on public pages.
   useEffect(() => {
+    if (isPublic) return;
     backgroundRefreshRef.current = setInterval(() => {
       refreshLeads(true);
     }, BACKGROUND_REFRESH_INTERVAL);
@@ -206,7 +226,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         clearInterval(backgroundRefreshRef.current);
       }
     };
-  }, [refreshLeads]);
+  }, [refreshLeads, isPublic]);
 
   // Listen for storage events (cross-tab sync)
   useEffect(() => {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { RateLimiters } from '@/lib/rate-limit';
 import { getSessionFromCookies } from '@/lib/session';
+import { isPublicPage } from '@/lib/public-paths';
 
 const API_SECRET = process.env.API_SECRET;
 
@@ -14,32 +15,13 @@ const PUBLIC_PATHS = [
   '/api/sentiment',
 ];
 
-// Page prefixes reachable while logged out. This is a DEFAULT-DENY gate: any
-// page route (non-API) that isn't listed here requires a valid session. This
-// replaced an earlier allow-list of PROTECTED_PAGES, which let unlisted pages
-// (workflows, scheduling, notifications, analytics, …) render with no session —
-// the root cause of users ending up "inside" the app unauthenticated.
-const PUBLIC_PAGE_PREFIXES = [
-  '/about',
-  '/features',
-  '/how-it-works',
-  '/privacy',
-  '/terms',
-  '/cookies',
-  '/docs',
-  '/auth', // login / signup / verify-code / welcome / reset
-  '/invite', // invite landing — must be viewable before an account exists
-  '/c', // public lead-capture pages
-  '/f', // public forms
-  '/book', // public booking pages
-  '/capture', // public capture
-];
-
-/** True for page routes that render without a session (landing + the list above). */
-function isPublicPage(pathname: string): boolean {
-  if (pathname === '/') return true; // landing page
-  return PUBLIC_PAGE_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'));
-}
+// Page prefixes reachable while logged out live in src/lib/public-paths.ts
+// (shared with the client DataProvider so the two can't drift). This is a
+// DEFAULT-DENY gate: any page route (non-API) not covered by isPublicPage()
+// requires a valid session. This replaced an earlier allow-list of
+// PROTECTED_PAGES, which let unlisted pages (workflows, scheduling,
+// notifications, analytics, …) render with no session — the root cause of
+// users ending up "inside" the app unauthenticated.
 
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
