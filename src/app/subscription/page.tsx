@@ -7,6 +7,7 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
 import { AdModal, AdNotification } from '@/components/AdModal';
 import { AlertModal } from '@/components/ui/ConfirmModal';
+import { UpgradeToOrgButton } from '@/components/account/UpgradeToOrgButton';
 import { CREDITS_PER_AD } from '@/lib/ad-credits';
 
 const individualPlans = [
@@ -422,24 +423,11 @@ export default function SubscriptionPage() {
               </p>
             </div>
             {canManageBilling ? (
-              <Button
-                variant="primary"
+              <UpgradeToOrgButton
                 size="sm"
-                onClick={async () => {
-                  try {
-                    const res = await fetch('/api/subscription', {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ accountType: 'organization' }),
-                    });
-                    if (res.ok) {
-                      setAccountType('organization');
-                    }
-                  } catch {}
-                }}
-              >
-                Upgrade
-              </Button>
+                label="Upgrade"
+                onUpgraded={() => setAccountType('organization')}
+              />
             ) : (
               <span className="text-xs text-text-secondary shrink-0">Owner only</span>
             )}

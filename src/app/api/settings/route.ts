@@ -33,12 +33,14 @@ export async function GET() {
   map.role = auth.userRole;
   map.jobRole = auth.userJobRole ?? "";
 
-  // Get company from organizations table
+  // Get company + account type from organizations table
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { name: true },
+    select: { name: true, accountType: true },
   });
   if (org) map.company = org.name;
+  // accountType drives org-only nav gating (e.g. Chat) in the sidebar.
+  map.accountType = org?.accountType ?? "organization";
 
   // Ensure webhook secret exists - generate if not present
   if (!map.webhookSecret) {

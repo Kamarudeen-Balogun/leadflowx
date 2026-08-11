@@ -57,6 +57,14 @@ export async function PATCH(request: NextRequest) {
   if (!["individual", "organization"].includes(newAccountType)) {
     return NextResponse.json({ error: "Invalid account type" }, { status: 400 });
   }
+  // Individual → Organization is a one-way door: the reverse switch is blocked so
+  // the "not reversible" upgrade warning shown in the UI is literally true.
+  if (org.accountType === "organization" && newAccountType === "individual") {
+    return NextResponse.json(
+      { error: "Organization accounts can't be switched back to Individual." },
+      { status: 400 }
+    );
+  }
   if (!["free", "monthly", "yearly"].includes(newPlan)) {
     return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
   }

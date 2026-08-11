@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
+import { UpgradeToOrgButton } from "@/components/account/UpgradeToOrgButton";
 import { BaseModal } from "@/components/modals/BaseModal";
 import { ConfirmDialog } from "@/components/modals/ConfirmDialog";
 import { Toast } from "@/components/ui/Toast";
@@ -339,22 +340,12 @@ export default function TeamPage() {
             Upgrade to an Organization account to invite team members, assign roles, and collaborate on your pipeline.
           </p>
           {userRole === "owner" ? (
-            <Button
-              variant="primary"
-              onClick={async () => {
-                const res = await fetch("/api/subscription", {
-                  method: "PATCH",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ accountType: "organization" }),
-                });
-                if (res.ok) {
-                  setAccountType("organization");
-                  loadData();
-                }
+            <UpgradeToOrgButton
+              onUpgraded={() => {
+                setAccountType("organization");
+                loadData();
               }}
-            >
-              Upgrade to Organization
-            </Button>
+            />
           ) : (
             <p className="text-xs text-text-secondary">Ask the account owner to upgrade to an Organization plan.</p>
           )}

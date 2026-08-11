@@ -187,8 +187,18 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // Redirect authenticated users away from auth pages (but not from landing)
-  if (pathname.startsWith('/auth/') && session && pathname !== '/auth/verify') {
+  // Redirect authenticated users away from auth pages (but not landing/verify/welcome).
+  // /auth/welcome is a post-signup step: by the time we land here set-session has
+  // already run, so a session exists — but it must NOT be treated like the
+  // login/signup pages, or the signup flow's router.push('/auth/welcome') gets
+  // immediately bounced to /dashboard and the welcome + onboarding hand-off is
+  // skipped. Same applies to the Google path (/auth/callback → /auth/welcome).
+  if (
+    pathname.startsWith('/auth/') &&
+    session &&
+    pathname !== '/auth/verify' &&
+    pathname !== '/auth/welcome'
+  ) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 

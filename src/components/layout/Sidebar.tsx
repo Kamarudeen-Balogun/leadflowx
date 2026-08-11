@@ -13,17 +13,20 @@ import { NAV_GROUPS, QUICK_LINKS, type NavLink, type NavGroup } from "@/lib/nav-
 function GroupedNav({
   pathname,
   isAdmin,
+  isOrg,
   onHelpClick,
   onNavigate,
   onSignOut,
 }: {
   pathname: string;
   isAdmin: boolean;
+  isOrg: boolean;
   onHelpClick?: () => void;
   onNavigate: () => void;
   onSignOut: () => void;
 }) {
-  const visible = (item: NavLink) => !item.adminOnly || isAdmin;
+  const visible = (item: NavLink) =>
+    (!item.adminOnly || isAdmin) && (!item.orgOnly || isOrg);
 
   const runAction = (item: NavLink) => {
     if (item.action === "help") onHelpClick?.();
@@ -159,6 +162,10 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(true);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Default true so org-only links (e.g. Chat) don't flash out for genuine
+  // organization accounts during the initial /api/settings load. Individual
+  // accounts get isOrg=false once the fetch resolves, hiding those links.
+  const [isOrg, setIsOrg] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -170,10 +177,14 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
       }
     });
 
-    // Reveal admin-only nav (Analytics) when the platform role is admin.
+    // Reveal admin-only nav (Analytics) when the platform role is admin, and
+    // hide org-only nav (Chat) for individual accounts.
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : {}))
-      .then((d: { role?: string }) => setIsAdmin(d.role === "admin"))
+      .then((d: { role?: string; accountType?: string }) => {
+        setIsAdmin(d.role === "admin");
+        setIsOrg(d.accountType !== "individual");
+      })
       .catch(() => {});
 
     const saved = localStorage.getItem("sidebar-collapsed");
@@ -256,6 +267,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
             <GroupedNav
               pathname={pathname}
               isAdmin={isAdmin}
+              isOrg={isOrg}
               onHelpClick={onHelpClick}
               onNavigate={() => setMobileMenuOpen(false)}
               onSignOut={handleLogout}
@@ -389,6 +401,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
             <GroupedNav
               pathname={pathname}
               isAdmin={isAdmin}
+              isOrg={isOrg}
               onHelpClick={onHelpClick}
               onNavigate={handleNavClick}
               onSignOut={handleLogout}

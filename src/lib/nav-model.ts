@@ -32,6 +32,8 @@ export interface NavLink {
   tourId?: string;
   /** Only rendered when the current user is a platform admin. */
   adminOnly?: boolean;
+  /** Only rendered for Organization accounts (hidden for Individual accounts). */
+  orgOnly?: boolean;
   /** Part of the mobile bottom-nav quick set + the collapsed desktop icon bar. */
   quick?: boolean;
   /** Action items (Help / Sign out) have no href; the consumer wires the handler. */
@@ -56,7 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Outreach",
     items: [
-      { label: "Chat", href: "/chat", icon: "chat", description: "Team and lead conversations" },
+      { label: "Chat", href: "/chat", icon: "chat", description: "Team and lead conversations", orgOnly: true },
       { label: "Email", href: "/email-setup", icon: "mail", description: "Email accounts, sending style, and custom templates" },
       { label: "Scheduling", href: "/scheduling", icon: "event", description: "Public booking page, availability, and meetings" },
     ],
