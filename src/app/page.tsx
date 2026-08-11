@@ -183,7 +183,7 @@ export default function LandingPage() {
       <nav className="sticky top-0 z-50 bg-bg-deep/90 backdrop-blur-md border-b border-border-subtle">
         <div className="max-w-[1240px] mx-auto px-5 sm:px-10 h-[68px] flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <Image src="/logo.svg" alt="LeadFlowX Logo" width={28} height={28} className="w-7 h-7" />
+            <Image src="/logo.svg" alt="LeadFlowX Logo" width={28} height={28} className="w-7 h-7" unoptimized />
             <span className="text-[17px] font-extrabold tracking-tight">LeadFlowX</span>
           </Link>
           
@@ -548,7 +548,7 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 sm:gap-10 pb-11 border-b border-border-subtle">
             <div className="col-span-2 sm:col-span-1">
               <div className="flex items-center gap-2.5 text-text-primary mb-3.5">
-                <Image src="/logo.svg" alt="LeadFlowX Logo" width={28} height={28} className="w-7 h-7" />
+                <Image src="/logo.svg" alt="LeadFlowX Logo" width={28} height={28} className="w-7 h-7" unoptimized />
                 <span className="text-[17px] font-extrabold tracking-tight">LeadFlowX</span>
               </div>
               <p className="text-[13.5px] leading-[1.6] text-text-secondary max-w-[260px]">

@@ -27,6 +27,17 @@ export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const { pathname } = request.nextUrl;
 
+  // Static files in /public (logo, favicon, PWA icons, manifest.json,
+  // widget.js, robots.txt, sitemap.xml, …) are not pages and must serve to
+  // everyone, logged out included. They always carry a file extension; app
+  // page routes never do, and API routes are handled below. The `config.matcher`
+  // above already skips these, but guard here too: if the matcher is ever
+  // loosened, the default-deny page gate must NEVER 307 an asset to /auth/login
+  // (that is what broke the logo on the landing page and in emails).
+  if (!pathname.startsWith('/api/') && /\.[a-zA-Z0-9]+$/.test(pathname)) {
+    return supabaseResponse;
+  }
+
   // Validate session from signed cookie
   const session = await getSessionFromCookies({
     get: (name) => {
@@ -229,7 +240,17 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Skip middleware for Next internals AND for any request whose path has a file
+  // extension (static assets: logo.svg, logo.png, favicon.svg, widget.js,
+  // manifest.json, robots.txt, sitemap.xml, PWA icons, …). The previous pattern
+  // was over-escaped — the JS string '\\\\.' compiled to the regex '\\.' (a
+  // literal backslash + any char), which never matches a real URL path, so the
+  // exclusion silently did nothing and EVERY static asset fell through to the
+  // default-deny page gate and 307-redirected to /auth/login. That broke the
+  // platform logo everywhere (site + email fallback), the embed widget, robots,
+  // sitemap and the favicon. `\\.[\\w]+$` here is a single JS-escaped backslash,
+  // i.e. the regex `\.[\w]+$` = "a dot then filename chars at end of path".
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|.*\\.[\\w]+$).*)',
   ],
 };
