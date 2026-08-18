@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
-    "test": "node --import tsx --test tests/unit/*.test.ts",
+    "test": "node --import tsx --test --test-force-exit tests/unit/*.test.ts",
     "db:seed": "npx tsx prisma/seed.ts",
     "db:reset": "npx tsx scripts/reset-database.ts",
     "db:studio": "npx prisma studio",

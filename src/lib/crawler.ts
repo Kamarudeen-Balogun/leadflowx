@@ -3,6 +3,8 @@
  * No retry loops on Modal to control costs. One shot, then fallback.
  */
 
+import { safeFetch } from "./safe-fetch";
+
 const MODAL_CRAWLER_URL = process.env.MODAL_CRAWLER_URL || "http://localhost:8000";
 const MODAL_TIMEOUT_MS = 120000; // 2 min — Crawl4AI needs time to launch browser + crawl
 const FALLBACK_TIMEOUT_MS = 15000; // 15s for direct fetch
@@ -95,19 +97,21 @@ export async function fallbackCompanyResearch(company: string, domain?: string):
   const url = domain || `https://www.${company.toLowerCase().replace(/[^a-z0-9]/g, "")}.com`;
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), FALLBACK_TIMEOUT_MS);
-
-    const response = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; LeadFlowX/1.0)",
-        "Accept": "text/html,application/xhtml+xml",
+    // SECURITY (SEC-008): `url` derives from a user-controlled company domain,
+    // so route it through the shared SSRF guard. safeFetch enforces http(s)
+    // only, rejects hosts that resolve to internal / loopback / link-local /
+    // cloud-metadata (169.254.169.254) addresses, refuses redirects (a 3xx must
+    // not bounce us onto an internal host), and bounds the request by timeout.
+    const response = await safeFetch(
+      url,
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; LeadFlowX/1.0)",
+          "Accept": "text/html,application/xhtml+xml",
+        },
       },
-      signal: controller.signal,
-      redirect: "follow",
-    });
-
-    clearTimeout(timeout);
+      { timeoutMs: FALLBACK_TIMEOUT_MS },
+    );
 
     if (!response.ok) return emptyResult;
 
