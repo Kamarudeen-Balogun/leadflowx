@@ -54,10 +54,11 @@ export default function AuthCallbackPage() {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                userId: session.user.id,
                 name,
                 company,
-                email: session.user.email,
+                // Identity is derived server-side from this verified token —
+                // onboard no longer trusts a client-supplied userId/email.
+                accessToken: session.access_token,
               }),
             });
 

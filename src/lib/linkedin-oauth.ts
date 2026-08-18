@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { encrypt, decrypt } from './encryption';
+import { signOAuthState } from './oauth-state';
 
 const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID || '';
 const LINKEDIN_CLIENT_SECRET = process.env.LINKEDIN_CLIENT_SECRET || '';
@@ -18,14 +19,15 @@ export function getRedirectUri(requestOrigin?: string): string {
   return DEFAULT_REDIRECT_URI;
 }
 
-export function getLinkedinAuthUrl(organizationId: string, requestOrigin?: string): string {
+export function getLinkedinAuthUrl(organizationId: string, userId: string, requestOrigin?: string): string {
   const redirectUri = getRedirectUri(requestOrigin);
   const params = new URLSearchParams({
     client_id: LINKEDIN_CLIENT_ID,
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: SCOPES,
-    state: organizationId,
+    // Signed + session-bound state — never a raw org id (see src/lib/oauth-state.ts).
+    state: signOAuthState(organizationId, userId),
   });
 
   return `https://www.linkedin.com/oauth/v2/authorization?${params.toString()}`;

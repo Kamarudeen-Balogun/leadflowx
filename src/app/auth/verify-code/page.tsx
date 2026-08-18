@@ -127,7 +127,15 @@ function VerifyCodeContent() {
 
       // Success - redirect based on type
       if (type === 'password_reset') {
-        // Redirect to reset password page with email
+        // Carry the single-use reset token to the reset page via sessionStorage
+        // (NOT the URL — a bearer token in the query string leaks into browser
+        // history and server access logs). Same-tab navigation preserves it.
+        try {
+          sessionStorage.setItem(
+            'pwReset',
+            JSON.stringify({ email: data.email || email, token: data.resetToken || '' }),
+          );
+        } catch { /* private mode / storage disabled — server still fails closed */ }
         router.push(`/auth/reset-password?email=${encodeURIComponent(data.email || email)}`);
       } else if (type === 'email_change') {
         router.push('/settings?emailChanged=true');

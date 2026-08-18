@@ -5,6 +5,7 @@
 
 import { NextRequest } from 'next/server';
 import { cacheIncr, cacheTTL, isRedisConfigured } from './cache';
+import { checkRateLimit as checkRateLimitMemory } from './sanitize';
 
 export interface RateLimitConfig {
   /** Time window in milliseconds */
@@ -33,7 +34,7 @@ export interface RateLimitResult {
 /**
  * Get client IP from request
  */
-function getClientIp(request: NextRequest): string {
+export function getClientIp(request: NextRequest): string {
   // Vercel/Cloudflare headers
   const forwardedFor = request.headers.get('x-forwarded-for');
   if (forwardedFor) {
@@ -119,6 +120,46 @@ export async function rateLimit(
     current,
     headers,
   };
+}
+
+/**
+ * Distributed, key-based rate limit for sensitive low-QPS endpoints
+ * (emailing a code, signup, password reset, etc.).
+ *
+ * Unlike `rateLimit` above — which is IP-keyed and middleware-oriented — this
+ * takes an ARBITRARY key (e.g. `deletion-code:${userId}`) so limits can be
+ * per-user / per-org, and it mirrors the shape of the in-memory
+ * `checkRateLimit` from `@/lib/sanitize` so callers can swap one for the other.
+ *
+ * Backed by Upstash for accuracy across serverless instances. If Redis isn't
+ * configured, or a Redis call fails, it FALLS BACK to the in-memory limiter —
+ * so protection is never fully fail-open and a Redis hiccup never 500s a user.
+ * Reserve this for low-frequency routes: every call is an Upstash round-trip.
+ */
+export async function checkRateLimitDistributed(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<{ allowed: boolean; remaining: number; resetTime: number }> {
+  if (isRedisConfigured()) {
+    try {
+      // Single Upstash command per check (incr, +expire on the first hit of
+      // the window). resetTime is informational — callers only read `allowed` —
+      // so we skip the extra TTL round-trip to halve Upstash usage.
+      const current = await cacheIncr(`rl:${key}`, Math.ceil(windowMs / 1000));
+      return {
+        allowed: current <= maxRequests,
+        remaining: Math.max(0, maxRequests - current),
+        resetTime: Date.now() + windowMs,
+      };
+    } catch (e) {
+      console.warn(
+        '[RateLimit] Redis check failed, using in-memory fallback:',
+        e instanceof Error ? e.message : String(e)
+      );
+    }
+  }
+  return checkRateLimitMemory(key, maxRequests, windowMs);
 }
 
 /**

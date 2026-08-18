@@ -1,15 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyCode, VerificationType } from '@/lib/verification';
-import { generateSecureToken } from '@/lib/email-service';
+import { verifyCode, createResetToken, VerificationType } from '@/lib/verification';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { prisma } from '@/lib/prisma';
 import { sendEmail, welcomeEmail } from '@/lib/email-service';
 import { createClient } from '@supabase/supabase-js';
 
-// In-memory store for reset tokens (in production, use Redis)
-const resetTokens = new Map<string, { email: string; expiresAt: number }>();
-
 export async function POST(request: NextRequest) {
   try {
+    // Per-IP throttle — bounds code spraying across many (email, code) combos
+    // from one source. Per-code attempts are separately capped in verifyCode.
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitDistributed(`verify-code:${ip}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many attempts. Please try again shortly.' },
+        { status: 429 },
+      );
+    }
+
     const { email, code, type } = await request.json();
 
     // Validate inputs
@@ -39,8 +47,12 @@ export async function POST(request: NextRequest) {
 
     // Handle success based on type
     if (type === 'password_reset') {
-      // Return success with email - client will redirect to reset-password page
-      return NextResponse.json({ success: true, email: normalizedEmail });
+      // The 6-digit code is now spent. Mint a durable, single-use token that
+      // reset-password REQUIRES as proof this code was verified. The client
+      // carries it (in sessionStorage, never the URL) to the reset step. Without
+      // this, reset-password would trust the client that a code was ever entered.
+      const resetToken = await createResetToken(normalizedEmail);
+      return NextResponse.json({ success: true, email: normalizedEmail, resetToken });
     }
 
     if (type === 'signup') {
@@ -127,15 +139,4 @@ export async function POST(request: NextRequest) {
     console.error('[Verify Code] Error:', error);
     return NextResponse.json({ error: 'An unexpected error occurred' }, { status: 500 });
   }
-}
-
-// Export function to validate reset tokens (used by reset-password)
-export function validateResetToken(token: string): { email: string } | null {
-  const data = resetTokens.get(token);
-  if (!data || data.expiresAt < Date.now()) {
-    return null;
-  }
-  // Delete token after use (one-time use)
-  resetTokens.delete(token);
-  return { email: data.email };
 }

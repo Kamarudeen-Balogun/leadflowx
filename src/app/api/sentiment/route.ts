@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { callAI } from "@/lib/ai-agent";
+import { getAuthContext } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  // Paid AI call — authenticated users only. (No in-app caller relies on this
+  // being public; email-webhook does its own inline sentiment analysis.)
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { emailBody, emailSubject, leadName, companyName } = body;
 

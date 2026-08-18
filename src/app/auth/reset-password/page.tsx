@@ -19,6 +19,8 @@ function ResetPasswordContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [dark, setDark] = useState(true);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [tokenReady, setTokenReady] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');
@@ -27,12 +29,29 @@ function ResetPasswordContent() {
     document.documentElement.classList.toggle('light', !isDark);
   }, []);
 
-  // Redirect if no email provided
+  // Pick up the single-use reset token the verify-code step stashed for us.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem('pwReset');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.token) setResetToken(parsed.token);
+      }
+    } catch { /* ignore */ }
+    setTokenReady(true);
+  }, []);
+
+  // Redirect if no email provided, or if we arrived without a reset token
+  // (deep-link / expired session) — the server would reject it anyway.
   useEffect(() => {
     if (!email) {
       router.push('/auth/forgot-password');
+      return;
     }
-  }, [email, router]);
+    if (tokenReady && !resetToken) {
+      router.push('/auth/forgot-password?message=Your+reset+session+expired.+Please+start+again.');
+    }
+  }, [email, router, tokenReady, resetToken]);
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +74,7 @@ function ResetPasswordContent() {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, verificationToken: resetToken }),
       });
 
       const data = await res.json();
@@ -66,6 +85,8 @@ function ResetPasswordContent() {
         return;
       }
 
+      // Token is single-use and now spent — drop it so a back-nav can't retry.
+      try { sessionStorage.removeItem('pwReset'); } catch { /* ignore */ }
       setSuccess(true);
       setTimeout(() => router.push('/auth/login?message=Password updated successfully'), 3000);
     } catch (err) {

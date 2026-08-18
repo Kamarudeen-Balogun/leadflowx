@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { exchangeCodeForTokens, getRedirectUri } from "@/lib/twitter-oauth";
-import { encrypt, decrypt } from "@/lib/encryption";
+import { encrypt } from "@/lib/encryption";
+import { resolveConnectState } from "@/lib/oauth-state";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -22,29 +23,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  // Decrypt and validate state
-  let stateData: { organizationId: string; timestamp: number } | null = null;
-  try {
-    // State is encrypted, we need to decrypt it
-    const decryptedState = decrypt(state || "");
-    stateData = JSON.parse(decryptedState);
-  } catch {
-    // Fallback: try base64 decode for backward compatibility
-    try {
-      const decodedState = JSON.parse(atob(state || ""));
-      stateData = decodedState;
-    } catch {
-      const redirectUrl = new URL("/connected-accounts", request.url);
-      redirectUrl.searchParams.set("twitter_error", "Invalid state");
-      return NextResponse.redirect(redirectUrl);
-    }
-  }
-
-  if (!stateData?.organizationId) {
+  // Verify the signed state and bind it to the live session — never trust the
+  // echoed value. (The old code accepted an unsigned base64 `atob(state)`
+  // fallback, which defeated the point of signing it.)
+  const resolved = await resolveConnectState(state);
+  if (!resolved.ok) {
     const redirectUrl = new URL("/connected-accounts", request.url);
-    redirectUrl.searchParams.set("twitter_error", "Missing organization ID");
+    redirectUrl.searchParams.set("twitter_error", resolved.error);
     return NextResponse.redirect(redirectUrl);
   }
+  const organizationId = resolved.organizationId;
 
   // Get request origin for redirect URI
   const requestOrigin = request.headers.get("origin") || request.nextUrl.origin;
@@ -63,7 +51,7 @@ export async function GET(request: NextRequest) {
     const existing = await prisma.socialAccount.findFirst({
       where: {
         platform: 'twitter',
-        organizationId: stateData.organizationId,
+        organizationId,
       },
     });
 
@@ -93,7 +81,7 @@ export async function GET(request: NextRequest) {
           refreshToken: tokens.refresh_token ? encrypt(tokens.refresh_token) : null,
           tokenExpiry: new Date(Date.now() + tokens.expires_in * 1000),
           isActive: true,
-          organizationId: stateData.organizationId,
+          organizationId,
         },
       });
     }

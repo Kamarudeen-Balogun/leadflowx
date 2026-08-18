@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
 
   // Use the request's origin to build the redirect URI dynamically
   const origin = request.headers.get('origin') || request.nextUrl.origin;
-  const authUrl = getLinkedinAuthUrl(auth.organizationId, origin);
+  const authUrl = getLinkedinAuthUrl(auth.organizationId, auth.userId, origin);
 
   return NextResponse.json({ authUrl });
 }

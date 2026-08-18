@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getAuthContext } from "@/lib/auth";
+import { assertCronAuth } from "@/lib/cron-auth";
 
 // Email templates for subscription reminders
 const EMAIL_TEMPLATES = {
@@ -265,6 +265,13 @@ async function sendEmail(to: string, subject: string, html: string, text: string
 }
 
 export async function POST(request: NextRequest) {
+  // Server-to-server trial-reminder trigger — same trust model as /api/cron/*.
+  // Requires the Bearer CRON_SECRET (fail-closed if unset). Previously this was
+  // fully unauthenticated: anyone could POST an organizationId to email that
+  // org's owner and read the owner's address back out of the response.
+  const denied = assertCronAuth(request);
+  if (denied) return denied;
+
   try {
     const body = await request.json();
     const { organizationId, daysRemaining } = body;
@@ -303,10 +310,9 @@ export async function POST(request: NextRequest) {
     const sent = await sendEmail(userEmail, subject, html, text);
 
     if (sent) {
-      return NextResponse.json({ 
-        success: true, 
+      return NextResponse.json({
+        success: true,
         message: "Reminder email sent successfully",
-        to: userEmail,
         daysRemaining,
       });
     } else {

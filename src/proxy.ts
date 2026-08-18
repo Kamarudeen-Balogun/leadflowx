@@ -12,7 +12,6 @@ const PUBLIC_PATHS = [
   '/api/auth/',
   '/api/webhooks/lead',
   '/api/unsubscribe',
-  '/api/sentiment',
 ];
 
 // Page prefixes reachable while logged out live in src/lib/public-paths.ts

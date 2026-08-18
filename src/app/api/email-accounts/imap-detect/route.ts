@@ -3,6 +3,7 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from "next/server";
 import * as net from "net";
 import * as tls from "tls";
+import { getAuthContext } from "@/lib/auth";
 
 const KNOWN_IMAP: Record<string, { host: string; port: number }> = {
   "gmail.com": { host: "imap.gmail.com", port: 993 },
@@ -44,6 +45,12 @@ function tryConnect(host: string, port: number, timeoutMs = 5000): Promise<boole
 }
 
 export async function POST(request: NextRequest) {
+  // Require auth: this opens outbound TLS sockets to hosts derived from the
+  // supplied email domain, so leaving it anonymous is a port-scan / SSRF probe
+  // primitive. Gating it to logged-in users removes the anonymous vector.
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const body = await request.json();
   const { email } = body;
 

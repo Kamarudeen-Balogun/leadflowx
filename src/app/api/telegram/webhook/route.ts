@@ -9,9 +9,23 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://leadflowx-neon.verce
 // Telegram sends updates here when users interact with the bot
 export async function POST(request: NextRequest) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN || "";
-  
+
   if (!botToken) {
     return NextResponse.json({ error: "Bot not configured" }, { status: 500 });
+  }
+
+  // Verify the update genuinely came from Telegram. When TELEGRAM_WEBHOOK_SECRET
+  // is set (and registered via setWebhook's secret_token in /api/telegram/setup),
+  // Telegram echoes it in this header. Reject anything else so spoofed updates
+  // can't drive account linking/unlinking. Respond 200 so a rejected caller
+  // can't distinguish a bad secret from a handled update. If the secret is unset
+  // we skip the check to stay compatible with an already-registered webhook.
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  if (webhookSecret) {
+    const provided = request.headers.get("x-telegram-bot-api-secret-token");
+    if (provided !== webhookSecret) {
+      return NextResponse.json({ ok: true });
+    }
   }
 
   try {

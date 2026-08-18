@@ -3,11 +3,24 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 import { createVerificationCode } from '@/lib/verification';
 import { sendEmail, confirmationEmailCode } from '@/lib/email-service';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { prisma } from '@/lib/prisma';
 import { createNotification } from '@/lib/notifications';
 
 export async function POST(request: NextRequest) {
   try {
+    // Per-IP throttle — signup runs a full auth-user listing + creates auth/org/
+    // membership rows and emails a code. Bound account-creation spam and the
+    // backend load it drives; generous enough for retries and shared NATs.
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitDistributed(`signup:${ip}`, 10, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429 },
+      );
+    }
+
     const { name, company, email, password, invite: inviteToken } = await request.json();
 
     // Validate required fields. When joining via invite the org already exists,

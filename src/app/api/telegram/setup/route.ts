@@ -85,17 +85,23 @@ export async function POST(request: NextRequest) {
   try {
     const webhookUrl = `${APP_URL}/api/telegram/webhook`;
 
-    // Register the webhook with Telegram
+    // Register the webhook with Telegram. When a secret is configured, register
+    // it as secret_token so Telegram signs every update with the
+    // X-Telegram-Bot-Api-Secret-Token header (validated in the webhook route).
+    const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+    const setWebhookBody: Record<string, unknown> = {
+      url: webhookUrl,
+      allowed_updates: ["message"],
+      drop_pending_updates: true, // Clear any pending updates
+    };
+    if (webhookSecret) setWebhookBody.secret_token = webhookSecret;
+
     const setWebhookRes = await fetch(
       `https://api.telegram.org/bot${botToken}/setWebhook`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: webhookUrl,
-          allowed_updates: ["message"],
-          drop_pending_updates: true, // Clear any pending updates
-        }),
+        body: JSON.stringify(setWebhookBody),
       }
     );
 

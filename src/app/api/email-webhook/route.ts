@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { callAI } from "@/lib/ai-agent";
 import { createNotification } from "@/lib/notifications";
+import { getAuthContext } from "@/lib/auth";
 
 // POST /api/email-webhook
 // Receives email replies from email providers (SendGrid, Postmark, etc.)
@@ -9,6 +10,21 @@ import { createNotification } from "@/lib/notifications";
 // Security: Only accepts replies with valid trackingId from our sent emails
 export async function POST(request: NextRequest) {
   try {
+    // Optional shared-secret gate. When EMAIL_WEBHOOK_SECRET is set, every
+    // inbound post must present it (via the x-webhook-secret header or ?secret=
+    // in the provider's configured webhook URL). Left permissive when unset so
+    // an already-wired provider integration keeps working — set the env to fully
+    // authenticate this endpoint.
+    const webhookSecret = process.env.EMAIL_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      const provided =
+        request.headers.get("x-webhook-secret") ||
+        new URL(request.url).searchParams.get("secret");
+      if (provided !== webhookSecret) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+    }
+
     const body = await request.json();
     const {
       trackingId,
@@ -55,12 +71,21 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Lead not found" }, { status: 404 });
     }
 
-    // Verify the reply is from the lead we sent to
-    const replyFrom = (from || "").toLowerCase();
-    if (replyFrom && !lead.email.toLowerCase().includes(replyFrom) && !replyFrom.includes(lead.email.toLowerCase())) {
-      // Allow if the reply is from the same domain or contains the lead's email
-      // This handles cases where leads reply from different emails
-      console.warn(`Reply from ${replyFrom} doesn't match lead email ${lead.email}`);
+    // Verify the reply genuinely came from the lead we emailed. A legitimate
+    // reply is always from the lead's own address (or another address at the
+    // same domain). This previously only logged a warning and then proceeded,
+    // which let anyone holding a valid trackingId inject a reply from an
+    // arbitrary sender — mutating the pipeline (READY_FOR_HUMAN / cancel) and
+    // burning paid AI. Now it's a hard reject.
+    const senderEmail = extractEmail(from);
+    if (!senderEmail) {
+      return NextResponse.json({ error: "Missing or invalid sender" }, { status: 400 });
+    }
+    const leadEmail = lead.email.toLowerCase();
+    const sameAddress = senderEmail === leadEmail;
+    const sameDomain = senderEmail.split("@")[1] === leadEmail.split("@")[1];
+    if (!sameAddress && !sameDomain) {
+      return NextResponse.json({ error: "Sender does not match lead" }, { status: 403 });
     }
 
     // Extract text from HTML if needed
@@ -138,8 +163,13 @@ export async function POST(request: NextRequest) {
 }
 
 // GET /api/email-webhook/analyze?replyId=xxx
-// Manually trigger analysis for a reply
+// Manually (re-)trigger analysis for a reply. Called from the authenticated
+// in-app ResponseViewer, so it requires a session and only touches replies that
+// belong to the caller's own organization (prevents cross-org reads + AI spend).
 export async function GET(request: NextRequest) {
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   const { searchParams } = new URL(request.url);
   const replyId = searchParams.get("replyId");
 
@@ -152,7 +182,7 @@ export async function GET(request: NextRequest) {
     include: { lead: true },
   });
 
-  if (!reply) {
+  if (!reply || reply.lead.organizationId !== auth.organizationId) {
     return NextResponse.json({ error: "Reply not found" }, { status: 404 });
   }
 
@@ -225,4 +255,14 @@ function stripHtml(html: string): string {
     .replace(/<[^>]*>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// Pull a bare email address out of a From value that may be
+// "Display Name <email@x.com>" or just "email@x.com". Returns null if there's
+// no plausible address.
+function extractEmail(raw: unknown): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const angle = raw.match(/<([^>]+)>/);
+  const candidate = (angle ? angle[1] : raw).trim().toLowerCase();
+  return candidate.includes("@") ? candidate : null;
 }

@@ -1,5 +1,5 @@
 import { prisma } from './prisma';
-import { encrypt, decrypt } from './encryption';
+import { signOAuthState } from './oauth-state';
 
 // Twitter OAuth 2.0 uses Client ID and Client Secret (not Consumer Key/Secret)
 // These are obtained from the Twitter Developer Portal under your app's "Keys and tokens"
@@ -23,12 +23,10 @@ export function getRedirectUri(requestOrigin?: string): string {
   return TWITTER_REDIRECT_URI;
 }
 
-export function getTwitterAuthUrl(organizationId: string, requestOrigin?: string): string {
+export function getTwitterAuthUrl(organizationId: string, userId: string, requestOrigin?: string): string {
   const redirectUri = getRedirectUri(requestOrigin);
-  const state = encrypt(JSON.stringify({
-    organizationId,
-    timestamp: Date.now(),
-  }));
+  // Signed + session-bound state — never a raw/opaque org id (see src/lib/oauth-state.ts).
+  const state = signOAuthState(organizationId, userId);
   const params = new URLSearchParams({
     client_id: TWITTER_CLIENT_ID,
     redirect_uri: redirectUri,

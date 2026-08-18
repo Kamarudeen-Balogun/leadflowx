@@ -658,7 +658,7 @@ function ApiSettings() {
       <CodeBlock title="Update settings">{`{ "senderName": "John", "senderCompany": "Acme", "emailTemplateStyle": "bold" }`}</CodeBlock>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Authentication</h2>
-      <Endpoint method="POST" path="/api/auth/onboard" auth="None" desc="Create org + user on first login" />
+      <Endpoint method="POST" path="/api/auth/onboard" auth="Supabase token" desc="Create org + user on first login" />
       <Endpoint method="POST" path="/api/auth/set-session" auth="None" desc="Set session cookie after auth" />
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Notifications</h2>

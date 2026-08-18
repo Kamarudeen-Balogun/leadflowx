@@ -1,9 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
+import { consumeResetToken } from '@/lib/verification';
 import { prisma } from '@/lib/prisma';
 
 export async function POST(request: NextRequest) {
   try {
+    // Per-IP throttle — bounds abuse of this sensitive mutation endpoint.
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitDistributed(`reset-password:${ip}`, 5, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429 },
+      );
+    }
+
     const { email, password, verificationToken } = await request.json();
 
     // Validate inputs
@@ -15,7 +27,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Password is required' }, { status: 400 });
     }
 
-    // Validate password strength
+    // Validate password strength FIRST — pure checks with no side effects, so a
+    // weak password never burns the one-time reset token below (the user can fix
+    // the password and resubmit with the same token).
     if (password.length < 8) {
       return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
     }
@@ -37,6 +51,20 @@ export async function POST(request: NextRequest) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+
+    // ── SECURITY GATE ──────────────────────────────────────────────────────────
+    // Consume the single-use reset token minted by /api/auth/verify-code AFTER the
+    // emailed 6-digit code was verified. This is the ONLY proof the caller ever
+    // received the reset code. Checked BEFORE the user lookup so the response is
+    // identical whether or not the email exists (no account-enumeration oracle),
+    // and fail-closed: no valid token → no password change, full stop.
+    const tokenOk = await consumeResetToken(normalizedEmail, verificationToken);
+    if (!tokenOk) {
+      return NextResponse.json(
+        { error: 'Your reset session has expired. Please restart the password reset.' },
+        { status: 400 },
+      );
+    }
 
     // Check if user exists
     const user = await prisma.user.findUnique({
@@ -64,20 +92,16 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // First, check if user exists in Supabase Auth
-    const { data: authUsers, error: listError } = await adminClient.auth.admin.listUsers();
-    
-    if (listError) {
-      console.error('[Reset Password] Error listing users:', listError);
-      return NextResponse.json({ error: 'Failed to verify user' }, { status: 500 });
-    }
-    
-    const authUser = authUsers.users.find(u => u.email === normalizedEmail);
-    
+    // public.users.id === auth.users.id (set at signup), so look the auth user up
+    // by id directly instead of enumerating every auth user with listUsers().
+    const { data: gotUser } = await adminClient.auth.admin.getUserById(user.id);
+    const authUser = gotUser?.user;
+
     if (!authUser) {
-      // User doesn't exist in Supabase Auth - create them
-      console.log('[Reset Password] User not found, creating...');
-      const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
+      // No auth.users partner for this app row (a rare orphan). Recreate it with
+      // the new password so the account is usable again.
+      console.log('[Reset Password] Auth user missing, recreating...');
+      const { error: createError } = await adminClient.auth.admin.createUser({
         email: normalizedEmail,
         password,
         email_confirm: true,
@@ -85,12 +109,12 @@ export async function POST(request: NextRequest) {
           name: user.name || '',
         },
       });
-      
+
       if (createError) {
         console.error('[Reset Password] Error creating user in Supabase Auth:', createError);
         return NextResponse.json({ error: 'Failed to create user account' }, { status: 500 });
       }
-      
+
       console.log('[Reset Password] User created in Supabase Auth');
     } else {
       // User exists - update their password
@@ -104,11 +128,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Invalidate all verification codes for password_reset for this email
+    // Invalidate any remaining password_reset codes/tokens for this email.
     await prisma.verificationCode.updateMany({
       where: {
         email: normalizedEmail,
-        type: 'password_reset',
+        type: { in: ['password_reset', 'password_reset_token'] },
         used: false,
       },
       data: { used: true },
@@ -116,9 +140,9 @@ export async function POST(request: NextRequest) {
 
     console.log('[Reset Password] Password updated successfully');
 
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Password updated successfully' 
+    return NextResponse.json({
+      success: true,
+      message: 'Password updated successfully'
     });
   } catch (error) {
     console.error('[Reset Password] Error:', error);

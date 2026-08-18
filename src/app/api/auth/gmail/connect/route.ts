@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
 
   // Use the request's origin to build the redirect URI dynamically
   const origin = request.headers.get('origin') || request.nextUrl.origin;
-  const authUrl = getGmailAuthUrl(auth.organizationId, origin);
+  const authUrl = getGmailAuthUrl(auth.organizationId, auth.userId, origin);
 
   return NextResponse.json({ authUrl });
 }

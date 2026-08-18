@@ -5,8 +5,14 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { generateWorkflowSequence, generateWorkflowEmail, WorkflowEmailContext } from '@/lib/ai-agent';
+import { getAuthContext } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
+  // Paid AI generation — require an authenticated session so this can't be
+  // driven anonymously to burn tokens.
+  const auth = await getAuthContext();
+  if (!auth) return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+
   try {
     const body = await request.json();
     const { mode, ...params } = body;

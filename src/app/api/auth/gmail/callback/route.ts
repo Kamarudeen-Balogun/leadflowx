@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { exchangeCodeForTokens, getRedirectUri } from '@/lib/gmail-oauth';
 import { encrypt } from '@/lib/encryption';
+import { resolveConnectState } from '@/lib/oauth-state';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get('code');
-  const organizationId = searchParams.get('state');
+  const state = searchParams.get('state');
   const error = searchParams.get('error');
 
   // Compute redirect URI from the request URL (works for both localhost and ngrok)
@@ -16,9 +17,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`/email-setup?error=${encodeURIComponent(error)}`, request.url));
   }
 
-  if (!code || !organizationId) {
+  if (!code || !state) {
     return NextResponse.redirect(new URL('/email-setup?error=missing_params', request.url));
   }
+
+  // Verify the signed state and bind it to the live session — never trust the
+  // echoed org id. This is the org the tokens are allowed to be written to.
+  const resolved = await resolveConnectState(state);
+  if (!resolved.ok) {
+    return NextResponse.redirect(new URL(`/email-setup?error=${encodeURIComponent(resolved.error)}`, request.url));
+  }
+  const organizationId = resolved.organizationId;
 
   try {
     // Exchange code for tokens

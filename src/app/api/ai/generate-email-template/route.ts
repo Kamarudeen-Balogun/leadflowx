@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAuthContext } from '@/lib/auth';
 
 // ── AI Email Template Generator API ──────────────────────────────────────────────
 // This endpoint uses the AI provider to generate email templates based on user prompts
@@ -10,6 +11,13 @@ import { prisma } from '@/lib/prisma';
 // Body: { "prompt": "Describe your email", "segment": "dormant" }
 
 export async function POST(request: NextRequest) {
+  // Paid AI call — authenticated users only (this endpoint calls out to the AI
+  // provider on every request). Fixes anonymous cost-abuse.
+  const auth = await getAuthContext();
+  if (!auth) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
     const body = await request.json();
     const { prompt, segment } = body;

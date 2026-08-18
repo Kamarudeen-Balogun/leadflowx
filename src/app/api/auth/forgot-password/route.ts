@@ -1,10 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createVerificationCode } from '@/lib/verification';
 import { sendEmail, passwordResetEmail } from '@/lib/email-service';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { prisma } from '@/lib/prisma';
 
 export async function POST(request: NextRequest) {
   try {
+    // Per-IP throttle — emails a reset code to a user-supplied address; bound
+    // the email-bomb / enumeration-probe vector across instances.
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitDistributed(`forgot-password:${ip}`, 5, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429 },
+      );
+    }
+
     const { email } = await request.json();
 
     if (!email || typeof email !== 'string') {

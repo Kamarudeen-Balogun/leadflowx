@@ -10,13 +10,16 @@ import { prisma } from './prisma';
 const CODE_EXPIRY_MINUTES = 5;
 const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
+// Reset tokens live slightly longer than the code: the user has already proven
+// possession of the emailed code, and now just needs time to type a new password.
+const RESET_TOKEN_EXPIRY_MINUTES = 10;
 
 // Check if rate limiting is disabled via environment variable
 function isRateLimitingEnabled(): boolean {
   return process.env.RATE_LIMITING_ENABLED !== 'false';
 }
 
-export type VerificationType = 'signup' | 'password_reset' | 'email_change' | 'google_signup' | 'account_deletion';
+export type VerificationType = 'signup' | 'password_reset' | 'email_change' | 'google_signup' | 'account_deletion' | 'password_reset_token';
 
 // ── Code Generation ───────────────────────────────────────────────────────────
 
@@ -175,6 +178,80 @@ export async function verifyCode(
   });
 
   return { success: true };
+}
+
+// ── Password-reset one-time token ───────────────────────────────────────────────
+// A verified password_reset *code* is spent the instant verifyCode() succeeds
+// (single-use, brute-force capped). But the 6-digit code and the password change
+// happen on two separate pages / two separate API calls. To bind them, we mint a
+// durable, high-entropy, single-use token here and require it at reset time. This
+// is the server-side proof that "the emailed code was verified" — without it the
+// reset endpoint would have to trust the client that a code was ever entered
+// (which is exactly the account-takeover hole this closes).
+//
+// Stored as a verification_codes row (type 'password_reset_token') so it survives
+// across serverless instances — an in-memory Map would be lost on the next cold
+// start / different lambda and silently fail.
+
+/**
+ * Mint a single-use password-reset token. Call ONLY after the password_reset code
+ * has been verified for this email. Returns the raw token (256-bit hex).
+ */
+export async function createResetToken(email: string): Promise<string> {
+  const crypto = require('crypto');
+  const normalizedEmail = email.toLowerCase().trim();
+  const token = crypto.randomBytes(32).toString('hex'); // 256-bit — not brute-forceable
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_MINUTES * 60 * 1000);
+
+  // Only the newest token is ever live: retire any prior unused ones.
+  await prisma.verificationCode.updateMany({
+    where: { email: normalizedEmail, type: 'password_reset_token', used: false },
+    data: { used: true },
+  });
+
+  await prisma.verificationCode.create({
+    data: {
+      email: normalizedEmail,
+      code: token,
+      type: 'password_reset_token',
+      expiresAt,
+      maxAttempts: 1,
+    },
+  });
+
+  return token;
+}
+
+/**
+ * Validate AND consume a password-reset token. Returns true exactly once for a
+ * valid, unexpired, unused token bound to `email`; every subsequent call (and any
+ * absent/tampered token) returns false. Fail-closed by construction.
+ */
+export async function consumeResetToken(email: string, token: unknown): Promise<boolean> {
+  if (!token || typeof token !== 'string' || token.length < 32) return false;
+  const normalizedEmail = email.toLowerCase().trim();
+  const now = new Date();
+
+  const row = await prisma.verificationCode.findFirst({
+    where: {
+      email: normalizedEmail,
+      type: 'password_reset_token',
+      used: false,
+      expiresAt: { gt: now },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  if (!row || row.code !== token) return false;
+
+  // Atomic one-time consumption: the used:false guard means a concurrent
+  // double-submit can only win once (the loser gets count === 0).
+  const consumed = await prisma.verificationCode.updateMany({
+    where: { id: row.id, used: false },
+    data: { used: true },
+  });
+
+  return consumed.count === 1;
 }
 
 /**

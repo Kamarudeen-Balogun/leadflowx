@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { encrypt, decrypt } from './encryption';
+import { signOAuthState } from './oauth-state';
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -29,7 +30,7 @@ export function encodeMimeWord(value: string): string {
   return `=?UTF-8?B?${base64}?=`;
 }
 
-export function getGmailAuthUrl(organizationId: string, requestOrigin?: string): string {
+export function getGmailAuthUrl(organizationId: string, userId: string, requestOrigin?: string): string {
   const redirectUri = getRedirectUri(requestOrigin);
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
@@ -38,7 +39,8 @@ export function getGmailAuthUrl(organizationId: string, requestOrigin?: string):
     scope: SCOPES,
     access_type: 'offline',
     prompt: 'consent',
-    state: organizationId,
+    // Signed + session-bound state — never a raw org id (see src/lib/oauth-state.ts).
+    state: signOAuthState(organizationId, userId),
   });
 
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;

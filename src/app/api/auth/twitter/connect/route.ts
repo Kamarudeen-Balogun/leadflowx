@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   const requestOrigin = request.headers.get("origin") || request.nextUrl.origin;
 
   // Generate Twitter OAuth URL
-  const authUrl = getTwitterAuthUrl(auth.organizationId, requestOrigin);
+  const authUrl = getTwitterAuthUrl(auth.organizationId, auth.userId, requestOrigin);
 
   return NextResponse.json({ authUrl });
 }

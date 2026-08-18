@@ -4,9 +4,11 @@ import { randomUUID } from 'crypto';
 
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { userId, name, company, email } = body;
+  // NOTE: userId/email are DERIVED FROM THE VERIFIED TOKEN below, never trusted
+  // from the body. name/company are the caller's own profile fields.
+  const { name, company, accessToken } = body;
 
-  if (!userId || !name || !company || !email) {
+  if (!name || !company || !accessToken || typeof accessToken !== 'string') {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
   }
 
@@ -26,6 +28,19 @@ export async function POST(request: NextRequest) {
     },
   });
 
+  // SECURITY: this route runs as service-role (bypasses RLS) and both creates an
+  // org+owner AND deletes a users row by email — so it MUST NOT trust a
+  // client-supplied identity. Verify the Supabase access token server-side and
+  // derive userId/email from the *verified* token only. (Mirrors set-session.)
+  // Without this, an anonymous caller could delete ANY account by email and forge
+  // an org they own. The OAuth callback already holds this token.
+  const { data: authData, error: authErr } = await adminClient.auth.getUser(accessToken);
+  if (authErr || !authData?.user?.email) {
+    return NextResponse.json({ error: 'Invalid or expired access token' }, { status: 401 });
+  }
+  const userId = authData.user.id;
+  const email = authData.user.email;
+
   // Check if user already has an organization
   const { data: existingUser } = await adminClient
     .from('users')
@@ -37,7 +52,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, organizationId: existingUser.organizationId, existing: true });
   }
 
-  // Clean up stale user record (if user was deleted from Auth but record remains)
+  // Clean up a stale record for THIS verified user's own email (an orphan left if
+  // their auth user was removed but the app row survived). Scoped to the
+  // authenticated email — never an arbitrary victim's.
   await adminClient.from('users').delete().eq('email', email);
 
   // Create organization (Supabase client doesn't auto-generate IDs or timestamps like Prisma)

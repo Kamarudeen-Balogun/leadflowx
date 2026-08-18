@@ -1,10 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createVerificationCode } from '@/lib/verification';
 import { sendEmail, confirmationEmailCode } from '@/lib/email-service';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { prisma } from '@/lib/prisma';
 
 export async function POST(request: NextRequest) {
   try {
+    // Per-IP throttle — this endpoint emails a code to a user-supplied address,
+    // so it's the classic email-bomb vector. The per-email 60s cooldown lives in
+    // createVerificationCode; this stops an attacker rotating through addresses.
+    const ip = getClientIp(request);
+    const rl = await checkRateLimitDistributed(`send-verification:${ip}`, 5, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429 },
+      );
+    }
+
     const { email } = await request.json();
 
     if (!email || typeof email !== 'string') {
