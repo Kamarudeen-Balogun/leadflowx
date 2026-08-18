@@ -80,31 +80,64 @@ export async function logAudit(entry: AuditLogEntry): Promise<void> {
 }
 
 /**
+ * Minimal subset of the Prisma client that {@link getAuditLogs} touches.
+ * Declared as an injectable dependency (defaulting to the real client) so the
+ * SEC-005 tenant-scoping guard can be unit-tested without a live database.
+ */
+type AuditLogsDb = {
+  lead: {
+    findFirst: (args: unknown) => Promise<{ id: string } | null>
+    findMany: (args: unknown) => Promise<Array<{ id: string }>>
+  }
+  leadActivity: {
+    findMany: (args: unknown) => Promise<Array<Record<string, unknown>>>
+    count: (args: unknown) => Promise<number>
+  }
+}
+
+/**
  * Get audit logs for an organization
  */
-export async function getAuditLogs(params: {
-  organizationId: string
-  leadId?: string
-  action?: AuditAction
-  limit?: number
-  offset?: number
-}) {
+export async function getAuditLogs(
+  params: {
+    organizationId: string
+    leadId?: string
+    action?: AuditAction
+    limit?: number
+    offset?: number
+  },
+  db: AuditLogsDb = prisma as unknown as AuditLogsDb,
+) {
   const { organizationId, leadId, action, limit = 50, offset = 0 } = params
 
   try {
-    // If leadId is provided, get LeadActivity records
+    // If leadId is provided, get LeadActivity records.
+    //
+    // SECURITY (SEC-005): LeadActivity has no organizationId column and Prisma
+    // bypasses RLS, so querying by a caller-supplied leadId alone let any
+    // authenticated user read another organization's lead activity (cross-tenant
+    // IDOR). Verify the lead belongs to the caller's organization first; if it
+    // does not, return an empty result rather than another tenant's data.
     if (leadId) {
+      const lead = await db.lead.findFirst({
+        where: { id: leadId, organizationId },
+        select: { id: true },
+      })
+      if (!lead) {
+        return { logs: [], total: 0, hasMore: false }
+      }
+
       const where: Record<string, unknown> = { leadId }
       if (action) where.type = action
 
-      const activities = await prisma.leadActivity.findMany({
+      const activities = await db.leadActivity.findMany({
         where,
         orderBy: { createdAt: 'desc' },
         take: limit,
         skip: offset,
       })
 
-      const total = await prisma.leadActivity.count({ where })
+      const total = await db.leadActivity.count({ where })
 
       return {
         logs: activities.map(formatActivityLog),
@@ -115,7 +148,7 @@ export async function getAuditLogs(params: {
 
     // For organization-level logs, we need to get all leads for the org first
     // Then get their activities
-    const leads = await prisma.lead.findMany({
+    const leads = await db.lead.findMany({
       where: { organizationId },
       select: { id: true },
     })
@@ -129,7 +162,7 @@ export async function getAuditLogs(params: {
     const where: Record<string, unknown> = { leadId: { in: leadIds } }
     if (action) where.type = action
 
-    const activities = await prisma.leadActivity.findMany({
+    const activities = await db.leadActivity.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -141,7 +174,7 @@ export async function getAuditLogs(params: {
       },
     })
 
-    const total = await prisma.leadActivity.count({ where })
+    const total = await db.leadActivity.count({ where })
 
     return {
       logs: activities.map(formatActivityLog),
