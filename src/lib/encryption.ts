@@ -11,17 +11,25 @@ const IS_BUILD_TIME = typeof process.env.NEXT_PHASE === 'string' && process.env.
 const IS_BROWSER = typeof window !== 'undefined';
 const IS_RUNTIME = !IS_BUILD_TIME && !IS_BROWSER;
 
-if (IS_RUNTIME && ENCRYPTION_KEY) {
-  // Validate key length for AES-256
-  if (ENCRYPTION_KEY.length < 32) {
-    throw new Error(
-      `FATAL: ENCRYPTION_KEY must be at least 32 characters (current: ${ENCRYPTION_KEY.length}). ` +
-      'Generate a secure random key with: openssl rand -hex 32'
-    );
-  }
+// At runtime the key is MANDATORY. A missing/empty/short key must HARD-FAIL —
+// never silently fall back to a predictable key, which would encrypt every
+// stored credential (OAuth tokens, IMAP/SMTP passwords) under a publicly-known
+// value that anyone with the ciphertext could reverse (SEC-010). Build and
+// browser phases skip this so `next build` and client bundles can import the
+// module without the secret; encrypt()/decrypt() are never run on real data in
+// those phases.
+if (IS_RUNTIME && (!ENCRYPTION_KEY || ENCRYPTION_KEY.length < 32)) {
+  throw new Error(
+    'FATAL: ENCRYPTION_KEY must be set to at least 32 characters' +
+      (ENCRYPTION_KEY ? ` (current: ${ENCRYPTION_KEY.length})` : ' (currently unset)') +
+      '. Generate a secure random key with: openssl rand -hex 32',
+  );
 }
 
 const IV_LENGTH = 16;
+// Guaranteed a real key at runtime by the guard above. The Buffer.alloc(32)
+// branch is reachable ONLY during build/browser (IS_RUNTIME === false), where
+// it can never touch real data — at runtime a missing key throws before here.
 const KEY_BUFFER = ENCRYPTION_KEY ? Buffer.from(ENCRYPTION_KEY.slice(0, 32)) : Buffer.alloc(32);
 
 export function encrypt(text: string): string {

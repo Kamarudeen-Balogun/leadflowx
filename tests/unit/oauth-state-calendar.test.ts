@@ -21,6 +21,9 @@ import assert from "node:assert/strict";
 // signOAuthState reads API_SECRET, so both are set before the dynamic import.
 process.env.DATABASE_URL ||= "postgresql://user:pass@localhost:5432/testdb";
 process.env.API_SECRET ||= "test-oauth-state-secret-key-1234567890";
+// encryption.ts (pulled in transitively via google-calendar.ts) now hard-fails
+// at module load without a valid key (SEC-010), so set a dummy 32+ char key.
+process.env.ENCRYPTION_KEY ||= "test-encryption-key-0123456789abcdef";
 
 let getCalendarAuthUrl: (o: string, u: string, origin?: string) => string;
 let signOAuthState: (o: string, u: string) => string;
