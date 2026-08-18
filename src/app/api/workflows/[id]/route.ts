@@ -50,7 +50,7 @@ export async function PUT(
 
   const { id } = await params;
   const body = await request.json();
-  const { name, description, triggerType, triggerConfig, steps, isActive } = body;
+  const { name, description, triggerType, triggerConfig, steps, isActive, leadFilter, leadFilterType } = body;
 
   // Check if workflow exists and belongs to organization
   const existing = await prisma.workflow.findFirst({
@@ -70,6 +70,8 @@ export async function PUT(
       triggerType: triggerType ?? existing.triggerType,
       triggerConfig: triggerConfig !== undefined ? JSON.stringify(triggerConfig) : existing.triggerConfig,
       isActive: isActive ?? existing.isActive,
+      leadFilter: leadFilter !== undefined ? JSON.stringify(leadFilter) : existing.leadFilter,
+      leadFilterType: leadFilterType ?? existing.leadFilterType,
     },
     include: {
       steps: {

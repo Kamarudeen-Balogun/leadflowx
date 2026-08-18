@@ -8,7 +8,7 @@ import { Toast } from "./Toast";
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 export type TriggerType = 'new_lead' | 'status_change' | 'time_based' | 'manual' | 'tag_added';
-export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request' | 'search_twitter' | 'send_twitter_dm' | 'follow_twitter' | 'like_twitter';
+export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request' | 'search_twitter' | 'send_twitter' | 'send_twitter_dm' | 'follow_twitter' | 'like_twitter';
 
 export interface WorkflowStep {
   id: string;
@@ -72,6 +72,7 @@ const ACTION_TYPES: { type: ActionType; label: string; icon: string; description
   { type: 'notify', label: 'Notify', icon: 'notifications', description: 'Create a notification' },
   { type: 'web_request', label: 'Web Request', icon: 'api', description: 'Make an HTTP request' },
   { type: 'search_twitter', label: 'Search Twitter', icon: 'search', description: 'Search for leads on Twitter' },
+  { type: 'send_twitter', label: 'Post Tweet', icon: 'campaign', description: 'Post a tweet from your account' },
   { type: 'send_twitter_dm', label: 'Send Twitter DM', icon: 'chat', description: 'Send a direct message on Twitter' },
   { type: 'follow_twitter', label: 'Follow on Twitter', icon: 'person_add', description: 'Follow a user on Twitter' },
   { type: 'like_twitter', label: 'Like Tweet', icon: 'favorite', description: 'Like a tweet on Twitter' },
@@ -139,6 +140,8 @@ export function WorkflowBuilder({
   const [twitterMaxResults, setTwitterMaxResults] = useState(10);
   const [twitterUsername, setTwitterUsername] = useState('');
   const [twitterMessage, setTwitterMessage] = useState('');
+  const [twitterTweetText, setTwitterTweetText] = useState('');
+  const [twitterTweetId, setTwitterTweetId] = useState('');
 
   // Fetch templates from API
   const fetchTemplates = useCallback(async (category?: string) => {
@@ -303,29 +306,43 @@ export function WorkflowBuilder({
     setTwitterMaxResults(step.actionConfig?.maxResults || 10);
     setTwitterUsername(step.actionConfig?.username || '');
     setTwitterMessage(step.actionConfig?.message || '');
+    setTwitterTweetText(step.actionConfig?.tweetText || '');
+    setTwitterTweetId(step.actionConfig?.tweetId || '');
     setShowTwitterModal(true);
   };
 
   const handleTwitterModalSave = () => {
-    if (selectedTwitterStep) {
-      const updatedStep = {
-        ...selectedTwitterStep,
-        actionConfig: {
-          query: twitterQuery,
-          maxResults: twitterMaxResults,
-          username: twitterUsername,
-          message: twitterMessage,
-        },
-      };
-      handleUpdateStep(selectedTwitterStep.id, updatedStep);
-      setShowTwitterModal(false);
-      setSelectedTwitterStep(null);
-      showToast('Twitter action updated', 'check_circle', 'success');
+    if (!selectedTwitterStep) return;
+
+    // Persist only the keys the workflow engine reads for each action type, so
+    // stored configs stay clean and match the server-side handlers exactly.
+    let actionConfig: any = {};
+    switch (selectedTwitterStep.actionType) {
+      case 'search_twitter':
+        actionConfig = { query: twitterQuery, maxResults: twitterMaxResults };
+        break;
+      case 'send_twitter':
+        actionConfig = { tweetText: twitterTweetText };
+        break;
+      case 'send_twitter_dm':
+        actionConfig = { username: twitterUsername, message: twitterMessage };
+        break;
+      case 'follow_twitter':
+        actionConfig = { username: twitterUsername };
+        break;
+      case 'like_twitter':
+        actionConfig = { tweetId: twitterTweetId };
+        break;
     }
+
+    handleUpdateStep(selectedTwitterStep.id, { actionConfig });
+    setShowTwitterModal(false);
+    setSelectedTwitterStep(null);
+    showToast('Twitter action updated', 'check_circle', 'success');
   };
 
   const isTwitterAction = (actionType: ActionType) => {
-    return ['search_twitter', 'send_twitter_dm', 'follow_twitter', 'like_twitter'].includes(actionType);
+    return ['search_twitter', 'send_twitter', 'send_twitter_dm', 'follow_twitter', 'like_twitter'].includes(actionType);
   };
 
   return (
@@ -766,6 +783,25 @@ export function WorkflowBuilder({
                 </div>
               )}
 
+              {selectedTwitterStep?.actionType === 'send_twitter' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Tweet Text</label>
+                    <textarea
+                      value={twitterTweetText}
+                      onChange={(e) => setTwitterTweetText(e.target.value)}
+                      placeholder="Excited to share... {{lead.name}}"
+                      rows={4}
+                      maxLength={280}
+                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50 resize-none"
+                    />
+                    <p className="text-xs text-text-secondary mt-1">
+                      {twitterTweetText.length}/280 · Use variables like {'{{lead.name}}'} or {'{{lead.company}}'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {selectedTwitterStep?.actionType === 'send_twitter_dm' && (
                 <div className="space-y-3">
                   <div>
@@ -777,6 +813,9 @@ export function WorkflowBuilder({
                       placeholder="@username"
                       className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
                     />
+                    <p className="text-xs text-text-secondary mt-1">
+                      Leave blank to message the lead&apos;s own Twitter handle.
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs text-text-secondary font-medium mb-1.5">Message</label>
@@ -791,11 +830,34 @@ export function WorkflowBuilder({
                 </div>
               )}
 
-              {(selectedTwitterStep?.actionType === 'follow_twitter' || selectedTwitterStep?.actionType === 'like_twitter') && (
-                <div className="p-4 rounded-lg bg-[#1DA1F2]/5 border border-[#1DA1F2]/20">
-                  <p className="text-xs text-text-secondary">
-                    This action will {selectedTwitterStep.actionType === 'follow_twitter' ? 'follow a Twitter user' : 'like a tweet'}.
-                    {selectedTwitterStep.actionType === 'follow_twitter' ? ' Enter the username above.' : ' Configure the tweet ID in the search query.'}
+              {selectedTwitterStep?.actionType === 'follow_twitter' && (
+                <div>
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Twitter Username</label>
+                  <input
+                    type="text"
+                    value={twitterUsername}
+                    onChange={(e) => setTwitterUsername(e.target.value)}
+                    placeholder="@username"
+                    className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
+                  />
+                  <p className="text-xs text-text-secondary mt-1">
+                    Leave blank to follow the lead&apos;s own Twitter handle.
+                  </p>
+                </div>
+              )}
+
+              {selectedTwitterStep?.actionType === 'like_twitter' && (
+                <div>
+                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Tweet ID</label>
+                  <input
+                    type="text"
+                    value={twitterTweetId}
+                    onChange={(e) => setTwitterTweetId(e.target.value)}
+                    placeholder="1234567890123456789"
+                    className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
+                  />
+                  <p className="text-xs text-text-secondary mt-1">
+                    The numeric ID of the tweet to like. Supports variables like {'{{lead.lastTweetId}}'}.
                   </p>
                 </div>
               )}

@@ -5,8 +5,9 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toast } from "@/components/ui/Toast";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
-import { WorkflowBuilder } from "@/components/ui/WorkflowBuilder";
+import { WorkflowBuilder, type Workflow as BuilderWorkflow } from "@/components/ui/WorkflowBuilder";
 import { WorkflowMonitor } from "@/components/ui/WorkflowMonitor";
+import { TwitterAutomation } from "@/components/ui/TwitterAutomation";
 import { useCachedFetch } from "@/hooks/useCachedFetch";
 import { CLIENT_CACHE_KEYS } from "@/lib/client-cache";
 
@@ -60,6 +61,11 @@ const actionTypeLabels: Record<string, string> = {
   add_tag: "Add Tag",
   notify: "Notify",
   web_request: "Web Request",
+  search_twitter: "Search Twitter",
+  send_twitter: "Post Tweet",
+  send_twitter_dm: "Send Twitter DM",
+  follow_twitter: "Follow on Twitter",
+  like_twitter: "Like Tweet",
 };
 
 const actionTypeIcons: Record<string, string> = {
@@ -70,6 +76,11 @@ const actionTypeIcons: Record<string, string> = {
   add_tag: "label",
   notify: "notifications",
   web_request: "api",
+  search_twitter: "search",
+  send_twitter: "campaign",
+  send_twitter_dm: "chat",
+  follow_twitter: "person_add",
+  like_twitter: "favorite",
 };
 
 export default function WorkflowsPage() {
@@ -92,6 +103,9 @@ export default function WorkflowsPage() {
   );
   const workflows = data?.workflows ?? [];
   const templates = data?.templates ?? [];
+  // Which section of the Workflows area is showing: the workflow list/builder,
+  // or the Twitter automation hub (import followers, capture from search, DM).
+  const [activeTab, setActiveTab] = useState<"workflows" | "twitter">("workflows");
   const [showTemplates, setShowTemplates] = useState(false);
   const [showBuilder, setShowBuilder] = useState(false);
   const [selectedWorkflow, setSelectedWorkflow] = useState<Workflow | null>(null);
@@ -102,6 +116,9 @@ export default function WorkflowsPage() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null);
   const [creatingFromTemplate, setCreatingFromTemplate] = useState(false);
+  // The workflow object handed to the builder — an empty shell for "create",
+  // or an existing workflow (steps parsed from JSON) for "edit".
+  const [builderInitial, setBuilderInitial] = useState<BuilderWorkflow | null>(null);
 
   // Read ?category= once on mount (reading window.location avoids wrapping the
   // whole page in a Suspense boundary just for useSearchParams).
@@ -198,6 +215,84 @@ export default function WorkflowsPage() {
     }
   };
 
+  // Safely parse a JSON string column into an object for the builder.
+  const safeParse = (s?: string | null): any => {
+    try {
+      return s ? JSON.parse(s) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const openBuilderForCreate = () => {
+    setBuilderInitial({
+      name: "",
+      description: "",
+      triggerType: "new_lead",
+      isActive: false,
+      leadFilter: { sources: [], statuses: [], industries: [], companySizes: [], tags: [], minIntentScore: 0 },
+      leadFilterType: "any",
+      steps: [],
+    });
+    setShowBuilder(true);
+  };
+
+  const openBuilderForEdit = (w: Workflow) => {
+    setBuilderInitial({
+      id: w.id,
+      name: w.name,
+      description: w.description || "",
+      triggerType: w.triggerType as BuilderWorkflow["triggerType"],
+      triggerConfig: safeParse(w.triggerConfig) || {},
+      isActive: w.isActive,
+      leadFilter: (w as any).leadFilter || { sources: [], statuses: [], industries: [], companySizes: [], tags: [], minIntentScore: 0 },
+      leadFilterType: ((w as any).leadFilterType as BuilderWorkflow["leadFilterType"]) || "any",
+      steps: w.steps.map((s) => ({
+        id: s.id,
+        stepOrder: s.stepOrder,
+        actionType: s.actionType as BuilderWorkflow["steps"][number]["actionType"],
+        name: s.name,
+        description: s.description,
+        actionConfig: safeParse(s.actionConfig) || {},
+        conditionType: s.conditionType as BuilderWorkflow["steps"][number]["conditionType"],
+      })),
+    });
+    setSelectedWorkflow(null);
+    setShowBuilder(true);
+  };
+
+  const handleSaveWorkflow = async (wf: BuilderWorkflow) => {
+    const isEdit = !!wf.id;
+    try {
+      const res = await fetch(isEdit ? `/api/workflows/${wf.id}` : "/api/workflows", {
+        method: isEdit ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: wf.name,
+          description: wf.description,
+          triggerType: wf.triggerType,
+          triggerConfig: wf.triggerConfig,
+          leadFilter: wf.leadFilter,
+          leadFilterType: wf.leadFilterType,
+          steps: wf.steps,
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to save");
+
+      setShowBuilder(false);
+      setBuilderInitial(null);
+      refreshData();
+      setToast({
+        message: isEdit ? "Workflow updated" : "Workflow created",
+        icon: "check_circle",
+        variant: "success",
+      });
+    } catch (err) {
+      setToast({ message: "Failed to save workflow", icon: "error", variant: "ai" });
+    }
+  };
+
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto flex items-center justify-center min-h-[50vh]">
@@ -214,20 +309,60 @@ export default function WorkflowsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4 sm:mb-6">
         <div>
           <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">Workflows</h1>
-          <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Automate your lead nurturing with custom workflows</p>
+          <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">
+            {activeTab === "workflows"
+              ? "Automate your lead nurturing with custom workflows"
+              : "Capture and reach leads on X / Twitter"}
+          </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setShowBuilder(true)}>
-            <span className="material-symbols-outlined text-sm">build</span>
-            <span className="hidden sm:inline">Builder</span>
-          </Button>
-          <Button size="sm" onClick={() => setShowTemplates(true)}>
-            <span className="material-symbols-outlined text-sm">add</span>
-            <span className="hidden sm:inline">New Workflow</span>
-          </Button>
-        </div>
+        {activeTab === "workflows" && (
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={openBuilderForCreate}>
+              <span className="material-symbols-outlined text-sm">build</span>
+              <span className="hidden sm:inline">Builder</span>
+            </Button>
+            <Button size="sm" onClick={() => setShowTemplates(true)}>
+              <span className="material-symbols-outlined text-sm">add</span>
+              <span className="hidden sm:inline">New Workflow</span>
+            </Button>
+          </div>
+        )}
       </div>
 
+      {/* Section tabs */}
+      <div className="flex items-center gap-1 mb-4 sm:mb-6 border-b border-border-subtle">
+        <button
+          onClick={() => setActiveTab("workflows")}
+          className={`relative px-3 sm:px-4 py-2.5 text-sm font-medium transition-colors -mb-px ${
+            activeTab === "workflows"
+              ? "text-text-primary border-b-2 border-secondary"
+              : "text-text-secondary hover:text-text-primary border-b-2 border-transparent"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-base">account_tree</span>
+            Workflows
+          </span>
+        </button>
+        <button
+          onClick={() => setActiveTab("twitter")}
+          className={`relative px-3 sm:px-4 py-2.5 text-sm font-medium transition-colors -mb-px ${
+            activeTab === "twitter"
+              ? "text-text-primary border-b-2 border-secondary"
+              : "text-text-secondary hover:text-text-primary border-b-2 border-transparent"
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-base">public</span>
+            Twitter Automation
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "twitter" ? (
+        <TwitterAutomation />
+      ) : (
+      <>
       {/* Stats */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-8">
         <GlassCard className="flex flex-col sm:flex-row items-center sm:items-center gap-1 sm:gap-4 p-3 sm:p-5">
@@ -372,6 +507,10 @@ export default function WorkflowsPage() {
                 </span>
                 {selectedWorkflow.isActive ? "Deactivate" : "Activate"}
               </Button>
+              <Button variant="secondary" onClick={() => openBuilderForEdit(selectedWorkflow)}>
+                <span className="material-symbols-outlined text-base">edit</span>
+                Edit
+              </Button>
               <Button variant="secondary" onClick={() => handleDeleteClick(selectedWorkflow)} className="!bg-red-500/10 !text-red-400 hover:!bg-red-500/20">
                 <span className="material-symbols-outlined text-base">delete</span>
                 Delete
@@ -489,36 +628,18 @@ export default function WorkflowsPage() {
       />
 
       {/* Workflow Builder Modal */}
-      {showBuilder && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowBuilder(false)}>
+      {showBuilder && builderInitial && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => { setShowBuilder(false); setBuilderInitial(null); }}>
           <GlassCard className="w-full max-w-4xl max-h-[90vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
             <WorkflowBuilder
-              workflow={{
-                name: '',
-                description: '',
-                triggerType: 'new_lead',
-                isActive: false,
-                leadFilter: {
-                  sources: [],
-                  statuses: [],
-                  industries: [],
-                  companySizes: [],
-                  tags: [],
-                  minIntentScore: 0,
-                },
-                leadFilterType: 'any',
-                steps: [],
-              }}
-              onSave={(workflow) => {
-                // Save workflow
-                console.log('Saving workflow:', workflow);
-                setShowBuilder(false);
-                refreshData();
-              }}
-              onCancel={() => setShowBuilder(false)}
+              workflow={builderInitial}
+              onSave={handleSaveWorkflow}
+              onCancel={() => { setShowBuilder(false); setBuilderInitial(null); }}
             />
           </GlassCard>
         </div>
+      )}
+      </>
       )}
     </div>
   );

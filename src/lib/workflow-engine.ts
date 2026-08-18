@@ -11,7 +11,7 @@ import { safeFetch } from './safe-fetch';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export type TriggerType = 'new_lead' | 'status_change' | 'time_based' | 'manual' | 'tag_added';
-export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request' | 'send_twitter' | 'follow_twitter' | 'like_twitter' | 'search_twitter';
+export type ActionType = 'send_email' | 'update_status' | 'wait' | 'condition' | 'add_tag' | 'notify' | 'web_request' | 'send_twitter' | 'send_twitter_dm' | 'follow_twitter' | 'like_twitter' | 'search_twitter';
 export type ExecutionStatus = 'running' | 'completed' | 'failed' | 'paused' | 'waiting';
 
 export interface WorkflowContext {
@@ -66,6 +66,7 @@ export interface ActionConfig {
   tweetId?: string;
   query?: string;
   maxResults?: number;
+  message?: string;
 }
 
 // ── Rate Limiting ─────────────────────────────────────────────────────────────
@@ -644,6 +645,8 @@ async function executeAction(
       return await actionWebRequest(config, context);
     case 'send_twitter':
       return await actionSendTwitter(config, context);
+    case 'send_twitter_dm':
+      return await actionSendTwitterDM(config, context);
     case 'follow_twitter':
       return await actionFollowTwitter(config, context);
     case 'like_twitter':
@@ -2833,11 +2836,100 @@ async function actionSendTwitter(config: ActionConfig, context: WorkflowContext)
   return { success: true, tweetId: result.id, text: tweetText };
 }
 
+async function actionSendTwitterDM(config: ActionConfig, context: WorkflowContext): Promise<any> {
+  const { prisma } = await import('./prisma');
+  const { decrypt } = await import('./encryption');
+
+  // Get Twitter account for organization
+  const twitterAccount = await prisma.socialAccount.findFirst({
+    where: {
+      platform: 'twitter',
+      organizationId: context.organizationId,
+      isActive: true,
+    },
+  });
+
+  if (!twitterAccount) {
+    throw new Error('Twitter account not connected or inactive');
+  }
+
+  // Decrypt access token
+  const accessToken = decrypt(twitterAccount.accessToken);
+
+  // Resolve the recipient handle from config or the lead's Twitter field
+  let targetUsername = replaceVariables(config.username || '', context);
+  if (!targetUsername) {
+    targetUsername = (context.lead?.twitter || '')
+      .replace(/^https?:\/\/(www\.)?twitter\.com\//, '')
+      .replace(/^@/, '');
+  }
+
+  if (!targetUsername) {
+    throw new Error('No Twitter username specified');
+  }
+
+  // Look up the recipient's numeric user id
+  const userResponse = await fetch(`https://api.twitter.com/2/users/by/username/${targetUsername}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+
+  if (!userResponse.ok) {
+    throw new Error(`Failed to get user ID: ${userResponse.statusText}`);
+  }
+
+  const userData = await userResponse.json();
+  const recipientId = userData.data?.id;
+
+  if (!recipientId) {
+    throw new Error(`Twitter user @${targetUsername} not found`);
+  }
+
+  // Replace variables in the message body
+  const message = replaceVariables(config.message || '', context);
+
+  if (!message) {
+    throw new Error('No message specified');
+  }
+
+  // Create a DM conversation and send the message (Twitter API v2)
+  const dmResponse = await fetch('https://api.twitter.com/2/dm_conversations', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      conversation_type: 'New',
+      participant_ids: [twitterAccount.platformAccountId, recipientId],
+      message: { text: message },
+    }),
+  });
+
+  if (!dmResponse.ok) {
+    const error = await dmResponse.json().catch(() => ({} as any));
+    throw new Error(`Failed to send DM: ${error.errors?.[0]?.message || dmResponse.statusText}`);
+  }
+
+  const dmData = await dmResponse.json();
+
+  // Create activity
+  await prisma.leadActivity.create({
+    data: {
+      leadId: context.leadId,
+      type: 'twitter_dm_sent',
+      title: `Direct message sent to @${targetUsername}`,
+      data: JSON.stringify({ username: targetUsername, message, conversationId: dmData.data?.id }),
+    },
+  });
+
+  return { success: true, username: targetUsername, conversationId: dmData.data?.id };
+}
+
 async function actionFollowTwitter(config: ActionConfig, context: WorkflowContext): Promise<any> {
   const { prisma } = await import('./prisma');
   const { decrypt } = await import('./encryption');
   const { followUser } = await import('./twitter-oauth');
-  
+
   // Get Twitter account for organization
   const twitterAccount = await prisma.socialAccount.findFirst({
     where: {

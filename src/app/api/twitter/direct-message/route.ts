@@ -34,13 +34,33 @@ export async function POST(request: NextRequest) {
 
     // Get request body
     const body = await request.json();
-    const { userId, message, leadId } = body;
+    const { userId, username, message, leadId } = body;
 
-    if (!userId || !message) {
+    if (!message || (!userId && !username)) {
       return NextResponse.json(
-        { error: "userId and message are required" },
+        { error: "message and a recipient (userId or username) are required" },
         { status: 400 }
       );
+    }
+
+    // Resolve the recipient's numeric user id. Callers may pass a raw id
+    // (e.g. from an imported lead) or a @handle typed in the UI.
+    let recipientId: string | undefined = userId;
+    if (!recipientId && username) {
+      const handle = String(username)
+        .replace(/^https?:\/\/(www\.)?twitter\.com\//, "")
+        .replace(/^@/, "");
+      const userResponse = await fetch(`https://api.twitter.com/2/users/by/username/${handle}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (!userResponse.ok) {
+        return NextResponse.json({ error: `Failed to look up @${handle}` }, { status: 502 });
+      }
+      const userData = await userResponse.json();
+      recipientId = userData.data?.id;
+      if (!recipientId) {
+        return NextResponse.json({ error: `Twitter user @${handle} not found` }, { status: 404 });
+      }
     }
 
     // Create a DM conversation and send message
@@ -53,7 +73,7 @@ export async function POST(request: NextRequest) {
       },
       body: JSON.stringify({
         conversation_type: "New",
-        participant_ids: [twitterAccount.platformAccountId, userId],
+        participant_ids: [twitterAccount.platformAccountId, recipientId],
         message: {
           text: message,
         },
@@ -67,16 +87,24 @@ export async function POST(request: NextRequest) {
 
     const conversationData = await conversationResponse.json();
 
-    // Create activity for the lead
+    // Create activity for the lead — but only if the lead belongs to the
+    // caller's organization. Without this scope, an authenticated user could
+    // write a fabricated activity row onto any org's lead by passing its id.
     if (leadId) {
-      await prisma.leadActivity.create({
-        data: {
-          leadId,
-          type: 'twitter_dm_sent',
-          title: `Direct message sent to Twitter user`,
-          data: JSON.stringify({ userId, message }),
-        },
+      const ownLead = await prisma.lead.findFirst({
+        where: { id: leadId, organizationId: auth.organizationId },
+        select: { id: true },
       });
+      if (ownLead) {
+        await prisma.leadActivity.create({
+          data: {
+            leadId: ownLead.id,
+            type: 'twitter_dm_sent',
+            title: `Direct message sent to Twitter user`,
+            data: JSON.stringify({ userId: recipientId, message }),
+          },
+        });
+      }
     }
 
     return NextResponse.json({
