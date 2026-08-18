@@ -4,8 +4,8 @@ import { encrypt } from '@/lib/encryption';
 import {
   exchangeCodeForCalendarTokens,
   getCalendarRedirectUri,
-  decodeCalendarState,
 } from '@/lib/google-calendar';
+import { resolveConnectState } from '@/lib/oauth-state';
 
 // GET /api/auth/calendar/callback — Google redirects here with ?code&state.
 // Exchanges the code, then upserts a CalendarAccount for the host (one row per
@@ -27,30 +27,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL(`${DEST}?calendar_error=missing_params`, request.url));
   }
 
-  const decoded = decodeCalendarState(state);
-  if (!decoded) {
-    return NextResponse.redirect(new URL(`${DEST}?calendar_error=bad_state`, request.url));
+  // Verify the signed state and bind it to the live session — never trust the
+  // org/user echoed back by Google. This closes the OAuth login-CSRF where a
+  // victim who completes consent would have their calendar linked into the
+  // attacker's workspace (SEC-002).
+  const resolved = await resolveConnectState(state);
+  if (!resolved.ok) {
+    return NextResponse.redirect(new URL(`${DEST}?calendar_error=${encodeURIComponent(resolved.error)}`, request.url));
   }
+  const { organizationId, userId } = resolved;
 
   try {
     const tokens = await exchangeCodeForCalendarTokens(code, redirectUri);
 
-    // Verify the host still belongs to the org in the state (defense in depth —
-    // state is echoed by Google, so re-check it maps to a real membership).
-    const user = await prisma.user.findFirst({
-      where: { id: decoded.userId, organizationId: decoded.organizationId },
-      select: { id: true },
-    });
-    if (!user) {
-      return NextResponse.redirect(new URL(`${DEST}?calendar_error=unknown_user`, request.url));
-    }
-
     await prisma.calendarAccount.upsert({
-      where: { userId_provider: { userId: decoded.userId, provider: 'google' } },
+      where: { userId_provider: { userId, provider: 'google' } },
       create: {
         provider: 'google',
-        organizationId: decoded.organizationId,
-        userId: decoded.userId,
+        organizationId,
+        userId,
         email: tokens.email || '',
         externalId: 'primary',
         oauthToken: encrypt(tokens.access_token),
@@ -59,7 +54,7 @@ export async function GET(request: NextRequest) {
         isActive: true,
       },
       update: {
-        organizationId: decoded.organizationId,
+        organizationId,
         email: tokens.email || '',
         oauthToken: encrypt(tokens.access_token),
         // Google only returns a refresh_token on first consent; keep the old one

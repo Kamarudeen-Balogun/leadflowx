@@ -1,5 +1,6 @@
 import { prisma } from './prisma';
 import { encrypt, decrypt } from './encryption';
+import { signOAuthState } from './oauth-state';
 
 /**
  * Google Calendar integration (Phase 4) — push + busy-block.
@@ -34,25 +35,13 @@ export function getCalendarRedirectUri(requestOrigin?: string): string {
   return DEFAULT_REDIRECT_URI;
 }
 
-// State carries BOTH the org and the host user so the callback can attribute the
-// connected calendar to the right person. base64url so it survives the redirect
-// untouched; it's not a secret (Google echoes it back) but we still validate
-// shape on the way in.
-export function encodeCalendarState(organizationId: string, userId: string): string {
-  return Buffer.from(JSON.stringify({ o: organizationId, u: userId }), 'utf-8').toString('base64url');
-}
-
-export function decodeCalendarState(state: string): { organizationId: string; userId: string } | null {
-  try {
-    const parsed = JSON.parse(Buffer.from(state, 'base64url').toString('utf-8'));
-    if (parsed && typeof parsed.o === 'string' && typeof parsed.u === 'string') {
-      return { organizationId: parsed.o, userId: parsed.u };
-    }
-  } catch {
-    /* fall through */
-  }
-  return null;
-}
+// State is a signed, session-bound token minted by `signOAuthState` (shared with
+// the gmail/linkedin/twitter connect flows). Google echoes `state` back to our
+// callback verbatim, so it must NEVER be trusted as a plaintext org/user id — an
+// unsigned state let an attacker complete consent in a victim's browser and bind
+// the victim's calendar into the attacker's workspace (OAuth login-CSRF, SEC-002).
+// The callback verifies the signature and re-binds to the live session via
+// `resolveConnectState`.
 
 export function getCalendarAuthUrl(organizationId: string, userId: string, requestOrigin?: string): string {
   const params = new URLSearchParams({
@@ -62,7 +51,7 @@ export function getCalendarAuthUrl(organizationId: string, userId: string, reque
     scope: SCOPES,
     access_type: 'offline',
     prompt: 'consent', // force a refresh_token every time
-    state: encodeCalendarState(organizationId, userId),
+    state: signOAuthState(organizationId, userId),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 }
