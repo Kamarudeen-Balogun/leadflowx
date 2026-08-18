@@ -11,6 +11,7 @@ import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
 import { LifecycleEmailManager } from "@/components/settings/LifecycleEmailManager";
+import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { WorkspaceSwitcherInline } from "@/components/layout/WorkspaceSwitcherInline";
 
 // Settings tabs. 'lifecycle' (System Emails) is admin-only.
@@ -1576,6 +1577,11 @@ function SettingsContent() {
             </Button>
           </div>
         </GlassCard>
+      </div>
+
+      {/* Danger Zone — request account deletion (admin-reviewed) */}
+      <div className="mt-4">
+        <DeleteAccountCard />
       </div>
 
       {/* Contact Support Modal */}

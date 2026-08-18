@@ -108,6 +108,33 @@ export function emailChangedEmail(newEmail: string, code: string): Omit<EmailOpt
   return { subject: 'Confirm email change - LeadFlowX', html: getEmailWrapper(content, 'Confirm Email Change'), text: `Your email change confirmation code is: ${code}. This code expires in 5 minutes.` };
 }
 
+// ── Account Deletion ────────────────────────────────────────────────────────────
+// Deletion is a two-step, admin-reviewed flow. deleteAccountEmail carries the
+// verification code the user enters to *submit* the request; accountDeletedEmail
+// confirms the account was purged once an admin approves; deletionRejectedEmail
+// tells the user their request was declined (nothing was deleted).
+
+export function deleteAccountEmail(code: string, name?: string): Omit<EmailOptions, 'to'> {
+  const content = `<tr><td><h1 style="font-size: 24px; font-weight: 700; margin: 0 0 8px; text-align: center;">Confirm Account Deletion</h1><p style="font-size: 14px; color: #94A3B8; text-align: center; margin: 0 0 24px;">${name ? `Hi ${name},` : 'Hello,'} enter this code to submit your account deletion request for review.</p><table width="100%" cellpadding="0" cellspacing="0"><tr><td style="${codeBoxStyles}"><p style="font-size: 12px; color: #94A3B8; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 1px;">Deletion Code</p><p style="font-size: 36px; font-weight: 700; letter-spacing: 8px; margin: 0; color: #3B82F6;">${code}</p></td></tr></table><p style="font-size: 13px; color: #64748B; text-align: center; margin: 24px 0 0;">This code expires in <strong style="color: #F8FAFC;">5 minutes</strong>. Your data is <strong style="color: #F8FAFC;">not</strong> deleted yet — the request is reviewed first.<br />If you didn't request this, ignore this email and consider changing your password.</p></td></tr>`;
+  return { subject: 'Confirm your account deletion - LeadFlowX', html: getEmailWrapper(content, 'Confirm Account Deletion'), text: `Your LeadFlowX account deletion code is: ${code}. It expires in 5 minutes. Your data is not deleted yet. If you didn't request this, ignore this email.` };
+}
+
+export function accountDeletedEmail(name?: string): Omit<EmailOptions, 'to'> {
+  const content = `<tr><td><h1 style="font-size: 24px; font-weight: 700; margin: 0 0 8px; text-align: center;">Your Account Has Been Deleted</h1><p style="font-size: 14px; color: #94A3B8; text-align: center; margin: 0 0 24px;">${name ? `Hi ${name},` : 'Hello,'} your LeadFlowX account and all of its data have been permanently deleted, as you requested.</p><table width="100%" cellpadding="0" cellspacing="0" style="background: rgba(30, 41, 59, 0.5); border-radius: 12px; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.1);"><tr><td style="padding: 20px;"><p style="font-size: 13px; color: #CBD5E1; margin: 0; line-height: 1.6;">This includes your profile, workspace, leads, campaigns, and all associated records. This action is permanent and cannot be undone.</p></td></tr></table><p style="font-size: 13px; color: #64748B; text-align: center; margin: 0;">You're always welcome back — you can create a new account any time.<br />If you didn't request this, please reply to this email right away.<br /><br />Best regards,<br /><strong style="color: #F8FAFC;">Kamaruden</strong></p></td></tr>`;
+  return { subject: 'Your LeadFlowX account has been deleted', html: getEmailWrapper(content, 'Account Deleted'), text: `${name ? `Hi ${name},` : 'Hello,'} your LeadFlowX account and all of its data have been permanently deleted, as you requested. This is permanent and cannot be undone. If you didn't request this, reply to this email right away.`, useContactEmail: true };
+}
+
+export function deletionRejectedEmail(name?: string, note?: string): Omit<EmailOptions, 'to'> {
+  // `note` is admin-authored free text interpolated into HTML — the caller must
+  // escape it (mirror feedbackReplyEmail's route-side sanitizeString) before
+  // passing it here.
+  const noteBlock = note && note.trim()
+    ? `<table width="100%" cellpadding="0" cellspacing="0" style="background: rgba(59, 130, 246, 0.1); border-radius: 12px; margin-bottom: 24px;"><tr><td style="padding: 20px;"><p style="font-size: 12px; color: #94A3B8; margin: 0 0 8px; text-transform: uppercase; letter-spacing: 1px;">Note from our team</p><p style="font-size: 14px; color: #CBD5E1; margin: 0; line-height: 1.6;">${note}</p></td></tr></table>`
+    : '';
+  const content = `<tr><td><h1 style="font-size: 24px; font-weight: 700; margin: 0 0 8px; text-align: center;">Deletion Request Declined</h1><p style="font-size: 14px; color: #94A3B8; text-align: center; margin: 0 0 24px;">${name ? `Hi ${name},` : 'Hello,'} we reviewed your account deletion request and it was not approved. Your account and data are unchanged.</p>${noteBlock}<p style="font-size: 13px; color: #64748B; text-align: center; margin: 0;">If you have questions or still want to delete your account, just reply to this email.<br /><br />Best regards,<br /><strong style="color: #F8FAFC;">Kamaruden</strong></p></td></tr>`;
+  return { subject: 'Your account deletion request was declined - LeadFlowX', html: getEmailWrapper(content, 'Deletion Request Declined'), text: `${name ? `Hi ${name},` : 'Hello,'} your account deletion request was not approved. Your account and data are unchanged.${note && note.trim() ? ` Note: ${note}` : ''} Reply to this email with any questions.`, useContactEmail: true };
+}
+
 // ── Digest Emails ──────────────────────────────────────────────────────────────
 
 export interface LeadUpdate {

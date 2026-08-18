@@ -83,6 +83,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Notifications", href: "/notifications", icon: "notifications", description: "View alerts for replies and sequence updates" },
       { label: "Analytics", href: "/flow/analytics", icon: "monitoring", description: "Platform analytics", adminOnly: true },
       { label: "Feedback", href: "/flow/feedback", icon: "forum", description: "Support requests and product feedback", adminOnly: true },
+      { label: "Deletion Requests", href: "/flow/deletion-requests", icon: "person_remove", description: "Review account & data deletion requests", adminOnly: true },
       { label: "Help & Docs", icon: "help", action: "help" },
       { label: "Sign Out", icon: "logout", action: "signout" },
     ],

@@ -1320,3 +1320,27 @@ model Feedback {
   @@index([remindAt])
   @@map("feedback")
 }
+
+// Self-service account deletion runs through a platform-admin approval queue: a
+// user requests deletion (verified by an emailed code), it lands here as
+// `pending`, and only on admin approval is the account + all its data purged.
+// `userId` is a PLAIN scalar (deliberately NOT a foreign key) so this row
+// survives the purge as an audit record of the reviewed + actioned deletion.
+model AccountDeletionRequest {
+  id          String    @id @default(cuid())
+  userId      String    // requester (no FK — must outlive the user row)
+  email       String    // captured at request time: admin display + final "deleted" email
+  name        String?
+  homeOrgId   String?   // reference only
+  reason      String?   // optional churn reason the user gives
+  status      String    @default("pending") // pending | approved | rejected | cancelled | failed
+  blockers    Json?     // snapshot of sole-owner blockers at request time (informational)
+  requestedAt DateTime  @default(now())
+  reviewedBy  String?   // admin userId who actioned it
+  reviewedAt  DateTime?
+  adminNote   String?
+
+  @@index([status])
+  @@index([userId])
+  @@map("account_deletion_requests")
+}

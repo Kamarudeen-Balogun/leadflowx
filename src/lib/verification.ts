@@ -16,7 +16,7 @@ function isRateLimitingEnabled(): boolean {
   return process.env.RATE_LIMITING_ENABLED !== 'false';
 }
 
-export type VerificationType = 'signup' | 'password_reset' | 'email_change' | 'google_signup';
+export type VerificationType = 'signup' | 'password_reset' | 'email_change' | 'google_signup' | 'account_deletion';
 
 // ── Code Generation ───────────────────────────────────────────────────────────
 
