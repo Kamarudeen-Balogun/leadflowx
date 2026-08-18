@@ -90,3 +90,71 @@ export function unsubscribeUrl(token: string): string {
   const base = (process.env.NEXT_PUBLIC_APP_URL || SITE_URL).replace(/\/$/, '');
   return `${base}/api/unsubscribe/marketing?token=${encodeURIComponent(token)}`;
 }
+
+// ── Admin lifecycle-email controls ──────────────────────────────────────────────
+// A real off-switch, distinct from the per-variant `isActive` toggle. Turning all
+// variants off only removes the *custom copy* — the sender still falls back to the
+// hardcoded default. These two controls, stored platform-globally in app_settings
+// (organizationId = null), actually STOP sends before any template is chosen:
+//   • the master switch halts every lifecycle email at once;
+//   • a paused segment sends nothing to that segment (default included).
+// Both are checked in the send loop BEFORE template selection.
+const GLOBAL_ENABLED_KEY = 'lifecycle_emails_enabled';
+const PAUSED_SEGMENTS_KEY = 'lifecycle_paused_segments';
+
+export interface MarketingControls {
+  globalEnabled: boolean;
+  pausedSegments: string[];
+}
+
+// Read the platform-global controls. The master switch defaults to ON when the
+// row is absent, so behavior before this control existed is preserved exactly.
+export async function getMarketingControls(): Promise<MarketingControls> {
+  const rows = await prisma.appSettings.findMany({
+    where: { key: { in: [GLOBAL_ENABLED_KEY, PAUSED_SEGMENTS_KEY] }, organizationId: null },
+    select: { key: true, value: true },
+  });
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+
+  const globalEnabled = (map.get(GLOBAL_ENABLED_KEY) ?? 'true') !== 'false';
+
+  let pausedSegments: string[] = [];
+  const raw = map.get(PAUSED_SEGMENTS_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) pausedSegments = parsed.filter((s): s is string => typeof s === 'string');
+    } catch {
+      // Malformed value: treat as no segments paused rather than throwing in the cron.
+    }
+  }
+  return { globalEnabled, pausedSegments };
+}
+
+// Upsert a single global (org-less) app_settings row. Done via findFirst +
+// create/update rather than upsert() because Postgres treats NULL organizationId
+// as distinct in the @@unique([key, organizationId]) index, so upsert-on-null is
+// unreliable. Mirrors the pattern in queue-processor.ts / twitter-monitor.ts.
+async function setGlobalSetting(key: string, value: string): Promise<void> {
+  const existing = await prisma.appSettings.findFirst({ where: { key, organizationId: null } });
+  if (existing) {
+    await prisma.appSettings.update({ where: { id: existing.id }, data: { value } });
+  } else {
+    await prisma.appSettings.create({ data: { key, value, organizationId: null } });
+  }
+}
+
+// Persist an admin change to the controls and return the resulting state.
+export async function setMarketingControls(patch: {
+  globalEnabled?: boolean;
+  pausedSegments?: string[];
+}): Promise<MarketingControls> {
+  if (patch.globalEnabled !== undefined) {
+    await setGlobalSetting(GLOBAL_ENABLED_KEY, patch.globalEnabled ? 'true' : 'false');
+  }
+  if (patch.pausedSegments !== undefined) {
+    const clean = Array.from(new Set(patch.pausedSegments.filter((s) => typeof s === 'string')));
+    await setGlobalSetting(PAUSED_SEGMENTS_KEY, JSON.stringify(clean));
+  }
+  return getMarketingControls();
+}

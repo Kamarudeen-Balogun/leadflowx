@@ -11,9 +11,10 @@
 //   Tools      — lead-ops utilities
 //   Account    — settings, billing, integrations, and session actions (bottom)
 //
-// NOTE: the admin-only "System Emails" (`lifecycle`) tab lives INSIDE the
-// Settings page and is intentionally NOT a nav item here. The Account group
-// exposes Email → /email-setup and Settings → /settings instead.
+// NOTE: the admin-only "System Emails" surface has its OWN page at
+// /flow/lifecycle-emails, exposed as an adminOnly item in the Account group
+// (below) — no per-tab gating to get wrong. Non-admins never see it; the route
+// and its APIs are admin-gated server-side.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type NavAction = "help" | "signout";
@@ -84,6 +85,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Analytics", href: "/flow/analytics", icon: "monitoring", description: "Platform analytics", adminOnly: true },
       { label: "Feedback", href: "/flow/feedback", icon: "forum", description: "Support requests and product feedback", adminOnly: true },
       { label: "Deletion Requests", href: "/flow/deletion-requests", icon: "person_remove", description: "Review account & data deletion requests", adminOnly: true },
+      { label: "System Emails", href: "/flow/lifecycle-emails", icon: "campaign", description: "Lifecycle & marketing email controls", adminOnly: true },
       { label: "Help & Docs", icon: "help", action: "help" },
       { label: "Sign Out", icon: "logout", action: "signout" },
     ],

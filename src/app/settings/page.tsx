@@ -10,12 +10,8 @@ import { Toast } from "@/components/ui/Toast";
 import { HelpPanel } from "@/components/ui/HelpPanel";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme, getThemePreference } from "@/components/ui/ThemeProvider";
-import { LifecycleEmailManager } from "@/components/settings/LifecycleEmailManager";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { WorkspaceSwitcherInline } from "@/components/layout/WorkspaceSwitcherInline";
-
-// Settings tabs. 'lifecycle' (System Emails) is admin-only.
-type SettingsTab = 'general' | 'lifecycle';
 
 // ── Interactive Slider Component with Tooltip ────────────────────────────────────
 
@@ -209,45 +205,6 @@ const defaultSettings: Settings = {
   notifySequenceComplete: true,
   notifyDailyDigest: false,
 };
-
-// ── Tab Switcher ─────────────────────────────────────────────────────────────
-
-function TabSwitcher({ activeTab, onTabChange, showAdminTabs }: { activeTab: SettingsTab; onTabChange: (tab: SettingsTab) => void; showAdminTabs: boolean }) {
-  // The System Emails tab configures platform-wide lifecycle mail and is admin-only.
-  const tabs = [
-    { id: 'general' as const, label: 'General', icon: 'settings' },
-    ...(showAdminTabs
-      ? [{ id: 'lifecycle' as const, label: 'System Emails', icon: 'campaign' }]
-      : []),
-  ];
-
-  return (
-    <div className="mb-6">
-      <div className="flex gap-2 p-1 bg-surface-container/60 rounded-xl border border-border-subtle">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => onTabChange(tab.id)}
-              data-tour={'tourId' in tab ? tab.tourId : undefined}
-              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 flex-1 ${
-                isActive
-                  ? 'bg-primary text-white shadow-md'
-                  : 'text-text-secondary hover:text-text-primary hover:bg-surface-container/50'
-              }`}
-            >
-              <span className="material-symbols-outlined text-base">
-                {tab.icon}
-              </span>
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 // ── AI Email Template Generator Component ────────────────────────────────────
 
@@ -685,7 +642,6 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general');
   const [userRole, setUserRole] = useState<string>('owner');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [loadingSettings, setLoadingSettings] = useState(true);
@@ -772,11 +728,6 @@ function SettingsContent() {
 
   // Check for URL params
   useEffect(() => {
-    const tab = searchParams.get('tab');
-    // 'lifecycle' is admin-only; the render guard enforces it, but don't even
-    // select the tab for non-admins so the UI stays consistent.
-    if (tab === 'lifecycle' && userRole === 'admin') setActiveTab('lifecycle');
-
     // Gmail connection now happens on /email-setup and its callback returns
     // there — so only social (Twitter/Telegram) results land here.
     const twitterConnected = searchParams.get('twitter_connected');
@@ -799,7 +750,7 @@ function SettingsContent() {
       setToast({ message: `Telegram connection failed: ${telegramError}`, variant: "info", icon: "error" });
       router.replace('/settings');
     }
-  }, [searchParams, router, userRole, fetchSocialAccounts]);
+  }, [searchParams, router, fetchSocialAccounts]);
 
   // Fetch settings
   useEffect(() => {
@@ -1236,13 +1187,7 @@ function SettingsContent() {
         </div>
       </div>
 
-      {/* Tab Switcher */}
-      <TabSwitcher activeTab={activeTab} onTabChange={setActiveTab} showAdminTabs={userRole === 'admin'} />
-
       <div className="space-y-6">
-        {/* General Tab */}
-        {activeTab === 'general' && (
-          <>
             {/* ─────────────────────────────────────────────────────────────────
                 ACCOUNT SECTION
                 ───────────────────────────────────────────────────────────────── */}
@@ -1544,13 +1489,6 @@ function SettingsContent() {
                 </GlassCard>
               </button>
             </div>
-          </>
-        )}
-
-        {/* Admin-only: platform/system lifecycle emails. */}
-        {activeTab === 'lifecycle' && userRole === 'admin' && (
-          <LifecycleEmailManager showToast={showToast} />
-        )}
       </div>
 
       {/* Sign Out Section */}

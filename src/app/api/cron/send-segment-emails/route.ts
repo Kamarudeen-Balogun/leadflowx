@@ -9,6 +9,7 @@ import {
   logMarketingEmail,
   getOrCreateUnsubscribeToken,
   unsubscribeUrl,
+  getMarketingControls,
 } from '@/lib/marketing-email';
 
 // ── Segment Email Automation API ────────────────────────────────────────────────
@@ -32,6 +33,20 @@ export async function POST(request: NextRequest) {
     // A cursor could page across runs; for now we process the oldest-signup
     // eligible users first and let the next scheduled run pick up the rest.
     const limit = Math.min(Number(body.limit) || 200, 500);
+
+    // Admin controls (platform-global). A real off-switch that sits in FRONT of
+    // template selection, so a paused segment sends nothing — not even the
+    // hardcoded default that a per-variant toggle would still fall through to.
+    const controls = await getMarketingControls();
+    if (!controls.globalEnabled) {
+      return NextResponse.json({
+        success: true,
+        paused: 'global',
+        summary: { processed: 0, sent: 0, skipped: 0, failed: 0 },
+        results: [],
+      });
+    }
+    const pausedSegments = new Set(controls.pausedSegments);
 
     // Only fetch the fields the eligibility + segmentation checks need.
     const users = await prisma.user.findMany({
@@ -62,6 +77,12 @@ export async function POST(request: NextRequest) {
 
       // Skip if filtering by a specific segment.
       if (segment && segment !== 'all' && userSegment !== segment) continue;
+
+      // Admin paused this segment: send nothing to it (default included).
+      if (pausedSegments.has(userSegment)) {
+        results.push({ email: user.email, segment: userSegment, sent: false, skipped: 'segment_paused' });
+        continue;
+      }
 
       // Prefer an admin-authored variant (rotates per user); fall back to the
       // hardcoded default. Some segments (e.g. active_free_user) get no email.

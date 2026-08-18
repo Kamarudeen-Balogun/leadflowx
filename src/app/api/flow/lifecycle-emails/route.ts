@@ -2,15 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
 import { sanitizeString } from '@/lib/sanitize';
+import { getMarketingControls, setMarketingControls } from '@/lib/marketing-email';
 
 // ─── Admin Lifecycle Email Editor API ────────────────────────────────────────
 // Platform admins manage the product's own lifecycle/marketing emails. Each row
 // is one VARIANT for a segment; multiple active variants rotate per user. When a
 // segment has no active variant, the sender falls back to the hardcoded default.
 //
-// GET    -> all variants grouped by segment (+ the list of known segments)
+// GET    -> all variants grouped by segment (+ the list of known segments + controls)
 // POST   -> create a variant
 // PUT    -> update a variant
+// PATCH  -> update platform controls (master switch / paused segments)
 // DELETE -> remove a variant (?id=...)
 
 // Segments that receive proactive lifecycle email (mirrors getSegmentEmail in
@@ -39,7 +41,8 @@ export async function GET() {
     orderBy: [{ segment: 'asc' }, { createdAt: 'asc' }],
   });
 
-  return NextResponse.json({ segments: LIFECYCLE_SEGMENTS, variants });
+  const controls = await getMarketingControls();
+  return NextResponse.json({ segments: LIFECYCLE_SEGMENTS, variants, controls });
 }
 
 export async function POST(request: NextRequest) {
@@ -96,6 +99,33 @@ export async function PUT(request: NextRequest) {
 
   const updated = await prisma.lifecycleEmailTemplate.update({ where: { id }, data });
   return NextResponse.json({ variant: updated });
+}
+
+// Update platform-global controls: the master on/off switch and the set of
+// paused segments. Distinct from a variant's `isActive` — this actually stops
+// sends (default included), where `isActive` only removes the custom copy.
+export async function PATCH(request: NextRequest) {
+  const guard = await requireAdmin();
+  if (!guard.ok) return guard.response;
+
+  const body = await request.json().catch(() => ({}));
+  const patch: { globalEnabled?: boolean; pausedSegments?: string[] } = {};
+
+  if (body.globalEnabled !== undefined) {
+    patch.globalEnabled = body.globalEnabled !== false;
+  }
+  if (body.pausedSegments !== undefined) {
+    if (!Array.isArray(body.pausedSegments)) {
+      return NextResponse.json({ error: 'pausedSegments must be an array' }, { status: 400 });
+    }
+    // Only persist known segments, so a typo can't silently pause "nothing".
+    patch.pausedSegments = body.pausedSegments
+      .map((s: unknown) => String(s))
+      .filter((s: string) => KNOWN_SEGMENTS.has(s));
+  }
+
+  const controls = await setMarketingControls(patch);
+  return NextResponse.json({ controls });
 }
 
 export async function DELETE(request: NextRequest) {

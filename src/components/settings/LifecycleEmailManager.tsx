@@ -56,6 +56,9 @@ export function LifecycleEmailManager({
   const [testEmail, setTestEmail] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [globalEnabled, setGlobalEnabled] = useState(true);
+  const [pausedSegments, setPausedSegments] = useState<string[]>([]);
+  const [savingControls, setSavingControls] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -67,6 +70,8 @@ export function LifecycleEmailManager({
       const data = await res.json();
       setSegments(data.segments || []);
       setVariants(data.variants || []);
+      setGlobalEnabled(data.controls?.globalEnabled ?? true);
+      setPausedSegments(data.controls?.pausedSegments ?? []);
     } catch {
       showToast("Failed to load lifecycle emails", "info", "error");
     } finally {
@@ -146,6 +151,53 @@ export function LifecycleEmailManager({
     });
     if (res.ok) await load();
     else showToast("Failed to update", "info", "error");
+  };
+
+  // Persist a change to the platform controls (master switch / paused segments).
+  const patchControls = async (patch: {
+    globalEnabled?: boolean;
+    pausedSegments?: string[];
+  }): Promise<boolean> => {
+    setSavingControls(true);
+    try {
+      const res = await fetch("/api/flow/lifecycle-emails", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) {
+        showToast("Failed to update", "info", "error");
+        return false;
+      }
+      const data = await res.json();
+      setGlobalEnabled(data.controls?.globalEnabled ?? true);
+      setPausedSegments(data.controls?.pausedSegments ?? []);
+      return true;
+    } catch {
+      showToast("Failed to update", "info", "error");
+      return false;
+    } finally {
+      setSavingControls(false);
+    }
+  };
+
+  const toggleGlobal = async (enabled: boolean) => {
+    const ok = await patchControls({ globalEnabled: enabled });
+    if (ok) {
+      showToast(
+        enabled ? "Marketing emails resumed" : "All marketing emails paused",
+        "success",
+        enabled ? "check_circle" : "notifications_off",
+      );
+    }
+  };
+
+  const setSegmentPaused = async (segment: string, paused: boolean) => {
+    const next = paused
+      ? Array.from(new Set([...pausedSegments, segment]))
+      : pausedSegments.filter((s) => s !== segment);
+    const ok = await patchControls({ pausedSegments: next });
+    if (ok) showToast(paused ? "Segment paused" : "Segment resumed", "success", "check_circle");
   };
 
   const doPreview = async () => {
@@ -243,35 +295,95 @@ export function LifecycleEmailManager({
         </div>
       </GlassCard>
 
+      {/* Master switch — a true off-switch for ALL lifecycle email at once. */}
+      <GlassCard>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <span
+              className={`material-symbols-outlined text-xl ${
+                globalEnabled ? "text-primary" : "text-red-400"
+              }`}
+            >
+              {globalEnabled ? "campaign" : "notifications_off"}
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-text-primary">
+                Marketing emails {globalEnabled ? "enabled" : "paused"}
+              </h3>
+              <p className="text-xs text-text-secondary mt-1">
+                {globalEnabled
+                  ? "Lifecycle emails send on their normal schedule. Turn this off to halt every automated marketing email at once — transactional mail (verification, receipts) is unaffected."
+                  : "All lifecycle emails are paused platform-wide. No automated marketing email goes out to anyone until you turn this back on."}
+              </p>
+            </div>
+          </div>
+          <div className="shrink-0">
+            <Toggle enabled={globalEnabled} onChange={toggleGlobal} loading={savingControls} />
+          </div>
+        </div>
+      </GlassCard>
+
+      {!globalEnabled && (
+        <div className="flex items-center gap-2 rounded-lg border border-red-400/30 bg-red-400/[0.06] px-3 py-2.5">
+          <span className="material-symbols-outlined text-base text-red-400">pause_circle</span>
+          <p className="text-xs text-red-300">
+            Everything below is paused by the master switch. Per-segment settings are preserved and
+            resume where you left them once you turn marketing emails back on.
+          </p>
+        </div>
+      )}
+
       {segments.map((seg) => {
         const segVariants = variantsFor(seg.segment);
         const activeCount = segVariants.filter((v) => v.isActive).length;
         const isOpen = expanded === seg.segment;
+        const isPaused = pausedSegments.includes(seg.segment);
         return (
-          <GlassCard key={seg.segment}>
-            <button
-              className="w-full flex items-center justify-between text-left"
-              onClick={() => setExpanded(isOpen ? null : seg.segment)}
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-text-primary">{seg.label}</span>
-                  <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full ${
-                      activeCount > 0
-                        ? "bg-primary/15 text-primary"
-                        : "bg-surface-container text-text-secondary"
-                    }`}
-                  >
-                    {activeCount > 0 ? `${activeCount} active variant${activeCount > 1 ? "s" : ""}` : "default"}
-                  </span>
+          <GlassCard key={seg.segment} className={isPaused ? "opacity-70" : ""}>
+            <div className="flex items-center justify-between gap-3">
+              <button
+                className="flex-1 flex items-center justify-between text-left min-w-0"
+                onClick={() => setExpanded(isOpen ? null : seg.segment)}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm font-semibold text-text-primary">{seg.label}</span>
+                    {isPaused ? (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-400/15 text-red-300 flex items-center gap-1">
+                        <span className="material-symbols-outlined text-[12px]">pause</span>
+                        Paused
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full ${
+                          activeCount > 0
+                            ? "bg-primary/15 text-primary"
+                            : "bg-surface-container text-text-secondary"
+                        }`}
+                      >
+                        {activeCount > 0
+                          ? `${activeCount} active variant${activeCount > 1 ? "s" : ""}`
+                          : "default"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-text-secondary mt-1">{seg.description}</p>
                 </div>
-                <p className="text-xs text-text-secondary mt-1">{seg.description}</p>
+                <span className="material-symbols-outlined text-text-secondary ml-2 shrink-0">
+                  {isOpen ? "expand_less" : "expand_more"}
+                </span>
+              </button>
+              <div className="flex items-center gap-2 shrink-0 pl-1">
+                <span className="text-[10px] text-text-secondary hidden sm:inline">
+                  {isPaused ? "Paused" : "Live"}
+                </span>
+                <Toggle
+                  enabled={!isPaused}
+                  onChange={(live) => setSegmentPaused(seg.segment, !live)}
+                  loading={savingControls}
+                />
               </div>
-              <span className="material-symbols-outlined text-text-secondary">
-                {isOpen ? "expand_less" : "expand_more"}
-              </span>
-            </button>
+            </div>
 
             {isOpen && (
               <div className="mt-4 space-y-3 border-t border-border-subtle pt-4">
