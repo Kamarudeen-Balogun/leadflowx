@@ -592,7 +592,7 @@ export async function POST(request: NextRequest) {
     // Importing is a WRITE. Once the trial/subscription has lapsed and the org
     // is out of credits, block it with 402 (admins are exempt). Only a genuine
     // consumption error (not "insufficient") falls through and allows the import.
-    if (auth.userRole !== 'admin') {
+    if (!auth.isPlatformAdmin) {
       try {
         const result = await consumeCredits(auth.organizationId, 'IMPORT_LEADS', `Imported ${valid.length} leads`);
         if (!result.success) {

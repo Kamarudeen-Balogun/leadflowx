@@ -12,8 +12,8 @@ export async function GET(request: NextRequest) {
     const auth = await getAuthContext();
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    // Check if user is admin - admins have unlimited access
-    const isAdmin = auth.userRole === 'admin';
+    // Check if user is a platform admin - admins have unlimited access
+    const isAdmin = auth.isPlatformAdmin;
 
     // Get organization with subscription info
     const organization = await prisma.organization.findUnique({
@@ -99,7 +99,7 @@ export async function PATCH(request: NextRequest) {
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Admin users have unlimited access - no credits consumed
-    if (auth.userRole === 'admin') {
+    if (auth.isPlatformAdmin) {
       return NextResponse.json({
         success: true,
         message: "Admin user - unlimited access",

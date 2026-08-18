@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     // Admins have unlimited access — no ads, no credits needed.
-    if (auth.userRole === "admin") {
+    if (auth.isPlatformAdmin) {
       return NextResponse.json({
         success: true,
         credits: 0,

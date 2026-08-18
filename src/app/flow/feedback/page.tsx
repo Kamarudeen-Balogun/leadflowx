@@ -79,8 +79,8 @@ export default function AdminFeedbackPage() {
     setNowTs(Date.now());
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : {}))
-      .then((d: { role?: string }) => {
-        if (d.role === "admin") setAuthorized(true);
+      .then((d: { isPlatformAdmin?: boolean }) => {
+        if (d.isPlatformAdmin) setAuthorized(true);
         else {
           setAuthorized(false);
           router.replace("/dashboard");

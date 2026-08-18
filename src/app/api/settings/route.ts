@@ -55,12 +55,18 @@ export async function GET() {
     invalidateSettingsCache(auth.organizationId);
   }
 
-  // Return with cache headers - settings change infrequently
-  return NextResponse.json(map, {
-    headers: {
-      'Cache-Control': 'private, max-age=60, stale-while-revalidate=300',
+  // Return with cache headers - settings change infrequently.
+  // `role` stays the org-scoped membership role (used by org-scoped UI like the
+  // capture-branding section); `isPlatformAdmin` is the separate platform signal
+  // that gates admin-only nav/pages, so an org-admin never sees them (SEC-001).
+  return NextResponse.json(
+    { ...map, isPlatformAdmin: auth.isPlatformAdmin },
+    {
+      headers: {
+        'Cache-Control': 'private, max-age=60, stale-while-revalidate=300',
+      },
     },
-  });
+  );
 }
 
 export async function PUT(request: NextRequest) {

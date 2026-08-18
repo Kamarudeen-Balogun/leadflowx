@@ -41,7 +41,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // Sending outreach is a WRITE. Once the trial/subscription lapses and the org
   // is out of credits, block it with 402. Admins bypass entirely.
-  if (auth.userRole !== "admin") {
+  if (!auth.isPlatformAdmin) {
     const charge = await consumeCredits(auth.organizationId, "SEND_EMAIL", undefined, `Outreach to ${lead.email}`);
     if (!charge.success) {
       return NextResponse.json(

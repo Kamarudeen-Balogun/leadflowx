@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Charge credits (no-op while subscription active; admins skip entirely).
-  if (auth.userRole !== "admin") {
+  if (!auth.isPlatformAdmin) {
     const charge = await consumeCredits(
       auth.organizationId,
       "SCHEDULE_MEETING",

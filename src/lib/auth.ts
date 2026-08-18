@@ -7,7 +7,20 @@ export interface AuthContext {
   userId: string;
   organizationId: string;
   organizationName: string;
+  /**
+   * The caller's role WITHIN the active workspace (owner/admin/member/viewer).
+   * Org-scoped — correct for team/branding/workspace decisions, but it must
+   * NEVER gate platform-wide privileges. Use `isPlatformAdmin` for those.
+   */
   userRole: string;
+  /**
+   * Platform-level admin, derived from the PERSISTENT `User.role` — independent
+   * of any org membership. This is the ONLY signal that may gate platform-wide
+   * privileges (admin panel, billing/credit bypass). Deriving platform-admin
+   * from the org-scoped `userRole` let any org-admin teammate escalate to
+   * platform god-mode (SEC-001), so the two are kept distinct.
+   */
+  isPlatformAdmin: boolean;
   userEmail: string;
   userName: string;
   userJobRole: string | null;
@@ -94,6 +107,10 @@ export async function getAuthContext(): Promise<AuthContext | null> {
     organizationId: effectiveOrgId,
     organizationName: effectiveOrgName,
     userRole: effectiveRole,
+    // Platform-admin is the PERSISTENT User.role, never the org-scoped
+    // membership role — an org-admin teammate must not inherit platform
+    // privileges (SEC-001).
+    isPlatformAdmin: user.role === 'admin',
     userEmail: user.email,
     userName: user.name || '',
     // When operating inside a JOINED workspace, the user's "job role" is the

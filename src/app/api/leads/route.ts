@@ -220,7 +220,7 @@ export async function POST(request: NextRequest) {
   // Creating a lead is a WRITE. Once the trial/subscription has lapsed and the
   // org is out of credits, block it with 402 instead of silently continuing.
   // Admins have unlimited access and skip the charge entirely.
-  if (auth.userRole !== 'admin') {
+  if (!auth.isPlatformAdmin) {
     try {
       const result = await consumeCredits(auth.organizationId, 'CREATE_LEAD', `Created lead: ${name || email}`);
       if (!result.success) {

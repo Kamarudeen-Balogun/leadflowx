@@ -181,8 +181,8 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
     // hide org-only nav (Chat) for individual accounts.
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : {}))
-      .then((d: { role?: string; accountType?: string }) => {
-        setIsAdmin(d.role === "admin");
+      .then((d: { isPlatformAdmin?: boolean; accountType?: string }) => {
+        setIsAdmin(d.isPlatformAdmin === true);
         setIsOrg(d.accountType !== "individual");
       })
       .catch(() => {});

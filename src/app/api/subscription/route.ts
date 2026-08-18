@@ -26,7 +26,7 @@ export async function GET() {
     maxLeads: org?.maxLeads ?? 50,
     maxEmailAccounts: org?.maxEmailAccounts ?? 1,
     maxSubAccounts: org?.maxSubAccounts ?? 0,
-    isAdmin: auth.userRole === "admin",
+    isAdmin: auth.isPlatformAdmin,
     userRole: auth.userRole,
     organizationId: auth.organizationId,
     homeOrganizationId: auth.homeOrganizationId,

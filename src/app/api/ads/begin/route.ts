@@ -11,7 +11,7 @@ export async function POST() {
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   // Admins have unlimited access — no ad economy applies.
-  if (auth.userRole === "admin") {
+  if (auth.isPlatformAdmin) {
     return NextResponse.json({ error: "Admins do not need ad credits" }, { status: 400 });
   }
 
