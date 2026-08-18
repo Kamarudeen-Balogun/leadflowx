@@ -12,7 +12,7 @@
 // Callers vary along a few axes, expressed via IngestOptions.
 
 import { prisma } from "@/lib/prisma";
-import { LeadSource } from "@prisma/client";
+import { LeadSource, type Lead } from "@prisma/client";
 import { triggerEnrichment } from "@/lib/make-webhooks";
 import { triggerWorkflowsForNewLead } from "@/lib/workflow-engine";
 import { scoreLeadRelevance } from "@/lib/ai-relevance";
@@ -105,6 +105,74 @@ export type IngestResult =
   | { ok: true; status: "duplicate_rejected"; matchedLeadId: string }
   | { ok: false; status: "error"; error: string; httpStatus: number };
 
+// ─── Org resolution + org-scoped dedup (SEC-003) ─────────────────────────────
+
+/**
+ * Loose structural view of the Prisma methods resolveOrgAndDedup touches, so the
+ * scoping can be unit-tested with an injected fake (Prisma bypasses RLS, so this
+ * app-code scoping is the ONLY tenant boundary on the ingest path).
+ */
+type OrgResolveDb = {
+  organization: {
+    findFirst: (args: unknown) => Promise<{ id: string } | null>;
+    create: (args: unknown) => Promise<{ id: string }>;
+  };
+  lead: {
+    findFirst: (args: unknown) => Promise<Lead | null>;
+  };
+};
+
+/**
+ * Resolve the target organization, then find any existing same-email lead
+ * SCOPED TO THAT ORG.
+ *
+ * SEC-003: the global webhook (POST /api/webhooks/lead) is public and
+ * unauthenticated. Dedup used to be global-by-email whenever no org was forced,
+ * so a POST carrying a victim's email would merge into / overwrite / disclose
+ * that victim's lead in a DIFFERENT tenant. We now resolve the org from the
+ * payload FIRST and always scope dedup to it, so an ingest can only ever touch
+ * leads in the org its own payload resolves to — never an arbitrary tenant's.
+ *
+ * When forcedOrgId is set (public capture form, per-org webhook — org known from
+ * the URL/token) it is used verbatim. Otherwise the org is resolved/created from
+ * the payload company, falling back to the oldest org (or a "Default" org) — the
+ * legacy global-webhook behavior, minus the cross-tenant dedup.
+ */
+export async function resolveOrgAndDedup(
+  params: { email: string; company: string | null; forcedOrgId?: string },
+  db: OrgResolveDb = prisma as unknown as OrgResolveDb,
+): Promise<{ orgId: string; existing: Lead | null }> {
+  const { email, company, forcedOrgId } = params;
+
+  let orgId: string | null = forcedOrgId ?? null;
+
+  if (!orgId) {
+    if (company) {
+      const existingOrg = await db.organization.findFirst({ where: { name: company } });
+      if (existingOrg) {
+        orgId = existingOrg.id;
+      } else {
+        const org = await db.organization.create({
+          data: { id: `org-${company.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`, name: company },
+        });
+        orgId = org.id;
+      }
+    }
+    if (!orgId) {
+      let defaultOrg = await db.organization.findFirst({ orderBy: { createdAt: "asc" } });
+      if (!defaultOrg) {
+        defaultOrg = await db.organization.create({ data: { name: "Default" } });
+      }
+      orgId = defaultOrg.id;
+    }
+  }
+
+  // Dedup is ALWAYS scoped to the resolved org (SEC-003) — never global-by-email.
+  const existing = await db.lead.findFirst({ where: { email, organizationId: orgId } });
+
+  return { orgId, existing };
+}
+
 // ─── Main entry point ───────────────────────────────────────────────────────
 
 export async function ingestLead(
@@ -176,11 +244,11 @@ export async function ingestLead(
     companyWebsite, bio, notes, industry, companySize, interests, campaignId,
   };
 
-  // ── Deduplicate ───────────────────────────────────────────────────────────
-  // Scoped to the org when known; otherwise global-by-email (legacy webhook).
-  const existing = forcedOrgId
-    ? await prisma.lead.findFirst({ where: { email, organizationId: forcedOrgId } })
-    : await prisma.lead.findFirst({ where: { email } });
+  // ── Resolve organization + deduplicate (ALWAYS org-scoped) ────────────────
+  // SEC-003: resolve the target org from the payload FIRST, then scope dedup to
+  // it, so a public, unauthenticated global-webhook POST can never merge into /
+  // overwrite / disclose a lead belonging to another tenant by email.
+  const { orgId, existing } = await resolveOrgAndDedup({ email, company, forcedOrgId });
 
   if (existing) {
     const isAdvancedStage =
@@ -266,31 +334,8 @@ export async function ingestLead(
     };
   }
 
-  // ── New lead: resolve the organization ────────────────────────────────────
-  let orgId: string | null = forcedOrgId ?? null;
-
-  if (!orgId) {
-    // Legacy global-webhook behavior: resolve/create org from company name,
-    // falling back to the oldest org (or a "Default" org).
-    if (company) {
-      const existingOrg = await prisma.organization.findFirst({ where: { name: company } });
-      if (existingOrg) {
-        orgId = existingOrg.id;
-      } else {
-        const org = await prisma.organization.create({
-          data: { id: `org-${company.toLowerCase().replace(/\s+/g, "-")}-${Date.now()}`, name: company },
-        });
-        orgId = org.id;
-      }
-    }
-    if (!orgId) {
-      let defaultOrg = await prisma.organization.findFirst({ orderBy: { createdAt: "asc" } });
-      if (!defaultOrg) {
-        defaultOrg = await prisma.organization.create({ data: { name: "Default" } });
-      }
-      orgId = defaultOrg.id;
-    }
-  }
+  // ── New lead ──────────────────────────────────────────────────────────────
+  // Organization already resolved above (org-scoped dedup found no match).
 
   // ── Validate campaignId (only when requested) ─────────────────────────────
   let validCampaignId: string | null = campaignId;
