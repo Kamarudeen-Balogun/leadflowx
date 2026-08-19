@@ -86,6 +86,37 @@ export async function sendTelegramToUser(
   return sendTelegramMessage(chatId, notification);
 }
 
+// ─── Chat-ID resolution (SEC-009) ────────────────────────────────────────────
+
+type TelegramChatIdDeps = {
+  getOrgChatIds: (organizationId: string) => Promise<string[]>;
+  getGlobalChatIds: () => Promise<string[]>;
+};
+
+/**
+ * Resolve which Telegram chat IDs a notification is delivered to.
+ *
+ * SEC-009: an org-scoped notification (lead events, replies — anything carrying
+ * one tenant's data) must reach ONLY that org's own connected chats. Delivery
+ * used to ALSO fan out to the env TELEGRAM_CHAT_ID and the GLOBAL appSettings
+ * `telegram_chat_ids` list — a shared registry that ANY authenticated user, from
+ * ANY org, can add themselves to via POST /api/telegram — leaking every org's
+ * lead names and lead links to unrelated tenants. The global registry is now
+ * reserved for system/no-org alerts (organizationId omitted).
+ */
+export async function resolveTelegramChatIds(
+  organizationId?: string,
+  deps: TelegramChatIdDeps = {
+    getOrgChatIds: getOrganizationTelegramChatIds,
+    getGlobalChatIds: getRegisteredChatIds,
+  },
+): Promise<string[]> {
+  const ids = organizationId
+    ? await deps.getOrgChatIds(organizationId) // ONLY this org's chats — never the global registry
+    : await deps.getGlobalChatIds(); // system/no-org alert → global operator registry
+  return [...new Set(ids.filter(Boolean))];
+}
+
 /**
  * Send notification to all connected users in an organization
  */
@@ -100,32 +131,10 @@ export async function sendTelegramNotification(
     return false;
   }
 
-  let chatIds: string[] = [];
-
-  if (organizationId) {
-    chatIds = await getOrganizationTelegramChatIds(organizationId);
-  }
-
-  // Also include legacy chat IDs from env/settings
-  const envChatId = process.env.TELEGRAM_CHAT_ID || "";
-  if (envChatId && !chatIds.includes(envChatId)) {
-    chatIds.push(envChatId);
-  }
-
-  // Check app settings for additional chat IDs
-  try {
-    const setting = await prisma.appSettings.findFirst({
-      where: { key: "telegram_chat_ids" },
-    });
-    if (setting?.value) {
-      const stored = JSON.parse(setting.value) as string[];
-      for (const id of stored) {
-        if (!chatIds.includes(id)) chatIds.push(id);
-      }
-    }
-  } catch {
-    // ignore
-  }
+  // SEC-009: scope delivery. An org-scoped notification goes ONLY to that org's
+  // connected chats; the global env/appSettings registry is reserved for system
+  // alerts (no organizationId) — see resolveTelegramChatIds.
+  const chatIds = await resolveTelegramChatIds(organizationId);
 
   if (chatIds.length === 0) return false;
 
