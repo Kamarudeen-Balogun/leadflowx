@@ -32,6 +32,7 @@ model Organization {
   stripeCustomerId String?  @unique
   trialEndsAt     DateTime?
   subscriptionEndsAt DateTime?
+  pendingPlan     String?   // scheduled plan switch applied at subscriptionEndsAt by the apply-plan-changes cron (SEC-006)
   maxLeads        Int       @default(50)
   maxEmailAccounts Int      @default(1)
   maxSubAccounts  Int       @default(0)

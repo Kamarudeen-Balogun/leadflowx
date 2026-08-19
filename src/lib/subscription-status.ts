@@ -88,3 +88,82 @@ export function daysLeft(
   if (ms <= 0) return 0;
   return Math.ceil(ms / DAY_MS);
 }
+
+// ─── Plan-change decision (SEC-006 — finish-vs-forfeit + scheduled switch) ────
+
+/** How the caller wants a plan change with remaining runway applied. */
+export type PlanApplyMode = "immediate" | "at_period_end";
+
+/**
+ * The outcome of a requested plan change:
+ *  - `noop`            — requested plan equals current plan; nothing to do.
+ *  - `immediate`       — apply now (no runway to protect, or the owner chose to
+ *                        forfeit it); stamp `newSubscriptionEndsAt`.
+ *  - `requires_choice` — the owner has paid runway left and hasn't said how to
+ *                        apply the change; the caller must ask finish-vs-forfeit.
+ *  - `scheduled`       — defer to period end; store `pendingPlan`, current plan
+ *                        stays live until `effectiveDate` (applied by cron).
+ */
+export type PlanChangeDecision =
+  | { kind: "noop" }
+  | { kind: "immediate"; newSubscriptionEndsAt: Date | null }
+  | {
+      kind: "requires_choice";
+      currentPlan: string;
+      requestedPlan: string;
+      daysLeft: number;
+      effectiveDate: Date;
+    }
+  | { kind: "scheduled"; pendingPlan: string; effectiveDate: Date };
+
+/**
+ * Decide how a requested plan change should be applied.
+ *
+ * "Runway" = the current plan is a paid plan whose recorded expiry is still in
+ * the future. With runway and a genuinely different requested plan, an upgrade
+ * would silently forfeit the remaining paid time — so unless the owner has told
+ * us how to apply it (`applyMode`), we return `requires_choice` and let the UI
+ * offer: let the current plan finish first (scheduled) or switch now (forfeit).
+ * With no runway (free, or a lapsed/never-stamped paid plan) the change always
+ * applies immediately and stamps a fresh window.
+ */
+export function decidePlanChange(input: {
+  currentPlan: string;
+  requestedPlan: string;
+  subscriptionEndsAt?: Date | string | null;
+  applyMode?: PlanApplyMode;
+  now?: Date;
+}): PlanChangeDecision {
+  const { currentPlan, requestedPlan, subscriptionEndsAt, applyMode } = input;
+  const now = input.now ?? new Date();
+
+  if (requestedPlan === currentPlan) return { kind: "noop" };
+
+  const hasRunway = isPaidActive({ plan: currentPlan, subscriptionEndsAt }, now);
+
+  // No runway to protect → apply immediately with a fresh window (or null for free).
+  if (!hasRunway) {
+    return { kind: "immediate", newSubscriptionEndsAt: computeSubscriptionEndsAt(requestedPlan, now) };
+  }
+
+  // Runway exists and the expiry is a real future date (isPaidActive guaranteed it).
+  const effectiveDate = new Date(subscriptionEndsAt as Date | string);
+
+  if (applyMode === "immediate") {
+    // Forfeit the remaining runway; start a fresh window for the new plan now.
+    return { kind: "immediate", newSubscriptionEndsAt: computeSubscriptionEndsAt(requestedPlan, now) };
+  }
+
+  if (applyMode === "at_period_end") {
+    return { kind: "scheduled", pendingPlan: requestedPlan, effectiveDate };
+  }
+
+  // No mode chosen — the owner must decide finish-vs-forfeit.
+  return {
+    kind: "requires_choice",
+    currentPlan,
+    requestedPlan,
+    daysLeft: daysLeft(effectiveDate, now),
+    effectiveDate,
+  };
+}

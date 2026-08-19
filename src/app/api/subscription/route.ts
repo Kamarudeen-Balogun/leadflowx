@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { getPlanLimits } from "@/lib/plan-limits";
-import { computeSubscriptionEndsAt, isPaidActive } from "@/lib/subscription-status";
+import { decidePlanChange } from "@/lib/subscription-status";
 
 export async function GET() {
   const auth = await getAuthContext();
@@ -13,6 +13,8 @@ export async function GET() {
     select: {
       plan: true,
       trialEndsAt: true,
+      subscriptionEndsAt: true,
+      pendingPlan: true,
       accountType: true,
       maxLeads: true,
       maxEmailAccounts: true,
@@ -23,6 +25,8 @@ export async function GET() {
   return NextResponse.json({
     plan: org?.plan ?? "free",
     trialEndsAt: org?.trialEndsAt ?? null,
+    subscriptionEndsAt: org?.subscriptionEndsAt ?? null,
+    pendingPlan: org?.pendingPlan ?? null,
     accountType: org?.accountType ?? "organization",
     maxLeads: org?.maxLeads ?? 50,
     maxEmailAccounts: org?.maxEmailAccounts ?? 1,
@@ -44,13 +48,23 @@ export async function PATCH(request: NextRequest) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const { accountType, plan } = body;
+  const { accountType, plan, cancelPending } = body;
 
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { accountType: true, plan: true, subscriptionEndsAt: true },
+    select: { accountType: true, plan: true, subscriptionEndsAt: true, pendingPlan: true },
   });
   if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
+
+  // Cancel a scheduled (at-period-end) plan switch: clear pendingPlan, keep the
+  // current plan running to its expiry.
+  if (cancelPending === true) {
+    await prisma.organization.update({
+      where: { id: auth.organizationId },
+      data: { pendingPlan: null },
+    });
+    return NextResponse.json({ success: true, pendingPlanCleared: true });
+  }
 
   const newAccountType = accountType || org.accountType;
   const newPlan = plan || org.plan;
@@ -70,20 +84,77 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Invalid plan" }, { status: 400 });
   }
 
-  const limits = getPlanLimits(newPlan, newAccountType);
+  const planChanged = newPlan !== org.plan;
 
-  // Stamp a real subscriptionEndsAt whenever a paid plan is assigned (SEC-006).
-  // Previously this was a no-op, leaving paid plans at null forever → the credit
-  // gate never charged. free → null; an already-active paid plan keeps its
-  // remaining runway (no silent reset); any other paid assignment (fresh, lapsed,
-  // or null) gets a fresh expiry. The finish-vs-forfeit choice lands in a later
-  // commit; here we only guarantee a paid plan always has an expiry.
+  // Account-type-only change (no plan change) — e.g. the "Upgrade to Organization"
+  // button. Apply immediately and leave the subscription window untouched.
+  if (!planChanged) {
+    const limits = getPlanLimits(newPlan, newAccountType);
+    await prisma.organization.update({
+      where: { id: auth.organizationId },
+      data: {
+        accountType: newAccountType,
+        maxLeads: limits.maxLeads,
+        maxEmailAccounts: limits.maxEmailAccounts,
+        maxSubAccounts: limits.maxSubAccounts,
+      },
+    });
+    return NextResponse.json({
+      success: true,
+      accountType: newAccountType,
+      plan: newPlan,
+      maxLeads: limits.maxLeads,
+      maxEmailAccounts: limits.maxEmailAccounts,
+      maxSubAccounts: limits.maxSubAccounts,
+    });
+  }
+
+  // Plan change. Only honor a recognized applyMode; anything else is "unspecified"
+  // so an owner with runway is prompted rather than silently forfeiting time.
+  const applyMode =
+    body.applyMode === "immediate" || body.applyMode === "at_period_end"
+      ? body.applyMode
+      : undefined;
+
+  const decision = decidePlanChange({
+    currentPlan: org.plan,
+    requestedPlan: newPlan,
+    subscriptionEndsAt: org.subscriptionEndsAt,
+    applyMode,
+  });
+
+  // Owner has paid runway left and hasn't chosen how to apply the switch — return
+  // the trade-off so the UI can offer finish-first vs forfeit. No DB change.
+  if (decision.kind === "requires_choice") {
+    return NextResponse.json({
+      requiresChoice: true,
+      currentPlan: decision.currentPlan,
+      requestedPlan: decision.requestedPlan,
+      daysLeft: decision.daysLeft,
+      effectiveDate: decision.effectiveDate,
+    });
+  }
+
+  // Finish current plan first: store the pending plan; the apply-plan-changes cron
+  // flips it at subscriptionEndsAt. Current plan/limits stay live until then.
+  if (decision.kind === "scheduled") {
+    await prisma.organization.update({
+      where: { id: auth.organizationId },
+      data: { pendingPlan: decision.pendingPlan },
+    });
+    return NextResponse.json({
+      success: true,
+      scheduled: true,
+      plan: org.plan,
+      pendingPlan: decision.pendingPlan,
+      effectiveDate: decision.effectiveDate,
+    });
+  }
+
+  // Immediate: apply now (fresh window), recompute limits, clear any pending switch.
   const newSubscriptionEndsAt =
-    newPlan === "free"
-      ? null
-      : isPaidActive(org)
-        ? org.subscriptionEndsAt
-        : computeSubscriptionEndsAt(newPlan);
+    decision.kind === "immediate" ? decision.newSubscriptionEndsAt : org.subscriptionEndsAt;
+  const limits = getPlanLimits(newPlan, newAccountType);
 
   await prisma.organization.update({
     where: { id: auth.organizationId },
@@ -94,6 +165,7 @@ export async function PATCH(request: NextRequest) {
       maxEmailAccounts: limits.maxEmailAccounts,
       maxSubAccounts: limits.maxSubAccounts,
       subscriptionEndsAt: newSubscriptionEndsAt,
+      pendingPlan: null,
     },
   });
 
@@ -104,5 +176,6 @@ export async function PATCH(request: NextRequest) {
     maxLeads: limits.maxLeads,
     maxEmailAccounts: limits.maxEmailAccounts,
     maxSubAccounts: limits.maxSubAccounts,
+    subscriptionEndsAt: newSubscriptionEndsAt,
   });
 }
