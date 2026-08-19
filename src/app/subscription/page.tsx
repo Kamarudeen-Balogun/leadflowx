@@ -7,6 +7,7 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
 import { AdModal, AdNotification } from '@/components/AdModal';
 import { AlertModal } from '@/components/ui/ConfirmModal';
+import { BaseModal } from '@/components/modals/BaseModal';
 import { UpgradeToOrgButton } from '@/components/account/UpgradeToOrgButton';
 import { CREDITS_PER_AD } from '@/lib/ad-credits';
 
@@ -109,6 +110,8 @@ export default function SubscriptionPage() {
   const [currentPlan, setCurrentPlan] = useState('free');
   const [accountType, setAccountType] = useState<'individual' | 'organization'>('organization');
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
+  const [subscriptionEndsAt, setSubscriptionEndsAt] = useState<string | null>(null);
+  const [pendingPlan, setPendingPlan] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [credits, setCredits] = useState(0);
   const [watchingAd, setWatchingAd] = useState(false);
@@ -119,6 +122,9 @@ export default function SubscriptionPage() {
   const [userRole, setUserRole] = useState<string>('owner');
   const [adResultModal, setAdResultModal] = useState<{ success: boolean; message: string } | null>(null);
   const [changingPlan, setChangingPlan] = useState<string | null>(null);
+  // When an owner with paid runway requests a switch, the server returns the
+  // finish-vs-forfeit trade-off instead of applying it; this holds that prompt.
+  const [upgradeChoice, setUpgradeChoice] = useState<{ plan: string; daysLeft: number; effectiveDate: string } | null>(null);
 
   // Only the account owner can change the plan (server enforces owner-only PATCH).
   // Viewers/admins see the plans read-only rather than a button that would 403.
@@ -140,6 +146,8 @@ export default function SubscriptionPage() {
           if (data) {
             setCurrentPlan(data.plan || 'free');
             setTrialEndsAt(data.trialEndsAt || null);
+            setSubscriptionEndsAt(data.subscriptionEndsAt || null);
+            setPendingPlan(data.pendingPlan || null);
             setAccountType(data.accountType || 'organization');
             setIsAdmin(data.isAdmin === true);
             setUserRole(data.userRole || 'owner');
@@ -180,7 +188,66 @@ export default function SubscriptionPage() {
     );
   }
 
-  const trialDaysLeft = trialEndsAt ? Math.max(0, Math.ceil((new Date(trialEndsAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
+  // Whole days until a date (0 when null or already past) — shared by the trial
+  // countdown and the paid-plan runway.
+  const daysUntil = (d: string | null) =>
+    d ? Math.max(0, Math.ceil((new Date(d).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
+  const trialDaysLeft = trialEndsAt ? daysUntil(trialEndsAt) : 0;
+  const runwayDaysLeft = currentPlan !== 'free' ? daysUntil(subscriptionEndsAt) : 0;
+
+  const activePlans = accountType === 'individual' ? individualPlans : orgPlans;
+  const planLabel = (key: string | null) =>
+    (key && activePlans.find((p) => p.plan === key)?.name) || (key ?? '');
+  const formatDate = (d: string | null) =>
+    d ? new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+
+  // Submit a plan change. With no applyMode the server may answer `requiresChoice`
+  // (owner has paid runway) — we then open the finish-vs-forfeit dialog rather
+  // than changing anything. at_period_end schedules; immediate switches now.
+  const submitPlanChange = async (plan: string, applyMode?: 'immediate' | 'at_period_end') => {
+    setChangingPlan(plan);
+    try {
+      const res = await fetch('/api/subscription', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(applyMode ? { plan, applyMode } : { plan }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+
+      if (data.requiresChoice) {
+        setUpgradeChoice({ plan, daysLeft: data.daysLeft, effectiveDate: data.effectiveDate });
+        return;
+      }
+      if (data.scheduled) {
+        // Current plan keeps running; the switch is queued for period end.
+        setPendingPlan(data.pendingPlan ?? plan);
+      } else if (data.success) {
+        setCurrentPlan(data.plan ?? plan);
+        setSubscriptionEndsAt(data.subscriptionEndsAt ?? null);
+        setPendingPlan(null);
+      }
+      setUpgradeChoice(null);
+    } catch {
+      /* transient; the button re-enables in finally */
+    } finally {
+      setChangingPlan(null);
+    }
+  };
+
+  // Cancel a queued at-period-end switch; the current plan runs to its expiry.
+  const cancelScheduledChange = async () => {
+    try {
+      const res = await fetch('/api/subscription', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cancelPending: true }),
+      });
+      if (res.ok) setPendingPlan(null);
+    } catch {
+      /* no-op */
+    }
+  };
 
   const handleWatchAd = async () => {
     setWatchingAd(true);
@@ -321,6 +388,85 @@ export default function SubscriptionPage() {
         onClose={() => setAdResultModal(null)}
       />
 
+      {/* Finish-vs-forfeit upgrade dialog (SEC-006). When the owner still has paid
+          runway, the server returns the trade-off instead of switching silently.
+          We never forfeit remaining days without an explicit choice: let the
+          current plan finish (recommended — the switch fires automatically at
+          expiry) or forfeit the remaining days and switch now. */}
+      {upgradeChoice && (
+        <BaseModal
+          isOpen
+          onClose={() => setUpgradeChoice(null)}
+          title="You still have time on your current plan"
+          icon={<span className="material-symbols-outlined text-primary">schedule</span>}
+          footer={
+            <div className="flex flex-wrap justify-end gap-2 w-full">
+              <button
+                onClick={() => setUpgradeChoice(null)}
+                disabled={!!changingPlan}
+                className="px-3 py-2 text-sm text-text-secondary hover:text-text-primary disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <Button
+                variant="secondary"
+                onClick={() => submitPlanChange(upgradeChoice.plan, 'immediate')}
+                disabled={!!changingPlan}
+              >
+                Switch now
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => submitPlanChange(upgradeChoice.plan, 'at_period_end')}
+                disabled={!!changingPlan}
+              >
+                Let plan finish
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-text-secondary">
+              Your{' '}
+              <span className="font-semibold text-text-primary">{planLabel(currentPlan)}</span> plan is
+              still active for{' '}
+              <span className="font-semibold text-text-primary">
+                {upgradeChoice.daysLeft} {upgradeChoice.daysLeft === 1 ? 'day' : 'days'}
+              </span>{' '}
+              (until {formatDate(upgradeChoice.effectiveDate)}). Choose how to move to{' '}
+              <span className="font-semibold text-text-primary">{planLabel(upgradeChoice.plan)}</span>:
+            </p>
+
+            <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-lg">check_circle</span>
+                <p className="text-sm font-semibold text-text-primary">Let plan finish</p>
+                <span className="ml-auto text-[10px] font-medium px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                  Recommended
+                </span>
+              </div>
+              <p className="text-xs text-text-secondary mt-1.5">
+                Keep {planLabel(currentPlan)} until {formatDate(upgradeChoice.effectiveDate)}, then switch
+                to {planLabel(upgradeChoice.plan)} automatically. You keep all{' '}
+                {upgradeChoice.daysLeft} {upgradeChoice.daysLeft === 1 ? 'day' : 'days'} you already have.
+              </p>
+            </div>
+
+            <div className="rounded-lg border border-border-subtle p-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-text-secondary text-lg">bolt</span>
+                <p className="text-sm font-semibold text-text-primary">Switch now</p>
+              </div>
+              <p className="text-xs text-text-secondary mt-1.5">
+                Start {planLabel(upgradeChoice.plan)} immediately and forfeit the remaining{' '}
+                {upgradeChoice.daysLeft} {upgradeChoice.daysLeft === 1 ? 'day' : 'days'} on your current
+                plan.
+              </p>
+            </div>
+          </div>
+        </BaseModal>
+      )}
+
       <div className="mb-6">
         <h1 className="text-headline-xl font-bold tracking-tight">Subscription</h1>
         <p className="text-text-secondary text-sm mt-1">Manage your plan and billing</p>
@@ -337,6 +483,31 @@ export default function SubscriptionPage() {
             )}
             {currentPlan === 'free' && trialDaysLeft === 0 && (
               <p className="text-sm text-red-400 mt-1">Trial expired — upgrade to continue</p>
+            )}
+            {currentPlan !== 'free' && runwayDaysLeft > 0 && (
+              <p className="text-sm text-text-secondary mt-1">
+                {runwayDaysLeft} {runwayDaysLeft === 1 ? 'day' : 'days'} left
+                {subscriptionEndsAt ? ` — expires ${formatDate(subscriptionEndsAt)}` : ''}
+              </p>
+            )}
+            {currentPlan !== 'free' && runwayDaysLeft === 0 && (
+              <p className="text-sm text-red-400 mt-1">Your plan has lapsed — renew to stop credit charges</p>
+            )}
+            {pendingPlan && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+                  <span className="material-symbols-outlined text-sm">schedule</span>
+                  Switching to {planLabel(pendingPlan)} on {formatDate(subscriptionEndsAt)}
+                </span>
+                {canManageBilling && (
+                  <button
+                    onClick={cancelScheduledChange}
+                    className="text-xs text-text-secondary underline hover:text-text-primary"
+                  >
+                    Cancel scheduled change
+                  </button>
+                )}
+              </div>
             )}
           </div>
           <div className="text-right">
@@ -459,21 +630,9 @@ export default function SubscriptionPage() {
                 variant={plan.highlight ? 'primary' : 'secondary'}
                 className="w-full justify-center"
                 disabled={isCurrent || changingPlan === plan.plan || !canManageBilling}
-                onClick={async () => {
+                onClick={() => {
                   if (isCurrent || !canManageBilling) return;
-                  setChangingPlan(plan.plan);
-                  try {
-                    const res = await fetch('/api/subscription', {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ plan: plan.plan }),
-                    });
-                    if (res.ok) {
-                      setCurrentPlan(plan.plan);
-                    }
-                  } catch {} finally {
-                    setChangingPlan(null);
-                  }
+                  submitPlanChange(plan.plan);
                 }}
               >
                 {changingPlan === plan.plan ? (
