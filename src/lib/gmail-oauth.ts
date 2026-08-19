@@ -24,7 +24,6 @@ export function getRedirectUri(requestOrigin?: string): string {
 // (em-dash, emoji, accented names) would otherwise be delivered as mojibake.
 // Pure-ASCII input is returned unchanged.
 export function encodeMimeWord(value: string): string {
-  // eslint-disable-next-line no-control-regex
   if (/^[\x00-\x7F]*$/.test(value)) return value;
   const base64 = Buffer.from(value, 'utf-8').toString('base64');
   return `=?UTF-8?B?${base64}?=`;

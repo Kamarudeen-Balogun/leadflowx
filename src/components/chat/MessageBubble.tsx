@@ -34,8 +34,8 @@ function Attachment({ message }: { message: ChatMessage }) {
   switch (message.kind) {
     case "image":
       return (
-        // eslint-disable-next-line @next/next/no-img-element
         <a href={url} target="_blank" rel="noopener noreferrer" className="block">
+          {/* eslint-disable-next-line @next/next/no-img-element -- remote chat attachment (dynamic URL), not a bundled asset */}
           <img src={url} alt={meta?.name || "image"} className="rounded-lg max-h-72 w-auto object-cover" loading="lazy" />
         </a>
       );
