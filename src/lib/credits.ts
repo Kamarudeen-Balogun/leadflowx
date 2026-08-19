@@ -1,12 +1,13 @@
 import { prisma } from "./prisma";
+import { subscriptionEnded } from "./subscription-status";
 
 /**
  * Canonical server-side credit consumption.
  *
  * Credits are only consumed once a subscription has lapsed (free plan past trial,
- * or a paid plan past its end date) — active subscribers pay nothing. This mirrors
- * the logic in /api/credits and /api/leads; new features should import from here
- * rather than re-implementing it.
+ * or a paid plan past its end date) — active subscribers pay nothing. The lapsed
+ * decision lives in one place now (subscription-status.ts); /api/credits,
+ * /api/leads and /api/leads/import all import it too rather than re-implementing it.
  */
 
 // Per-action credit costs. Keep in sync with the display map on the subscription page.
@@ -27,12 +28,7 @@ export async function checkSubscriptionEnded(organizationId: string): Promise<bo
   });
   if (!organization) return false;
 
-  if (organization.plan === "free") {
-    if (organization.trialEndsAt) return new Date() > new Date(organization.trialEndsAt);
-    return false;
-  }
-  if (organization.subscriptionEndsAt) return new Date() > new Date(organization.subscriptionEndsAt);
-  return false;
+  return subscriptionEnded(organization);
 }
 
 export interface ConsumeResult {

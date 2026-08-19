@@ -20,6 +20,7 @@ import {
   sanitizeSource,
   checkRateLimit,
 } from "@/lib/sanitize";
+import { subscriptionEnded as subscriptionHasEnded } from "@/lib/subscription-status";
 
 // Credit costs for import
 const IMPORT_CREDIT_COST = 10; // Base cost for importing leads
@@ -491,20 +492,8 @@ async function checkSubscriptionEnded(organizationId: string): Promise<boolean> 
     },
   });
 
-  if (!organization) return false;
-  
-  if (organization.plan === 'free') {
-    if (organization.trialEndsAt) {
-      return new Date() > new Date(organization.trialEndsAt);
-    }
-    return false;
-  }
-  
-  if (organization.subscriptionEndsAt) {
-    return new Date() > new Date(organization.subscriptionEndsAt);
-  }
-  
-  return false;
+  // Delegate the lapsed-decision to the single source of truth (SEC-006).
+  return subscriptionHasEnded(organization);
 }
 
 async function consumeCredits(organizationId: string, actionType: string, details?: string): Promise<{ success: boolean; creditsConsumed: number; message?: string }> {

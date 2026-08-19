@@ -12,6 +12,7 @@
  */
 
 import { sanitizeHexColor, sanitizePlainText, sanitizeUrl } from "@/lib/sanitize";
+import { isPaidActive } from "@/lib/subscription-status";
 
 export const PLATFORM_NAME = "LeadFlowX";
 export const DEFAULT_BRAND_COLOR = "#3B82F6";
@@ -31,20 +32,18 @@ export interface OrgBrandingRecord {
 }
 
 /**
- * True when the org is on an active paid subscription (monthly/yearly and not
- * lapsed). Free and trial orgs — and paid orgs whose subscription has ended —
- * are treated as unpaid. Mirrors the intent of checkSubscriptionEnded() in the
- * leads routes, but answers "is this a paying customer right now?".
+ * True when the org is on an active paid subscription (monthly/yearly with a
+ * recorded expiry that has not yet passed). Free and trial orgs — and paid orgs
+ * whose subscription has lapsed OR never had an expiry recorded — are treated as
+ * unpaid, so the prominent platform mark shows. This is the exact inverse of the
+ * credit gate for paid plans: both delegate to the shared subscription-status
+ * helpers (SEC-006), so a paid+null org charges credits AND shows the mark.
  */
 export function isPaidPlan(org: {
   plan: string;
   subscriptionEndsAt?: Date | null;
 }): boolean {
-  if (org.plan !== "monthly" && org.plan !== "yearly") return false;
-  if (org.subscriptionEndsAt) {
-    return new Date() <= new Date(org.subscriptionEndsAt);
-  }
-  return true;
+  return isPaidActive(org);
 }
 
 export interface ResolvedBranding {

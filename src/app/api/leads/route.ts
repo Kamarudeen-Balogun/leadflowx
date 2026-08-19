@@ -14,6 +14,7 @@ import {
 } from "@/lib/sanitize";
 import { createNotification } from "@/lib/notifications";
 import { triggerWorkflowsForNewLead } from "@/lib/workflow-engine";
+import { subscriptionEnded as subscriptionHasEnded } from "@/lib/subscription-status";
 
 // Credit costs for different actions
 const CREDIT_COSTS = {
@@ -75,23 +76,8 @@ async function checkSubscriptionEnded(organizationId: string): Promise<boolean> 
     },
   });
 
-  if (!organization) return false;
-  
-  // If on free plan, credits are always available (no subscription)
-  if (organization.plan === 'free') {
-    // Check if trial has ended
-    if (organization.trialEndsAt) {
-      return new Date() > new Date(organization.trialEndsAt);
-    }
-    return false;
-  }
-  
-  // For paid plans, check subscription end date
-  if (organization.subscriptionEndsAt) {
-    return new Date() > new Date(organization.subscriptionEndsAt);
-  }
-  
-  return false;
+  // Delegate the lapsed-decision to the single source of truth (SEC-006).
+  return subscriptionHasEnded(organization);
 }
 
 async function consumeCredits(organizationId: string, actionType: string, details?: string): Promise<{ success: boolean; creditsConsumed: number; message?: string }> {

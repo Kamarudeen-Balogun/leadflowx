@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getPlanLimits } from "@/lib/plan-limits";
+import { computeSubscriptionEndsAt } from "@/lib/subscription-status";
 
 export async function GET(request: NextRequest) {
   const guard = await requireAdmin();
@@ -86,7 +87,10 @@ export async function PATCH(request: NextRequest) {
       maxLeads: limits.maxLeads,
       maxEmailAccounts: limits.maxEmailAccounts,
       maxSubAccounts: limits.maxSubAccounts,
-      ...(newPlan !== "free" ? { subscriptionEndsAt: null } : {}),
+      // Admin is authoritative: granting a paid plan stamps a fresh expiry so the
+      // credit gate meters it correctly (SEC-006). Previously this wrote null,
+      // which the gate read as "never charge" forever. free → clear the date.
+      subscriptionEndsAt: newPlan === "free" ? null : computeSubscriptionEndsAt(newPlan),
     },
     select: {
       id: true,

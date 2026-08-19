@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { CREDIT_COSTS, resolveCreditsToConsume } from "@/lib/credit-costs";
+import { subscriptionEnded as isSubscriptionEnded } from "@/lib/subscription-status";
 
 // Note: Edge runtime disabled for Prisma compatibility
 // export const runtime = 'edge';
@@ -57,27 +58,6 @@ export async function GET(request: NextRequest) {
     console.error("[Credits GET]", error);
     return NextResponse.json({ error: "Failed to fetch credits" }, { status: 500 });
   }
-}
-
-// Helper function to check if subscription has ended
-function isSubscriptionEnded(organization: any): boolean {
-  if (!organization) return false;
-  
-  // If on free plan, credits are always available (no subscription)
-  if (organization.plan === 'free') {
-    // Check if trial has ended
-    if (organization.trialEndsAt) {
-      return new Date() > new Date(organization.trialEndsAt);
-    }
-    return false;
-  }
-  
-  // For paid plans, check subscription end date
-  if (organization.subscriptionEndsAt) {
-    return new Date() > new Date(organization.subscriptionEndsAt);
-  }
-  
-  return false;
 }
 
 // Adding credits directly is intentionally NOT allowed from the client — that

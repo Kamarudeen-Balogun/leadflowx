@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { getPlanLimits } from "@/lib/plan-limits";
+import { computeSubscriptionEndsAt, isPaidActive } from "@/lib/subscription-status";
 
 export async function GET() {
   const auth = await getAuthContext();
@@ -47,7 +48,7 @@ export async function PATCH(request: NextRequest) {
 
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { accountType: true, plan: true },
+    select: { accountType: true, plan: true, subscriptionEndsAt: true },
   });
   if (!org) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
 
@@ -71,6 +72,19 @@ export async function PATCH(request: NextRequest) {
 
   const limits = getPlanLimits(newPlan, newAccountType);
 
+  // Stamp a real subscriptionEndsAt whenever a paid plan is assigned (SEC-006).
+  // Previously this was a no-op, leaving paid plans at null forever → the credit
+  // gate never charged. free → null; an already-active paid plan keeps its
+  // remaining runway (no silent reset); any other paid assignment (fresh, lapsed,
+  // or null) gets a fresh expiry. The finish-vs-forfeit choice lands in a later
+  // commit; here we only guarantee a paid plan always has an expiry.
+  const newSubscriptionEndsAt =
+    newPlan === "free"
+      ? null
+      : isPaidActive(org)
+        ? org.subscriptionEndsAt
+        : computeSubscriptionEndsAt(newPlan);
+
   await prisma.organization.update({
     where: { id: auth.organizationId },
     data: {
@@ -79,7 +93,7 @@ export async function PATCH(request: NextRequest) {
       maxLeads: limits.maxLeads,
       maxEmailAccounts: limits.maxEmailAccounts,
       maxSubAccounts: limits.maxSubAccounts,
-      ...(newPlan !== "free" && !org.plan ? {} : {}),
+      subscriptionEndsAt: newSubscriptionEndsAt,
     },
   });
 
