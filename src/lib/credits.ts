@@ -71,10 +71,23 @@ export async function consumeCredits(
     };
   }
 
-  await prisma.credit.update({
-    where: { id: credit.id },
+  // Atomic decrement guarded on the balance (SEC-A14): the WHERE clause re-checks
+  // `credits >= cost` inside the UPDATE, so two concurrent calls reading the same
+  // stale balance can't both succeed — the loser matches 0 rows. Prevents the
+  // check-then-decrement race from driving credits negative.
+  const applied = await prisma.credit.updateMany({
+    where: { id: credit.id, credits: { gte: resolvedCost } },
     data: { credits: { decrement: resolvedCost } },
   });
+  if (applied.count === 0) {
+    return {
+      success: false,
+      creditsConsumed: 0,
+      message: "Insufficient credits",
+      required: resolvedCost,
+      available: credit.credits,
+    };
+  }
   await prisma.creditConsumption.create({
     data: { organizationId, creditId: credit.id, actionType, creditsConsumed: resolvedCost, details: details || null },
   });

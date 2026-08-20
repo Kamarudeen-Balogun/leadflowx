@@ -163,13 +163,23 @@ export async function PATCH(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Consume credits
-    credit = await prisma.credit.update({
-      where: { id: credit.id },
-      data: {
-        credits: { decrement: creditsToConsume },
-      },
+    // Consume credits — atomic decrement guarded on balance (SEC-A14). The WHERE
+    // re-checks `credits >= cost` inside the UPDATE so concurrent consumers can't
+    // both pass a stale read and take the balance negative.
+    const applied = await prisma.credit.updateMany({
+      where: { id: credit.id, credits: { gte: creditsToConsume } },
+      data: { credits: { decrement: creditsToConsume } },
     });
+    if (applied.count === 0) {
+      return NextResponse.json({
+        error: "Insufficient credits",
+        required: creditsToConsume,
+        available: credit.credits,
+        subscriptionActive: false,
+      }, { status: 400 });
+    }
+    // Re-read the post-decrement balance for the response.
+    credit = (await prisma.credit.findUnique({ where: { id: credit.id } }))!;
 
     // Record consumption
     await prisma.creditConsumption.create({

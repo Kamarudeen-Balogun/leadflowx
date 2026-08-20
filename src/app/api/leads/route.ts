@@ -102,12 +102,15 @@ async function consumeCredits(organizationId: string, actionType: string, detail
     return { success: false, creditsConsumed: 0, message: "Insufficient credits" };
   }
 
-  await prisma.credit.update({
-    where: { id: credit.id },
-    data: {
-      credits: { decrement: creditsToConsume },
-    },
+  // Atomic decrement guarded on balance (SEC-A14) — prevents the check-then-decrement
+  // race from driving credits negative under concurrent lead creation.
+  const applied = await prisma.credit.updateMany({
+    where: { id: credit.id, credits: { gte: creditsToConsume } },
+    data: { credits: { decrement: creditsToConsume } },
   });
+  if (applied.count === 0) {
+    return { success: false, creditsConsumed: 0, message: "Insufficient credits" };
+  }
 
   await prisma.creditConsumption.create({
     data: {
