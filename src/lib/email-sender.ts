@@ -5,6 +5,7 @@ import { getCachedSettings } from './settings-cache';
 import { wrapEmailHTML } from './email-styles';
 import { createNotification } from './notifications';
 import { SITE_URL } from './site';
+import { signTrackedUrl } from './click-signing';
 
 // Canonical public origin. Falls back to SITE_URL (the resolved production
 // origin) rather than a stale ngrok/dev host so absolute links and the
@@ -156,7 +157,8 @@ function rewriteLinksForTracking(html: string, trackingId: string, appUrl: strin
       if (url.includes('/api/track/') || url.includes('/api/unsubscribe')) {
         return match;
       }
-      const tracked = `${appUrl}/api/track/click/${trackingId}?url=${encodeURIComponent(url)}`;
+      const sig = signTrackedUrl(trackingId, url);
+      const tracked = `${appUrl}/api/track/click/${trackingId}?url=${encodeURIComponent(url)}&sig=${sig}`;
       return `href="${tracked}"`;
     }
   );
