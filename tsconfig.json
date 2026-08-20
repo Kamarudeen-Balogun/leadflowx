@@ -39,6 +39,7 @@
     "node_modules",
     "prisma",
     "scripts",
-    "supabase"
+    "supabase",
+    "tests"
   ]
 }
