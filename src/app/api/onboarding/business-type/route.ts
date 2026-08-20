@@ -24,6 +24,13 @@ export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // SEC-A08: business type is org-wide config (drives the workflow gallery and
+  // app_settings), so restrict writes to owner/admin. Reads (GET) stay open to
+  // any member.
+  if (auth.userRole !== "owner" && auth.userRole !== "admin") {
+    return NextResponse.json({ error: "Forbidden — owner or admin only" }, { status: 403 });
+  }
+
   const body = await request.json().catch(() => ({}));
   const businessType = typeof body.businessType === "string" ? body.businessType : "";
 

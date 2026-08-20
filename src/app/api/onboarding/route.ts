@@ -48,6 +48,15 @@ export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // SEC-A08: onboarding writes org-wide config (accountType, use-cases, team
+  // size, per-account-type plan limits, business profile, seeded workflow), so
+  // only an owner/admin may complete it. The signup wizard is always run by the
+  // org creator (owner), and members never re-run onboarding on an already-
+  // completed org, so this doesn't block the legitimate flow.
+  if (auth.userRole !== "owner" && auth.userRole !== "admin") {
+    return NextResponse.json({ error: "Forbidden — owner or admin only" }, { status: 403 });
+  }
+
   const body = await request.json().catch(() => ({}));
 
   const accountType = VALID_ACCOUNT_TYPES.has(body.accountType) ? body.accountType : "organization";
