@@ -7,6 +7,11 @@ import { consumeCredits } from "@/lib/credits";
 import { CREDIT_COSTS } from "@/lib/credit-costs";
 import { checkRateLimit } from "@/lib/sanitize";
 
+// Deep research runs synchronously here (crawl + up to two AI calls). Give it
+// the full Vercel Hobby ceiling; enrichLead's own deadline budget keeps the
+// real runtime well under this. Mirrors vercel.json's /api/agents/** setting.
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -21,7 +26,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const body = await request.json();
+  // Guard the body parse — a malformed/empty body must be a 400, not an
+  // unhandled 500. Kept as the same loosely-typed shape as before.
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
   const { leadId, name, company, email, title, linkedin, companyWebsite } = body;
 
   if (!leadId && !name) {

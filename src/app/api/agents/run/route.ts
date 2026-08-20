@@ -191,8 +191,8 @@ async function _legacyRunWebScraper(organizationId?: string) {
         data: { status: "done", completedAt: new Date() },
       });
 
-      await prisma.agentAction.update({
-        where: { id: (await prisma.agentAction.findFirst({ where: { leadId: lead.id, agentType: "WEB_SCRAPER", status: "RUNNING" } }))!.id },
+      await prisma.agentAction.updateMany({
+        where: { leadId: lead.id, agentType: "WEB_SCRAPER", status: "RUNNING" },
         data: { status: "COMPLETED", output: JSON.stringify(enrichment), completedAt: new Date() },
       });
 
