@@ -133,10 +133,13 @@ type OrgResolveDb = {
  * payload FIRST and always scope dedup to it, so an ingest can only ever touch
  * leads in the org its own payload resolves to — never an arbitrary tenant's.
  *
- * When forcedOrgId is set (public capture form, per-org webhook — org known from
- * the URL/token) it is used verbatim. Otherwise the org is resolved/created from
- * the payload company, falling back to the oldest org (or a "Default" org) — the
- * legacy global-webhook behavior, minus the cross-tenant dedup.
+ * When forcedOrgId is set it is used verbatim. As of SEC-A10 EVERY production
+ * ingest route pins the org from the URL/token/session (capture form, per-org
+ * webhook, and the global /api/webhooks/lead — which now requires a session or
+ * webhook secret), so the payload-inference branch below (company-name match →
+ * new org → oldest/"Default" org) is legacy and only exercised by unit tests.
+ * Do NOT wire a new unauthenticated caller to it: inferring the org from the
+ * payload is what allowed cross-tenant injection and unbounded org creation.
  */
 export async function resolveOrgAndDedup(
   params: { email: string; company: string | null; forcedOrgId?: string },
