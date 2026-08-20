@@ -3,10 +3,23 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead } from "@/lib/ai-agent";
 import { friendlyAiError } from "@/lib/ai/errors";
+import { consumeCredits } from "@/lib/credits";
+import { CREDIT_COSTS } from "@/lib/credit-costs";
+import { checkRateLimit } from "@/lib/sanitize";
 
 export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Rate limit this paid AI call per org (SEC-A12) — one enrich = one upstream
+  // provider request, so an unthrottled endpoint is a cost-amplification vector.
+  const rl = checkRateLimit(`ai_enrich_${auth.organizationId}`, 30, 60000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please try again shortly.", retryAfter: Math.ceil((rl.resetTime - Date.now()) / 1000) },
+      { status: 429 },
+    );
+  }
 
   const body = await request.json();
   const { leadId, name, company, email, title, linkedin, companyWebsite } = body;
@@ -19,6 +32,19 @@ export async function POST(request: NextRequest) {
   if (leadId) {
     lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId: auth.organizationId } });
     if (!lead) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+  }
+
+  // Meter the AI call (SEC-A12). Admins are exempt; consumeCredits is a no-op
+  // while the subscription/trial is active, so this only charges once the org
+  // has lapsed — and blocks with 402 when it can no longer afford the call.
+  if (!auth.isPlatformAdmin) {
+    const charged = await consumeCredits(auth.organizationId, "ENRICH_LEAD", CREDIT_COSTS.ENRICH_LEAD, "AI enrichment");
+    if (!charged.success) {
+      return NextResponse.json(
+        { error: "Your free trial has ended and you're out of credits. Watch an ad or upgrade to keep using AI.", reason: "insufficient_credits" },
+        { status: 402 },
+      );
+    }
   }
 
   const leadData = {

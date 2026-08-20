@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuthContext } from '@/lib/auth';
 import { callAI } from '@/lib/ai-agent';
 import { friendlyAiError } from '@/lib/ai/errors';
+import { consumeCredits } from '@/lib/credits';
+import { CREDIT_COSTS } from '@/lib/credit-costs';
+import { checkRateLimit } from '@/lib/sanitize';
 
 // ── AI Email Template Generator API ──────────────────────────────────────────────
 // Generates an email template from a prompt using the org's configured AI
@@ -21,6 +24,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Rate limit this paid AI call per org (SEC-A12) — throttles cost amplification.
+  const rl = checkRateLimit(`ai_email_template_${auth.organizationId}`, 20, 60000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'Rate limit exceeded. Please try again shortly.', retryAfter: Math.ceil((rl.resetTime - Date.now()) / 1000) },
+      { status: 429 },
+    );
+  }
+
   try {
     const body = await request.json();
     const { prompt, segment } = body;
@@ -37,6 +49,17 @@ export async function POST(request: NextRequest) {
         success: false,
         error: 'Please select a target segment'
       }, { status: 400 });
+    }
+
+    // Meter the AI call (SEC-A12) — admin-exempt, subscription-gated, 402 when lapsed and out of credits.
+    if (!auth.isPlatformAdmin) {
+      const charged = await consumeCredits(auth.organizationId, 'USE_AI_DRAFT', CREDIT_COSTS.USE_AI_DRAFT, 'AI email template');
+      if (!charged.success) {
+        return NextResponse.json(
+          { success: false, error: "Your free trial has ended and you're out of credits. Watch an ad or upgrade to keep using AI.", reason: 'insufficient_credits' },
+          { status: 402 },
+        );
+      }
     }
 
     // Define system prompt for email template generation

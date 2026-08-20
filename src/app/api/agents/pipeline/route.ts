@@ -5,6 +5,9 @@ import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
 import { friendlyAiError } from "@/lib/ai/errors";
 import { createNotification } from "@/lib/notifications";
+import { consumeCredits } from "@/lib/credits";
+import { CREDIT_COSTS } from "@/lib/credit-costs";
+import { checkRateLimit } from "@/lib/sanitize";
 
 // GET: List leads ready for processing (for Make.com polling)
 export async function GET(request: NextRequest) {
@@ -48,6 +51,16 @@ export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Rate limit the pipeline per org (SEC-A12) — one run fans out to up to three
+  // upstream AI calls, so this is the heaviest cost vector of the agent routes.
+  const rl = checkRateLimit(`ai_pipeline_${auth.organizationId}`, 20, 60000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please try again shortly.", retryAfter: Math.ceil((rl.resetTime - Date.now()) / 1000) },
+      { status: 429 },
+    );
+  }
+
   const body = await request.json();
   const { leadId, step, companyWebsite } = body;
 
@@ -60,6 +73,23 @@ export async function POST(request: NextRequest) {
 
   if (lead.unsubscribed) {
     return NextResponse.json({ error: "Lead is unsubscribed", skipped: true });
+  }
+
+  // Meter the pipeline once, up front (SEC-A12) — but only when at least one AI
+  // step will actually run, so a fully-cached lead (nothing to do) is never
+  // billed. Admin-exempt; consumeCredits no-ops while the subscription/trial is
+  // active, so this only bites once the org has lapsed and is out of credits.
+  const willEnrich = (!step || step === "enrich") && !lead.aiContextSummary;
+  const willScore = (!step || step === "score") && lead.intentScore === 0;
+  const willDraft = (!step || step === "draft") && lead.intentScore >= 80 && !lead.outreachSubject;
+  if (!auth.isPlatformAdmin && (willEnrich || willScore || willDraft)) {
+    const charged = await consumeCredits(auth.organizationId, "WORKFLOW_RUN", CREDIT_COSTS.WORKFLOW_RUN, "AI pipeline run");
+    if (!charged.success) {
+      return NextResponse.json(
+        { error: "Your free trial has ended and you're out of credits. Watch an ad or upgrade to keep using AI.", reason: "insufficient_credits" },
+        { status: 402 },
+      );
+    }
   }
 
   const result: Record<string, any> = { leadId, steps: [] };

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
 import { friendlyAiError } from "@/lib/ai/errors";
+import { checkRateLimit } from "@/lib/sanitize";
 import { processQueue, getQueueStatus } from "@/lib/queue-processor";
 import { PipelineStage } from "@prisma/client";
 
@@ -11,6 +12,18 @@ const VALID_AGENT_TYPES = ["WEB_SCRAPER", "INTENT_SCORER", "OUTREACH_DRAFTER"];
 export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
   if (!auth) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Rate limit agent runs per org (SEC-A12). This route drives a bounded batch
+  // (≤5 leads) through the AI helpers; the underlying per-lead cost is metered
+  // where those leads originate, so here we throttle rather than charge — an
+  // empty queue would otherwise make a flat charge bill for no work done.
+  const rl = checkRateLimit(`ai_run_${auth.organizationId}`, 15, 60000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please try again shortly.", retryAfter: Math.ceil((rl.resetTime - Date.now()) / 1000) },
+      { status: 429 },
+    );
+  }
 
   const body = await request.json();
   const { agentType } = body;
