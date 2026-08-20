@@ -6,8 +6,12 @@
 import { safeFetch } from "./safe-fetch";
 
 const MODAL_CRAWLER_URL = process.env.MODAL_CRAWLER_URL || "http://localhost:8000";
-const MODAL_TIMEOUT_MS = 120000; // 2 min — Crawl4AI needs time to launch browser + crawl
-const FALLBACK_TIMEOUT_MS = 15000; // 15s for direct fetch
+// Deep research runs inside a single synchronous request bounded by Vercel's
+// 60s function cap (see vercel.json + enrichLead's deadline budget). A crawl
+// that can't finish in ~18s isn't viable in that window, so bound Modal tightly
+// and fall back to a fast direct fetch rather than blow the request budget.
+const MODAL_TIMEOUT_MS = 18000; // 18s — hard ceiling for a Modal crawl attempt
+const FALLBACK_TIMEOUT_MS = 12000; // 12s for the direct-fetch fallback
 
 export interface CrawlResult {
   success: boolean;
@@ -177,7 +181,7 @@ async function checkModalHealth(): Promise<boolean> {
   lastHealthCheck = now;
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 4000);
     const res = await fetch(`${MODAL_CRAWLER_URL}/health`, { signal: controller.signal });
     clearTimeout(timeout);
     modalHealthy = res.ok;

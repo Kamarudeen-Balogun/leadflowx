@@ -15,7 +15,7 @@
     },
     "src/app/api/agents/**/*.ts": {
       "memory": 2048,
-      "maxDuration": 30
+      "maxDuration": 60
     },
     "src/app/api/webhooks/**/*.ts": {
       "memory": 512,
