@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import {
@@ -59,60 +60,107 @@ export async function POST(request: NextRequest) {
     }
 
     // Enforce a per-org daily cap so the free tier can't be farmed indefinitely.
+    //
+    // SEC-A27: the cap check, the single-use session claim, and the credit grant
+    // all run in ONE serializable transaction. Previously the cap was a
+    // check-then-act — the daily sum was read, then the claim/grant happened as
+    // separate statements — so concurrent claims with DISTINCT sessionIds each
+    // read the same pre-write sum and all granted, blowing past the 40/day cap.
+    // Under Serializable, overlapping claims that both read the daily total and
+    // both insert conflict; the loser aborts (P2034) and is asked to retry, by
+    // which point the total reflects the winner's grant and the cap holds. Since
+    // legitimate use is one ad at a time, a real user never hits the conflict —
+    // only a concurrent farming burst does, which is exactly what we want to fail.
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const earnedToday = await prisma.adCredit.aggregate({
-      where: { organizationId: auth.organizationId, createdAt: { gte: since } },
-      _sum: { creditsEarned: true },
-    });
-    const alreadyEarned = earnedToday._sum.creditsEarned ?? 0;
-    if (alreadyEarned >= MAX_AD_CREDITS_PER_DAY) {
-      // Claim the session so it can't be reused, but grant nothing.
-      await prisma.adSession.update({ where: { id: session.id }, data: { claimedAt: new Date() } });
+
+    let outcome:
+      | { kind: "already_claimed" }
+      | { kind: "capped" }
+      | { kind: "granted"; grant: number; credits: number };
+    try {
+      outcome = await prisma.$transaction(
+        async (tx) => {
+          // Claim the session (single-use). If already claimed, stop — no grant.
+          const claimed = await tx.adSession.updateMany({
+            where: { id: session.id, claimedAt: null },
+            data: { claimedAt: new Date() },
+          });
+          if (claimed.count === 0) {
+            return { kind: "already_claimed" as const };
+          }
+
+          // Re-read today's earnings INSIDE the txn so the decision is atomic.
+          const earnedToday = await tx.adCredit.aggregate({
+            where: { organizationId: auth.organizationId, createdAt: { gte: since } },
+            _sum: { creditsEarned: true },
+          });
+          const alreadyEarned = earnedToday._sum.creditsEarned ?? 0;
+          if (alreadyEarned >= MAX_AD_CREDITS_PER_DAY) {
+            // Session stays claimed (can't be reused) but nothing is granted.
+            return { kind: "capped" as const };
+          }
+
+          // Grant no more than the remaining daily allowance.
+          const grant = Math.min(CREDITS_PER_AD, MAX_AD_CREDITS_PER_DAY - alreadyEarned);
+
+          let credit = await tx.credit.findFirst({ where: { organizationId: auth.organizationId } });
+          if (!credit) {
+            credit = await tx.credit.create({
+              data: { organizationId: auth.organizationId, credits: grant },
+            });
+          } else {
+            credit = await tx.credit.update({
+              where: { id: credit.id },
+              data: { credits: { increment: grant } },
+            });
+          }
+
+          await tx.adCredit.create({
+            data: {
+              organizationId: auth.organizationId,
+              creditId: credit.id,
+              adViews: 1,
+              creditsEarned: grant,
+              adPlatform: session.adPlatform,
+            },
+          });
+
+          await tx.adSession.update({
+            where: { id: session.id },
+            data: { creditsToGrant: grant },
+          });
+
+          return { kind: "granted" as const, grant, credits: credit.credits };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (txErr) {
+      // Serialization failure (P2034) means concurrent claims collided — the cap
+      // is doing its job. The aborted txn rolled the claim back, so the session
+      // was NOT consumed; ask the caller to retry.
+      if (txErr instanceof Prisma.PrismaClientKnownRequestError && txErr.code === "P2034") {
+        return NextResponse.json(
+          { error: "Too many simultaneous claims — please try again in a moment." },
+          { status: 429 },
+        );
+      }
+      throw txErr;
+    }
+
+    if (outcome.kind === "already_claimed") {
+      return NextResponse.json({ error: "This ad has already been credited" }, { status: 409 });
+    }
+    if (outcome.kind === "capped") {
       return NextResponse.json(
         { error: "Daily ad-credit limit reached. Come back tomorrow or upgrade for unlimited use." },
         { status: 429 },
       );
     }
 
-    // Grant no more than the remaining daily allowance.
-    const grant = Math.min(CREDITS_PER_AD, MAX_AD_CREDITS_PER_DAY - alreadyEarned);
-
-    // Claim + grant atomically-ish: mark the session claimed first so a race
-    // can't double-spend it, then credit.
-    const claimed = await prisma.adSession.updateMany({
-      where: { id: session.id, claimedAt: null },
-      data: { claimedAt: new Date(), creditsToGrant: grant },
-    });
-    if (claimed.count === 0) {
-      return NextResponse.json({ error: "This ad has already been credited" }, { status: 409 });
-    }
-
-    let credit = await prisma.credit.findFirst({ where: { organizationId: auth.organizationId } });
-    if (!credit) {
-      credit = await prisma.credit.create({
-        data: { organizationId: auth.organizationId, credits: grant },
-      });
-    } else {
-      credit = await prisma.credit.update({
-        where: { id: credit.id },
-        data: { credits: { increment: grant } },
-      });
-    }
-
-    await prisma.adCredit.create({
-      data: {
-        organizationId: auth.organizationId,
-        creditId: credit.id,
-        adViews: 1,
-        creditsEarned: grant,
-        adPlatform: session.adPlatform,
-      },
-    });
-
     return NextResponse.json({
       success: true,
-      credits: credit.credits,
-      creditsEarned: grant,
+      credits: outcome.credits,
+      creditsEarned: outcome.grant,
       message: "Thanks for watching! Credits added to your account.",
     });
   } catch (error) {
