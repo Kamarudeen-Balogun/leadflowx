@@ -115,7 +115,11 @@ async function checkAccountReplies(account: EmailAccount): Promise<{ checked: nu
       host: imapHost,
       port: imapPort,
       tls: true,
-      tlsOptions: { rejectUnauthorized: false },
+      // SEC-A26: verify the mail server's TLS certificate. This is a credentialed
+      // channel (IMAP user + decrypted password) carrying private mail, so a
+      // silently-accepted certificate = MITM of both the mail and the creds.
+      // `servername` pins SNI / hostname verification to the configured host.
+      tlsOptions: { rejectUnauthorized: true, servername: imapHost },
       connTimeout: 10000,
       authTimeout: 10000,
     });
