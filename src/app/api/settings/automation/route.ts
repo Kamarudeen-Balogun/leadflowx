@@ -75,6 +75,17 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // SEC-A02: automation config is entirely org-wide (auto-send, approval
+    // gates, notification routing). Any authenticated member could previously
+    // flip it — e.g. turn OFF email-approval so drafts auto-send. Writes are
+    // owner/admin only; reads (GET) stay open to any member.
+    if (auth.userRole !== 'owner' && auth.userRole !== 'admin') {
+      return NextResponse.json(
+        { error: 'Forbidden — owner or admin only' },
+        { status: 403 }
+      )
+    }
+
     const body = await request.json()
     
     // Validate settings keys
