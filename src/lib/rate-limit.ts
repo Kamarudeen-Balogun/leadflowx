@@ -35,17 +35,27 @@ export interface RateLimitResult {
  * Get client IP from request
  */
 export function getClientIp(request: NextRequest): string {
-  // Vercel/Cloudflare headers
+  // SEC-A16: prefer platform-set headers that the client cannot spoof. On Vercel
+  // `x-vercel-forwarded-for` and `x-real-ip` are written by the edge from the
+  // real TCP peer. The LEFTMOST value of a raw `x-forwarded-for` is attacker-
+  // settable (a client can prepend a bogus hop; the platform only appends), so
+  // trusting it first let an attacker rotate it to mint unlimited rate-limit
+  // buckets and bypass the limit entirely. Use raw XFF only as a last resort.
+  const vercelIp = request.headers.get('x-vercel-forwarded-for');
+  if (vercelIp) {
+    return vercelIp.split(',')[0].trim();
+  }
+
+  const realIp = request.headers.get('x-real-ip');
+  if (realIp) {
+    return realIp.trim();
+  }
+
   const forwardedFor = request.headers.get('x-forwarded-for');
   if (forwardedFor) {
     return forwardedFor.split(',')[0].trim();
   }
-  
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp;
-  }
-  
+
   // Fallback
   return 'unknown';
 }
@@ -88,20 +98,25 @@ export async function rateLimit(
     }
   }
 
-  // If Redis not configured, allow all requests
-  if (!isRedisConfigured()) {
-    console.warn('[RateLimit] Redis not configured, skipping rate limit');
-    return {
-      success: true,
-      remaining: max,
-      reset: Math.ceil(windowMs / 1000),
-      current: 0,
-      headers: createRateLimitHeaders(max, max, Math.ceil(windowMs / 1000)),
-    };
-  }
-
   const ip = getClientIp(request);
   const key = `${keyPrefix}:${ip}`;
+
+  // SEC-A16: if Redis isn't configured, fall back to the in-memory limiter
+  // rather than allowing everything through. In-memory is per-instance (not
+  // shared across serverless invocations), so it's weaker than Redis — but it
+  // is NOT fail-open: a single instance still enforces the ceiling, so a burst
+  // hitting one warm lambda is throttled instead of waved through.
+  if (!isRedisConfigured()) {
+    const mem = checkRateLimitMemory(key, max, windowMs);
+    const reset = Math.max(0, Math.ceil((mem.resetTime - Date.now()) / 1000));
+    return {
+      success: mem.allowed,
+      remaining: mem.remaining,
+      reset,
+      current: max - mem.remaining,
+      headers: createRateLimitHeaders(max, mem.remaining, reset),
+    };
+  }
 
   // Increment counter
   const current = await cacheIncr(key, Math.ceil(windowMs / 1000));
