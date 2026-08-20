@@ -314,6 +314,15 @@ export async function enrichLead(leadData: LeadInput, organizationId?: string): 
   signals: string[];
   researchData: string;
 }> {
+  // Overall deadline budget. Deep research runs synchronously inside a single
+  // request bounded by Vercel's 60s function cap; each AI call and the crawl are
+  // individually bounded, and before the expensive second call we check what's
+  // left. Invariant: this function never runs past ~52s and always resolves to a
+  // typed result or throws a typed AiError — it never hangs into a 504.
+  const start = Date.now();
+  const DEADLINE_MS = 52_000;
+  const remainingBudget = () => DEADLINE_MS - (Date.now() - start);
+
   let websiteContent = "";
   let companyInfo: ReturnType<typeof extractCompanyInfo> = {};
   let crawledUrl = "";
@@ -343,38 +352,60 @@ ${leadData.companySize ? `Company Size: ${leadData.companySize}` : ""}
 ${leadData.interests ? `Interests: ${leadData.interests}` : ""}
 ${leadData.notes ? `Notes: ${leadData.notes}` : ""}`,
     },
-  ], { organizationId });
+  ], { organizationId, timeoutMs: 15_000 });
 
-  // Check if AI needs more data
-  let parsed: any;
-  try {
-    const cleaned = initialResult.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-    parsed = JSON.parse(cleaned);
-  } catch {
-    // If parsing fails, assume we need more data
-    parsed = { needsMoreData: true, reason: "AI response parsing failed" };
-  }
-  if (!parsed.needsMoreData && parsed.contextSummary && parsed.contextSummary.length > 50) {
+  // Safe parse — a literal `null` or a non-object from the model must not throw.
+  // The old inline `JSON.parse` + `parsed.needsMoreData` deref crashed on `null`.
+  const rawTriage = parseJSON(initialResult);
+  const triage = rawTriage && typeof rawTriage === "object" ? rawTriage : null;
+  if (
+    triage &&
+    !triage.needsMoreData &&
+    typeof triage.contextSummary === "string" &&
+    triage.contextSummary.length > 50
+  ) {
     return {
-      contextSummary: parsed.contextSummary,
-      signals: parsed.signals || [],
-      researchData: parsed.researchData || "",
+      contextSummary: triage.contextSummary,
+      signals: Array.isArray(triage.signals) ? triage.signals : [],
+      researchData: typeof triage.researchData === "string" ? triage.researchData : "",
     };
   }
 
-  // AI needs more data — now crawl the website
-
+  // AI needs more data — now crawl the website. A crawler failure must never
+  // kill enrichment: catch it and proceed with whatever data we already have.
   const domain = leadData.companyWebsite
     ? (leadData.companyWebsite.startsWith("http") ? leadData.companyWebsite : `https://${leadData.companyWebsite}`)
     : guessCompanyDomain(leadData.company);
 
   if (domain) {
-    const crawlResult = await smartCrawl(domain, leadData.company);
-    if (crawlResult.success && crawlResult.markdown) {
-      websiteContent = crawlResult.markdown.slice(0, 4000);
-      crawledUrl = crawlResult.url || domain;
-      companyInfo = extractCompanyInfo(crawlResult.markdown);
+    try {
+      const crawlResult = await smartCrawl(domain, leadData.company);
+      if (crawlResult.success && crawlResult.markdown) {
+        websiteContent = crawlResult.markdown.slice(0, 4000);
+        crawledUrl = crawlResult.url || domain;
+        companyInfo = extractCompanyInfo(crawlResult.markdown);
+      }
+    } catch (err) {
+      console.error(
+        "[enrichLead] crawl failed, continuing without website data:",
+        err instanceof Error ? err.message : err,
+      );
     }
+  }
+
+  // Out of budget for the second (deep) AI call? Return the best-effort triage
+  // result if it produced anything usable, otherwise surface a typed timeout.
+  // Never risk running past the function cap into a 504.
+  const remaining = remainingBudget();
+  if (remaining < 6_000) {
+    if (triage && typeof triage.contextSummary === "string" && triage.contextSummary.length > 30) {
+      return {
+        contextSummary: triage.contextSummary,
+        signals: Array.isArray(triage.signals) ? triage.signals : [],
+        researchData: typeof triage.researchData === "string" ? triage.researchData : "",
+      };
+    }
+    throw new AiError("timeout", { detail: "enrichment deadline reached before deep analysis" });
   }
 
   // Step 2: Build the full research prompt with crawled data
@@ -436,13 +467,13 @@ ${buildLeadProfile(leadData)}${techSection}${hiringSection}${productsSection}${w
 
 Provide deep, actionable intelligence. Be specific — don't be generic.`,
     },
-  ], { organizationId });
+  ], { organizationId, timeoutMs: Math.min(20_000, remaining) });
 
   const finalParsed = parseJSON(result);
-  if (finalParsed) {
+  if (finalParsed && typeof finalParsed === "object") {
     return {
       contextSummary: finalParsed.contextSummary || "Analysis pending.",
-      signals: finalParsed.signals || [],
+      signals: Array.isArray(finalParsed.signals) ? finalParsed.signals : [],
       researchData: finalParsed.researchData || "",
     };
   }
