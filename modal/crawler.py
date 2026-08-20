@@ -85,16 +85,32 @@ async def crawl_url(url: str, options: Optional[dict] = None) -> dict:
                     "links": [],
                 }
 
-            # Extract metadata
+            # Extract metadata — defensively, so a missing tag/attribute (e.g. a
+            # <meta name="description"> with no content=, or a None title.string)
+            # can't raise and fail the whole crawl. Keep whatever we can gather.
             soup = BeautifulSoup(result.html, "html.parser")
-            metadata = {
-                "title": soup.title.string if soup.title else "",
-                "description": soup.find("meta", {"name": "description"})["content"] if soup.find("meta", {"name": "description"}) else "",
-                "author": soup.find("meta", {"name": "author"})["content"] if soup.find("meta", {"name": "author"}) else "",
-            }
+            metadata = {"title": "", "description": "", "author": ""}
+            try:
+                if soup.title and soup.title.string:
+                    metadata["title"] = str(soup.title.string).strip()
+                desc = soup.find("meta", {"name": "description"})
+                if desc and desc.get("content"):
+                    metadata["description"] = str(desc.get("content")).strip()
+                author = soup.find("meta", {"name": "author"})
+                if author and author.get("content"):
+                    metadata["author"] = str(author.get("content")).strip()
+            except Exception:
+                pass  # partial metadata is fine — the markdown is what matters
 
-            # Extract links
-            links = [a.get("href") for a in soup.find_all("a", href=True) if a.get("href").startswith("http")]
+            # Extract links (same defensive stance — never let a stray href kill the run)
+            links = []
+            try:
+                for a in soup.find_all("a", href=True):
+                    href = a.get("href")
+                    if isinstance(href, str) and href.startswith("http"):
+                        links.append(href)
+            except Exception:
+                pass
 
             return {
                 "success": True,
@@ -133,8 +149,10 @@ async def crawl_batch(urls: list[str], options: Optional[dict] = None) -> list[d
     """
     import asyncio
 
-    # Crawl all URLs in parallel
-    tasks = [crawl_url.remote(url, options) for url in urls]
+    # Crawl all URLs in parallel. Use .remote.aio() — the async variant that
+    # returns an awaitable. Plain .remote() on an async Modal function RUNS it and
+    # returns the value, so awaiting/gathering it would blow up on a plain list.
+    tasks = [crawl_url.remote.aio(url, options) for url in urls]
     results = await asyncio.gather(*tasks)
 
     return results
@@ -186,7 +204,10 @@ def web_app():
             "delay": request.delay,
         }
 
-        result = await crawl_url.remote(request.url, options)
+        # .remote.aio() returns an awaitable; plain .remote() would return the
+        # dict itself, so `await` on it would raise "object dict can't be used in
+        # 'await'" — the bug that made every /crawl request 500.
+        result = await crawl_url.remote.aio(request.url, options)
 
         if not result["success"]:
             raise HTTPException(status_code=500, detail=result["error"])
@@ -202,7 +223,7 @@ def web_app():
         if not urls:
             raise HTTPException(status_code=400, detail="urls array is required")
 
-        results = await crawl_batch.remote(urls, options)
+        results = await crawl_batch.remote.aio(urls, options)
         return {"results": results}
 
     @app.get("/health")
