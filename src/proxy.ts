@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import { RateLimiters } from '@/lib/rate-limit';
 import { getSessionFromCookies } from '@/lib/session';
 import { isPublicPage } from '@/lib/public-paths';
+import { timingSafeEqual } from '@/lib/constant-time';
 
 const API_SECRET = process.env.API_SECRET;
 
@@ -238,7 +239,7 @@ export async function proxy(request: NextRequest) {
   const authQuery = request.nextUrl.searchParams.get('api_key');
   const providedKey = authHeader || authQuery;
 
-  if (!providedKey || providedKey !== API_SECRET) {
+  if (!providedKey || !API_SECRET || !timingSafeEqual(providedKey, API_SECRET)) {
     return NextResponse.json(
       { error: 'Unauthorized', message: 'Invalid or missing API key' },
       { status: 401 }

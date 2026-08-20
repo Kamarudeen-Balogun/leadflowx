@@ -1,6 +1,8 @@
 // The session HMAC key. In production a missing key must fail closed — a public
 // default would let anyone forge `lfx_session` cookies. Outside production we
 // fall back to a dev constant so local/test runs work without extra setup.
+import { timingSafeEqual } from './constant-time';
+
 const SECRET = (() => {
   const key = process.env.API_SECRET;
   if (key) return key;
@@ -53,6 +55,10 @@ async function createSignature(data: string): Promise<string> {
   return bufferToHex(signature);
 }
 
+// Constant-time HMAC comparison lives in ./constant-time (SEC-A23) so the
+// session cookie, cron secret, and API-key checks all share one audited
+// implementation.
+
 // Base64 encode (Edge Runtime compatible)
 function base64Encode(str: string): string {
   return btoa(str);
@@ -84,7 +90,7 @@ export async function verifySessionCookie(cookie: string | undefined): Promise<S
 
   const [encoded, sig] = parts;
   const expectedSig = await createSignature(encoded);
-  if (sig !== expectedSig) return null;
+  if (!timingSafeEqual(sig, expectedSig)) return null;
 
   try {
     const payload: SessionPayload = JSON.parse(base64Decode(encoded));

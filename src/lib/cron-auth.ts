@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { timingSafeEqual } from './constant-time';
 
 // ── Cron Route Authentication ───────────────────────────────────────────────────
 // Every /api/cron/* route is a scheduled job trigger, not a user-facing endpoint.
@@ -27,7 +28,9 @@ export function assertCronAuth(request: NextRequest): NextResponse | null {
   }
 
   const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  // Constant-time compare (SEC-A23) so a caller can't recover CRON_SECRET by
+  // measuring how long a wrong Bearer token takes to be rejected.
+  if (!authHeader || !timingSafeEqual(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json(
       { success: false, error: 'Unauthorized' },
       { status: 401 },
