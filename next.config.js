@@ -1,5 +1,41 @@
 import { withSentryConfig } from '@sentry/nextjs';
 
+// ── Content-Security-Policy (SEC-A20) ────────────────────────────────────────
+// Defense-in-depth on top of the app's other protections (output escaping,
+// HttpOnly cookies). This is deliberately CONSERVATIVE: the fetch/script/style
+// directives stay permissive so nothing currently working breaks — the app
+// relies on inline scripts (theme + JSON-LD), inline styles (React style props,
+// Tailwind), Google Fonts, browser→Supabase auth/realtime, the same-origin
+// Sentry tunnel (/monitoring), Google AdSense, and sandboxed srcDoc email
+// previews, none of which can be safely nonce'd without live regression testing.
+//
+// What it DOES lock down — and these cost nothing in normal operation:
+//   object-src 'none'        no Flash/plugin embeds
+//   base-uri 'self'          blocks injected <base> hijacking relative URLs
+//   form-action 'self'       an injected <form> can't POST creds to an attacker
+//   frame-ancestors 'none'   clickjacking — mirrors the existing XFO: DENY
+//   upgrade-insecure-requests  no mixed-content fetches
+//
+// Upgrade path (follow-up, needs live testing): move script-src to a per-request
+// nonce (Next.js middleware) to drop 'unsafe-inline' and tighten to a real
+// XSS-blocking policy.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:",
+  "style-src 'self' 'unsafe-inline' https:",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' https: wss:",
+  "media-src 'self' data: blob: https:",
+  "frame-src 'self' data: blob: https:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join('; ');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Allowed development origins
@@ -70,6 +106,11 @@ const nextConfig = {
           {
             key: 'Referrer-Policy',
             value: 'strict-origin-when-cross-origin',
+          },
+          {
+            // SEC-A20: see CONTENT_SECURITY_POLICY above.
+            key: 'Content-Security-Policy',
+            value: CONTENT_SECURITY_POLICY,
           },
         ],
       },
