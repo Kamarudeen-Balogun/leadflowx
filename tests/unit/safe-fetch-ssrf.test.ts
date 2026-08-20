@@ -78,6 +78,23 @@ test("assertSafeRequestUrl rejects dangerous schemes (stripped to empty by sanit
   );
 });
 
+test("SEC-A06: isBlockedIp blocks IPv4-mapped IPv6 in hex form + other embeddings/edges", () => {
+  // The hex encoding of a v4-mapped address previously slipped the guard.
+  assert.equal(isBlockedIp("::ffff:7f00:1"), true); // hex 127.0.0.1
+  assert.equal(isBlockedIp("::ffff:7f00:0001"), true); // zero-padded
+  assert.equal(isBlockedIp("::ffff:a9fe:a9fe"), true); // hex 169.254.169.254 (metadata)
+  assert.equal(isBlockedIp("::ffff:0a00:0203"), true); // hex 10.0.2.3
+  assert.equal(isBlockedIp("::ffff:c0a8:0101"), true); // hex 192.168.1.1
+  assert.equal(isBlockedIp("[::ffff:7f00:1]"), true); // bracketed literal
+  assert.equal(isBlockedIp("fe80::1%eth0"), true); // zone-id stripped
+  assert.equal(isBlockedIp("224.0.0.1"), true); // multicast 224/4
+  assert.equal(isBlockedIp("255.255.255.255"), true); // broadcast
+  assert.equal(isBlockedIp("999.1.1.1"), true); // malformed octet → block
+  // The v4-mapping itself is not what's blocked — a public mapped addr still passes.
+  assert.equal(isBlockedIp("::ffff:8.8.8.8"), false); // dotted public
+  assert.equal(isBlockedIp("::ffff:0808:0808"), false); // hex 8.8.8.8 public
+});
+
 test("assertSafeRequestUrl allows an ordinary public literal IP", async () => {
   const clean = await assertSafeRequestUrl("http://1.1.1.1/health");
   assert.equal(clean, "http://1.1.1.1/health");

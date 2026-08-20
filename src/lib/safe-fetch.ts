@@ -19,9 +19,14 @@ import { sanitizeUrl } from "./sanitize";
  * reserved range that a public request should never target.
  */
 export function isBlockedIp(ip: string): boolean {
-  const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  // Normalize: drop [brackets] and any %zone-id, lowercase.
+  const addr = ip.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+
+  const v4 = addr.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    const octets = [Number(v4[1]), Number(v4[2]), Number(v4[3]), Number(v4[4])];
+    if (octets.some((n) => n > 255)) return true; // malformed octet → block, never fetch
+    const [a, b] = octets;
     if (a === 10) return true; // 10.0.0.0/8
     if (a === 127) return true; // loopback
     if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
@@ -29,14 +34,47 @@ export function isBlockedIp(ip: string): boolean {
     if (a === 169 && b === 254) return true; // link-local + metadata
     if (a === 0) return true; // 0.0.0.0/8
     if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64/10
+    if (a >= 224) return true; // 224/4 multicast, 240/4 reserved, 255 broadcast
     return false;
   }
-  // IPv6 loopback / link-local / unique-local
-  const low = ip.toLowerCase();
-  if (low === "::1" || low === "::") return true;
-  if (low.startsWith("fe80") || low.startsWith("fc") || low.startsWith("fd")) return true;
-  if (low.startsWith("::ffff:")) return isBlockedIp(low.slice(7)); // v4-mapped
+
+  if (!addr.includes(":")) return false; // not an IP literal — a hostname; caller resolves it
+
+  // IPv6 loopback / unspecified / link-local / unique-local.
+  if (addr === "::1" || addr === "::") return true;
+  if (addr.startsWith("fe80") || addr.startsWith("fc") || addr.startsWith("fd")) return true;
+
+  // IPv4-mapped / -embedded IPv6 in ANY textual form — a private IPv4 can hide as:
+  //   ::ffff:1.2.3.4     dotted v4-mapped     ::ffff:7f00:1    hex v4-mapped (SEC-A06)
+  //   ::1.2.3.4          deprecated compat    64:ff9b::1.2.3.4 NAT64
+  // The previous code only handled the dotted "::ffff:" form via slice(7); the
+  // hex form (e.g. ::ffff:7f00:1 == 127.0.0.1) slipped through and was NOT
+  // blocked. Extract the embedded IPv4 and re-check it.
+  const embedded = extractEmbeddedV4(addr);
+  if (embedded) return isBlockedIp(embedded);
+
   return false;
+}
+
+/**
+ * Pull a private-rangeable IPv4 out of an IPv4-mapped/embedded IPv6 literal,
+ * covering both the dotted (::ffff:1.2.3.4) and hex (::ffff:7f00:1) encodings.
+ * Returns a dotted-quad string, or null if the address embeds no IPv4.
+ */
+function extractEmbeddedV4(addr: string): string | null {
+  // Any trailing dotted-quad (::ffff:1.2.3.4, ::1.2.3.4, 64:ff9b::1.2.3.4).
+  const dotted = addr.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dotted) return dotted[1];
+  // Hex v4-mapped: the two low hextets after ffff, e.g.
+  //   ::ffff:7f00:1    -> 127.0.0.1
+  //   ::ffff:a9fe:a9fe -> 169.254.169.254
+  const hex = addr.match(/:ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hex) {
+    const hi = parseInt(hex[1], 16);
+    const lo = parseInt(hex[2], 16);
+    return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+  }
+  return null;
 }
 
 export interface SafeUrlOptions {
