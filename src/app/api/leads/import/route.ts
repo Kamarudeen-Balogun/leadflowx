@@ -601,6 +601,30 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Monthly lead-cap enforcement (SEC-A27). Every other lead-creation path
+    // (lead-ingest, manual create in /api/leads) blocks once the org hits its
+    // plan's monthly maxLeads — bulk import did NOT, so a free-tier org could
+    // create unlimited leads via CSV and drive unbounded AI/enrichment/webhook
+    // cost. Fill up to the remaining monthly allowance (matching the ingest
+    // window: leads created since the 1st) and report the rest as capped rather
+    // than failing the whole import. Admins are exempt.
+    let remainingLeadBudget = Infinity;
+    if (!auth.isPlatformAdmin) {
+      const org = await prisma.organization.findUnique({
+        where: { id: auth.organizationId },
+        select: { maxLeads: true },
+      });
+      if (org) {
+        const monthStart = new Date();
+        monthStart.setDate(1);
+        monthStart.setHours(0, 0, 0, 0);
+        const leadsThisMonth = await prisma.lead.count({
+          where: { organizationId: auth.organizationId, createdAt: { gte: monthStart } },
+        });
+        remainingLeadBudget = Math.max(0, org.maxLeads - leadsThisMonth);
+      }
+    }
+
     // EFFICIENT DUPLICATE CHECK: Batch query all emails at once
     const emailsToCheck = valid.map(l => l.email.toLowerCase());
     
@@ -638,6 +662,7 @@ export async function POST(request: NextRequest) {
     const duplicates: any[] = [];
     const updated: any[] = [];
     const failed: any[] = [];
+    const capped: any[] = []; // would-be new leads skipped: monthly cap reached
 
     // Fields that can be merged (only update if existing is null/empty)
     const MERGEABLE_FIELDS = [
@@ -708,6 +733,14 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
+        // Monthly lead-cap enforcement (SEC-A27): only NEW leads consume the
+        // budget (merges/duplicates above don't grow the count). Once exhausted,
+        // skip the rest so the import can't exceed the plan limit.
+        if (remainingLeadBudget <= 0) {
+          capped.push({ email: leadData.email, name: leadData.name });
+          continue;
+        }
+
         // Normalize source
         const source = leadData.source ? normalizeSource(leadData.source) : 'WEB_FORM';
 
@@ -764,7 +797,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create notification for import result
-    const totalProcessed = created.length + updated.length + duplicates.length + failed.length;
+    const totalProcessed = created.length + updated.length + duplicates.length + failed.length + capped.length;
     
     if (created.length > 0 || updated.length > 0) {
       const messageParts = [];
@@ -847,6 +880,21 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    // Create notification for leads skipped by the monthly cap (SEC-A27)
+    if (capped.length > 0) {
+      await createNotification({
+        type: "import_warning",
+        title: "Some Leads Skipped — Monthly Limit Reached",
+        message: `${capped.length} lead${capped.length > 1 ? 's were' : ' was'} skipped because you've reached your plan's monthly lead limit. Upgrade your plan to import more.`,
+        organizationId: auth.organizationId,
+        data: {
+          capped: capped.length,
+          skipped: capped.slice(0, 10).map(c => ({ email: c.email, name: c.name })),
+        },
+        sendTelegram: false,
+      });
+    }
+
     // ── AI Processing Queue Integration ─────────────────────────────────────────
     // Enqueue newly created leads for AI processing (enrichment, scoring, outreach)
     if (created.length > 0) {
@@ -900,12 +948,14 @@ export async function POST(request: NextRequest) {
       updated: updated.length,
       duplicates: duplicates.length,
       failed: failed.length,
+      capped: capped.length,
       validationErrors: errors.length,
       details: {
         created: created.map(l => ({ id: l.id, name: l.name, email: l.email })),
         updated,
         duplicates,
         failed,
+        capped,
         validationErrors: errors,
       },
       mapping,
