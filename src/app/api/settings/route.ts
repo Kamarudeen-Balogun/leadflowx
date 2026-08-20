@@ -101,7 +101,8 @@ export async function PUT(request: NextRequest) {
   // Extract other settings
   const { name: _, jobRole: __, company: ___, ...otherSettings } = body;
 
-  // Update user profile (name and jobRole)
+  // Update user profile (name and jobRole) — a personal write, allowed for any
+  // authenticated member (owner/admin/member/viewer edit their own profile).
   if (name !== undefined || jobRole !== undefined) {
     await prisma.user.update({
       where: { id: auth.userId },
@@ -110,6 +111,20 @@ export async function PUT(request: NextRequest) {
         ...(jobRole !== undefined && { jobRole }),
       },
     });
+  }
+
+  // ── SEC-A01: org-scoped writes are owner/admin only ───────────────────────
+  // The settings client auto-saves the ENTIRE settings blob (profile + org
+  // config) on any change, so a non-admin who edits their own name/jobRole also
+  // POSTs the org's company name, SMTP/IMAP creds, webhook URLs, thresholds and
+  // notification config. Hard-403'ing the whole request would break profile
+  // saves, so we save the personal profile above for everyone, then stop here
+  // for non-admins — closing a mass-assignment / missing-authorization gap where
+  // any member could rewrite tenant-wide settings (and read-back credentials).
+  const isOrgAdmin = auth.userRole === "owner" || auth.userRole === "admin";
+  if (!isOrgAdmin) {
+    invalidateSettingsCache(auth.organizationId);
+    return NextResponse.json({ status: "saved" });
   }
 
   // Update organization/company name
