@@ -200,6 +200,7 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
   const [savingOutreach, setSavingOutreach] = useState(false);
   const [outreachSent, setOutreachSent] = useState(false);
   const [regeneratingOutreach, setRegeneratingOutreach] = useState(false);
+  const [researching, setResearching] = useState(false);
 
   // AI "next best action" suggestion (Phase 5) — fetched on demand.
   const [nextAction, setNextAction] = useState<{ action: string; reason: string } | null>(null);
@@ -624,6 +625,38 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
       setToast({ message: "Failed to regenerate outreach", icon: "error", variant: "info" });
     } finally {
       setRegeneratingOutreach(false);
+    }
+  };
+
+  // Deep Research: synchronously enrich this lead (crawl + AI analysis). The
+  // enrich route already returns a friendly, classified `error` for every
+  // failure mode (402 out-of-credits, 429 rate-limit, 502 AI error, 400), so we
+  // surface that message directly and never show a raw provider blob.
+  const handleDeepResearch = async () => {
+    setResearching(true);
+    try {
+      const res = await fetch("/api/agents/enrich", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ leadId: resolved.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setToast({
+          message: data.error || "Deep research couldn't finish. Please try again.",
+          icon: "error",
+          variant: "info",
+        });
+        return;
+      }
+      // Refresh the lead so the summary, signals, and crawl status update.
+      const leadRes = await fetch(`/api/leads/${resolved.id}`);
+      if (leadRes.ok) setLead(await leadRes.json());
+      setToast({ message: "Deep research complete", icon: "travel_explore", variant: "ai" });
+    } catch {
+      setToast({ message: "Deep research couldn't finish. Please try again.", icon: "error", variant: "info" });
+    } finally {
+      setResearching(false);
     }
   };
 
@@ -1137,6 +1170,10 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
                 <span className="material-symbols-outlined text-sm">send</span>
                 <span className="hidden sm:inline">Reach Out</span>
               </Button>
+              <Button variant="ai" size="sm" onClick={handleDeepResearch} loading={researching} disabled={leadClosed || researching} title={leadClosed ? "Lead is closed" : "Use AI to research this lead"}>
+                {!researching && <span className="material-symbols-outlined text-sm">travel_explore</span>}
+                <span className="hidden sm:inline">{researching ? "Researching…" : "Deep Research"}</span>
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => setShowScheduleModal(true)} disabled={leadClosed} title={leadClosed ? "Lead is closed" : "Schedule a meeting with this lead"}>
                 <span className="material-symbols-outlined text-sm">calendar_month</span>
                 <span className="hidden sm:inline">Schedule</span>
@@ -1541,16 +1578,70 @@ export default function LeadDetailPage({ params }: { params: Promise<{ id: strin
               </div>
             </div>
           ) : (
-            <div className="ai-insight-card rounded-xl p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="material-symbols-outlined text-secondary animate-spin-slow">psychology</span>
-                <h3 className="text-lg font-semibold">AI Analysis In Progress</h3>
-              </div>
-              <p className="text-sm text-text-secondary">Our agents are currently enriching this lead&apos;s profile. Check back shortly.</p>
-              <div className="mt-3 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
-                <div className="bg-gradient-to-r from-secondary to-primary h-full rounded-full w-[65%] animate-shimmer" />
-              </div>
-            </div>
+            (() => {
+              // Honest status keyed off the latest WEB_SCRAPER action, instead of
+              // a perpetual "in progress" bar that showed even when nothing ran.
+              const crawl = lead.agentActions?.find((a: any) => a.agentType === "WEB_SCRAPER");
+              const status = crawl?.status;
+
+              // Actively running (e.g. background queue enrichment) → in-progress.
+              if (status === "RUNNING" || status === "PENDING") {
+                return (
+                  <div className="ai-insight-card rounded-xl p-5">
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="material-symbols-outlined text-secondary animate-spin-slow">psychology</span>
+                      <h3 className="text-lg font-semibold">AI Analysis In Progress</h3>
+                    </div>
+                    <p className="text-sm text-text-secondary">Our agents are enriching this lead&apos;s profile. This can take up to a minute.</p>
+                    <div className="mt-3 h-1.5 bg-surface-container-highest rounded-full overflow-hidden">
+                      <div className="bg-gradient-to-r from-secondary to-primary h-full rounded-full w-[65%] animate-shimmer" />
+                    </div>
+                  </div>
+                );
+              }
+
+              // Latest attempt failed → show the reason + a retry. The enrich
+              // route stores the friendly error in `output` as { error }.
+              if (status === "FAILED") {
+                let reason = "";
+                try {
+                  const parsed = crawl?.output ? JSON.parse(crawl.output) : null;
+                  if (parsed && typeof parsed.error === "string") reason = parsed.error;
+                } catch { /* ignore malformed output — use the generic message */ }
+                return (
+                  <div className="ai-insight-card rounded-xl p-5">
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="material-symbols-outlined text-red-400">error</span>
+                      <h3 className="text-lg font-semibold">Deep Research Failed</h3>
+                    </div>
+                    <p className="text-sm text-text-secondary mb-4">
+                      {reason || "The last research attempt didn't finish. You can try again."}
+                    </p>
+                    <Button variant="ai" size="sm" onClick={handleDeepResearch} loading={researching} disabled={leadClosed || researching}>
+                      {!researching && <span className="material-symbols-outlined text-sm">refresh</span>}
+                      <span>{researching ? "Researching…" : "Retry Deep Research"}</span>
+                    </Button>
+                  </div>
+                );
+              }
+
+              // Nothing running and no summary yet → an in-context CTA to start.
+              return (
+                <div className="ai-insight-card rounded-xl p-5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="material-symbols-outlined text-secondary">travel_explore</span>
+                    <h3 className="text-lg font-semibold">Deep Research</h3>
+                  </div>
+                  <p className="text-sm text-text-secondary mb-4">
+                    Let AI research this lead — it crawls their company site and surfaces context, buying signals, and talking points for outreach.
+                  </p>
+                  <Button variant="ai" size="sm" onClick={handleDeepResearch} loading={researching} disabled={leadClosed || researching}>
+                    {!researching && <span className="material-symbols-outlined text-sm">travel_explore</span>}
+                    <span>{researching ? "Researching…" : "Run Deep Research"}</span>
+                  </Button>
+                </div>
+              );
+            })()
           )}
 
           {/* Suggested Outreach */}
