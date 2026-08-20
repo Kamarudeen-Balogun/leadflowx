@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
+import { friendlyAiError } from "@/lib/ai/errors";
 import { processQueue, getQueueStatus } from "@/lib/queue-processor";
 import { PipelineStage } from "@prisma/client";
 
@@ -19,20 +20,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: `Unknown agent type: ${agentType}` }, { status: 400 });
   }
 
-  // --- Pre-flight: validate AI provider configuration ---
-  if (!process.env.AGENT_BASE_URL || !process.env.AGENT_API_KEY) {
-    const missing = [
-      !process.env.AGENT_BASE_URL ? "AGENT_BASE_URL" : "",
-      !process.env.AGENT_API_KEY ? "AGENT_API_KEY" : "",
-    ].filter(Boolean).join(" and ");
-    console.error(`[AgentRun] AI provider not configured. Missing: ${missing}`);
-    return NextResponse.json(
-      { error: `AI provider not configured. Set ${missing} in .env` },
-      { status: 503 }
-    );
-  }
-
   // --- Pre-flight: check agent is enabled ---
+  // NOTE: we intentionally do NOT hard-gate on platform env vars here anymore.
+  // With bring-your-own-AI, an org can run agents on its own configured provider
+  // even when the platform provider is unset. If neither is usable, callAI throws
+  // a friendly `not_configured` AiError that surfaces per-lead / in the catch below.
   const config = await prisma.agentConfig.findUnique({ where: { agentType_organizationId: { agentType, organizationId: auth.organizationId } } });
   if (!config || !config.enabled) {
     return NextResponse.json({ error: "Agent is not enabled" }, { status: 400 });
@@ -47,11 +39,11 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(results);
-  } catch (error: any) {
-    console.error(`[AgentRun] Agent ${agentType} failed`);
+  } catch (error) {
+    console.error(`[AgentRun] Agent ${agentType} failed:`, error instanceof Error ? error.message : error);
     return NextResponse.json(
-      { error: "Agent execution failed", details: error.message },
-      { status: 500 }
+      { error: friendlyAiError(error) },
+      { status: 502 }
     );
   }
 }
@@ -168,7 +160,7 @@ async function _legacyRunWebScraper(organizationId?: string) {
         email: lead.email,
         title: lead.title || undefined,
         linkedin: lead.linkedin || undefined,
-      });
+      }, organizationId);
 
       await prisma.lead.update({
         where: { id: lead.id },
@@ -196,14 +188,15 @@ async function _legacyRunWebScraper(organizationId?: string) {
       });
 
       results.push({ leadId: lead.id, name: lead.name, status: "enriched" });
-    } catch (err: any) {
-      console.error(`[AgentRun] Failed to process lead`);
+    } catch (err) {
+      const friendly = friendlyAiError(err);
+      console.error(`[AgentRun] Failed to process lead:`, err instanceof Error ? err.message : err);
       // Update ProcessQueue to failed
       await prisma.processQueue.update({
         where: { leadId: lead.id },
-        data: { status: "failed", lastError: err.message },
+        data: { status: "failed", lastError: friendly },
       }).catch(() => {});
-      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
+      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: friendly });
     }
   }
 
@@ -233,7 +226,7 @@ async function runIntentScorer(organizationId?: string) {
         title: lead.title || undefined,
         contextSummary: lead.aiContextSummary || undefined,
         signals: lead.aiSignals ? JSON.parse(lead.aiSignals) : [],
-      });
+      }, organizationId);
 
       let newStage: PipelineStage = "AI_QUALIFYING";
       if (scoring.score >= 80) newStage = "HIGH_INTENT";
@@ -261,14 +254,15 @@ async function runIntentScorer(organizationId?: string) {
       });
 
       results.push({ leadId: lead.id, name: lead.name, score: scoring.score, stage: newStage });
-    } catch (err: any) {
-      console.error(`[AgentRun] Failed to process lead`);
+    } catch (err) {
+      const friendly = friendlyAiError(err);
+      console.error(`[AgentRun] Failed to process lead:`, err instanceof Error ? err.message : err);
       // Update ProcessQueue to failed
       await prisma.processQueue.update({
         where: { leadId: lead.id },
-        data: { status: "failed", lastError: err.message },
+        data: { status: "failed", lastError: friendly },
       }).catch(() => {});
-      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
+      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: friendly });
     }
   }
 
@@ -299,7 +293,7 @@ async function runOutreachDrafter(organizationId?: string) {
         title: lead.title || undefined,
         contextSummary: lead.aiContextSummary || undefined,
         signals: lead.aiSignals ? JSON.parse(lead.aiSignals) : [],
-      });
+      }, organizationId);
 
       await prisma.lead.update({
         where: { id: lead.id },
@@ -324,14 +318,15 @@ async function runOutreachDrafter(organizationId?: string) {
       });
 
       results.push({ leadId: lead.id, name: lead.name, confidence: draft.confidence });
-    } catch (err: any) {
-      console.error(`[AgentRun] Failed to process lead`);
+    } catch (err) {
+      const friendly = friendlyAiError(err);
+      console.error(`[AgentRun] Failed to process lead:`, err instanceof Error ? err.message : err);
       // Update ProcessQueue to failed
       await prisma.processQueue.update({
         where: { leadId: lead.id },
-        data: { status: "failed", lastError: err.message },
+        data: { status: "failed", lastError: friendly },
       }).catch(() => {});
-      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: err.message });
+      results.push({ leadId: lead.id, name: lead.name, status: "failed", error: friendly });
     }
   }
 

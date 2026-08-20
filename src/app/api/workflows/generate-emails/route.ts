@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { generateWorkflowSequence, generateWorkflowEmail, WorkflowEmailContext } from '@/lib/ai-agent';
+import { friendlyAiError } from '@/lib/ai/errors';
 import { getAuthContext } from '@/lib/auth';
 
 export async function POST(request: NextRequest) {
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
         workflowType,
         numberOfEmails: Number(numberOfEmails),
         customInstructions,
-      });
+      }, auth.organizationId);
 
       return NextResponse.json({
         success: true,
@@ -72,7 +73,7 @@ export async function POST(request: NextRequest) {
         customInstructions,
       };
 
-      const email = await generateWorkflowEmail(context);
+      const email = await generateWorkflowEmail(context, auth.organizationId);
 
       return NextResponse.json({
         success: true,
@@ -90,11 +91,11 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-  } catch (error: any) {
-    console.error('[API] Error generating workflow emails:', error);
+  } catch (error) {
+    console.error('[API] Error generating workflow emails:', error instanceof Error ? error.message : error);
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to generate emails' },
-      { status: 500 }
+      { success: false, error: friendlyAiError(error) },
+      { status: 502 }
     );
   }
 }

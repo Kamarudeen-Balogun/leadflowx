@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { PipelineStage } from "@prisma/client";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead, scoreIntent, draftOutreach } from "@/lib/ai-agent";
+import { friendlyAiError } from "@/lib/ai/errors";
 import { createNotification } from "@/lib/notifications";
 
 // GET: List leads ready for processing (for Make.com polling)
@@ -95,7 +96,7 @@ export async function POST(request: NextRequest) {
           },
         });
 
-        const enriched = await enrichLead(leadInput);
+        const enriched = await enrichLead(leadInput, auth.organizationId);
 
         await prisma.lead.update({
           where: { id: lead.id },
@@ -124,8 +125,9 @@ export async function POST(request: NextRequest) {
           where: { leadId: lead.id, agentType: "WEB_SCRAPER", status: "RUNNING" },
           data: { status: "COMPLETED", completedAt: new Date(), output: JSON.stringify({ contextSummary: enriched.contextSummary }) },
         });
-      } catch (error: any) {
-        result.steps.push({ step: "enrich", status: "error", error: error.message });
+      } catch (error) {
+        console.error("[agents/pipeline] enrich failed:", error instanceof Error ? error.message : error);
+        result.steps.push({ step: "enrich", status: "error", error: friendlyAiError(error) });
         // Continue to scoring even if enrichment partially fails
         if (!lead.aiContextSummary) {
           lead.aiContextSummary = "Enrichment failed — scoring with available data.";
@@ -153,7 +155,7 @@ export async function POST(request: NextRequest) {
           bio: lead.bio || undefined,
           industry: lead.industry || undefined,
           companySize: lead.companySize || undefined,
-        });
+        }, auth.organizationId);
 
         let newStage = lead.pipelineStage;
         if (scored.score >= 80) newStage = "HIGH_INTENT";
@@ -168,8 +170,9 @@ export async function POST(request: NextRequest) {
         result.steps.push({ step: "score", status: "done", score: scored.score, reasoning: scored.reasoning });
         lead.intentScore = scored.score;
         lead.pipelineStage = newStage;
-      } catch (error: any) {
-        result.steps.push({ step: "score", status: "error", error: error.message });
+      } catch (error) {
+        console.error("[agents/pipeline] score failed:", error instanceof Error ? error.message : error);
+        result.steps.push({ step: "score", status: "error", error: friendlyAiError(error) });
       }
     } else {
       result.steps.push({ step: "score", status: "skipped", reason: "already scored", score: lead.intentScore });
@@ -192,7 +195,7 @@ export async function POST(request: NextRequest) {
           bio: lead.bio || undefined,
           interests: lead.interests || undefined,
           industry: lead.industry || undefined,
-        });
+        }, auth.organizationId);
 
         await prisma.lead.update({
           where: { id: lead.id },
@@ -204,8 +207,9 @@ export async function POST(request: NextRequest) {
         });
 
         result.steps.push({ step: "draft", status: "done", subject: drafted.subject, confidence: drafted.confidence });
-      } catch (error: any) {
-        result.steps.push({ step: "draft", status: "error", error: error.message });
+      } catch (error) {
+        console.error("[agents/pipeline] draft failed:", error instanceof Error ? error.message : error);
+        result.steps.push({ step: "draft", status: "error", error: friendlyAiError(error) });
       }
     } else {
       result.steps.push({

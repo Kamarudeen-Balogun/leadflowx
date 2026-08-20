@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { suggestNextAction } from "@/lib/ai-agent";
+import { friendlyAiError } from "@/lib/ai/errors";
 import { checkRateLimit } from "@/lib/sanitize";
 
 // POST /api/leads/[id]/next-action — AI suggestion for the single best next
@@ -47,10 +48,11 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
         : null,
       hasOpenDraft: Boolean(lead.outreachBody),
       daysSinceLastActivity,
-    });
+    }, auth.organizationId);
 
     return NextResponse.json({ success: true, action: result.action, reason: result.reason });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || "Failed to suggest next action" }, { status: 500 });
+    console.error("[leads/next-action] failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: friendlyAiError(error) }, { status: 502 });
   }
 }

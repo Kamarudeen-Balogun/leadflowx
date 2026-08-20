@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Analyze sentiment
-    const sentimentResult = await analyzeSentiment(emailBody, subject, lead.name, lead.company || "");
+    const sentimentResult = await analyzeSentiment(emailBody, subject, lead.name, lead.company || "", auth.organizationId);
 
     // Create notification based on sentiment
     const notificationType = getNotificationType(sentimentResult.sentiment);
@@ -93,7 +93,8 @@ async function analyzeSentiment(
   emailBody: string,
   subject: string,
   leadName: string,
-  companyName: string
+  companyName: string,
+  organizationId?: string
 ) {
   const result = await callAI([
     {
@@ -129,7 +130,7 @@ From: ${leadName || "Lead"} at ${companyName || "Company"}
 Reply:
 ${emailBody}`,
     },
-  ]);
+  ], { organizationId });
 
   const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
   return JSON.parse(cleaned);

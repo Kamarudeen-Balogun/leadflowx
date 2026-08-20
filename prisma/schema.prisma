@@ -753,6 +753,39 @@ model WebhookEndpoint {
   @@map("webhook_endpoints")
 }
 
+// Bring-your-own AI provider (Agents → AI Engine). One row per saved provider;
+// exactly one is `isActive` per org (enforced in the route, not the DB). The API
+// key is ENCRYPTED at rest via src/lib/encryption.ts — same treatment as SMTP
+// passwords and OAuth tokens; `keyLast4` is the only plaintext fragment, kept
+// solely for a masked "···4f2a" display. Bare-scalar organizationId + @@index,
+// no FK — so the account purge must delete these explicitly (see account-deletion).
+// `mode` on the active row encodes the fallback choice: only (own only) |
+// primary (own→platform) | fallback (platform→own); no active row ⇒ platform only.
+model AiProvider {
+  id              String    @id @default(cuid())
+  organizationId  String
+  provider        String // openai | anthropic | google | cohere | mistral | azure-openai | custom
+  label           String? // user-facing nickname
+  apiKey          String // ENCRYPTED at rest
+  keyLast4        String? // plaintext last 4 for masked display — non-sensitive
+  baseUrl         String? // required for custom / azure / self-hosted; else provider default
+  model           String
+  azureApiVersion String? // azure-openai only
+  azureDeployment String? // azure-openai only
+  temperature     Float?
+  maxTokens       Int?
+  reasoningLevel  String? // none | low | medium | high (mapped per-provider where supported)
+  mode            String    @default("only") // only | primary | fallback
+  isActive        Boolean   @default(true)
+  lastTestedAt    DateTime?
+  lastTestOk      Boolean?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([organizationId])
+  @@map("ai_providers")
+}
+
 model Notification {
   id          String   @id @default(cuid())
   type        String

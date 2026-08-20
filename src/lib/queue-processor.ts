@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { enrichLead, scoreIntent, draftOutreach } from "./ai-agent";
+import { friendlyAiError } from "./ai/errors";
 import { createNotification } from "./notifications";
 import { getCachedSettings } from "./settings-cache";
 
@@ -124,7 +125,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
 
     // Step 1: Enrich
     if (!lead.aiContextSummary) {
-      const enriched = await enrichLead(leadInput);
+      const enriched = await enrichLead(leadInput, lead.organizationId);
 
       await prisma.lead.update({
         where: { id: lead.id },
@@ -167,7 +168,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         bio: lead.bio || undefined,
         industry: lead.industry || undefined,
         companySize: lead.companySize || undefined,
-      });
+      }, lead.organizationId);
 
       let newStage = lead.pipelineStage;
       if (scored.score >= 80) newStage = "HIGH_INTENT";
@@ -216,7 +217,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         senderName: settingsMap.senderName,
         senderTitle: settingsMap.senderTitle,
         senderCompany: settingsMap.senderCompany,
-      });
+      }, lead.organizationId);
 
       await prisma.lead.update({
         where: { id: lead.id },
@@ -248,8 +249,13 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
     });
 
     return { success: true };
-  } catch (error: any) {
-    console.error(`[Queue] ✗ Error processing ${queueItem.leadId}:`, error.message);
+  } catch (error) {
+    // Log the raw provider detail server-side only; everything persisted or shown
+    // to the user (queue lastError, agent output, notification) uses the friendly,
+    // classified message so raw provider JSON never surfaces as "code" in the UI.
+    const raw = error instanceof Error ? error.message : String(error);
+    const friendly = friendlyAiError(error);
+    console.error(`[Queue] ✗ Error processing ${queueItem.leadId}:`, raw);
     const attempts = queueItem.attempts + 1;
     const isFinal = attempts >= MAX_ATTEMPTS;
 
@@ -257,7 +263,7 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
       where: { id: queueItem.id },
       data: {
         status: isFinal ? "failed" : "pending",
-        lastError: error.message,
+        lastError: friendly,
         ...(isFinal && { completedAt: new Date() }),
       },
     });
@@ -269,21 +275,21 @@ async function processOne(queueItem: { id: string; leadId: string; attempts: num
         // Mark all running AgentActions as failed
         await prisma.agentAction.updateMany({
           where: { leadId: lead.id, status: "RUNNING" },
-          data: { status: "FAILED", completedAt: new Date(), output: JSON.stringify({ error: error.message }) },
+          data: { status: "FAILED", completedAt: new Date(), output: JSON.stringify({ error: friendly }) },
         });
 
         await createNotification({
           type: "error",
           title: "Lead Processing Failed",
-          message: `${lead.name} (${lead.company}) failed after ${MAX_ATTEMPTS} attempts: ${error.message}`,
+          message: `${lead.name} (${lead.company}) failed after ${MAX_ATTEMPTS} attempts: ${friendly}`,
           leadId: lead.id,
           organizationId: lead.organizationId,
-          data: { error: error.message },
+          data: { error: friendly },
         });
       }
     }
 
-    return { success: false, error: error.message };
+    return { success: false, error: friendly };
   }
 }
 

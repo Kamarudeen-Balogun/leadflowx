@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { draftReply } from "@/lib/ai-agent";
+import { friendlyAiError } from "@/lib/ai/errors";
 import { checkRateLimit, sanitizeString } from "@/lib/sanitize";
 
 // POST /api/leads/[id]/draft-reply — AI-draft a reply to an inbound message from
@@ -57,10 +58,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       senderName: typeof body.senderName === "string" ? body.senderName : undefined,
       senderTitle: typeof body.senderTitle === "string" ? body.senderTitle : undefined,
       senderCompany: typeof body.senderCompany === "string" ? body.senderCompany : undefined,
-    });
+    }, auth.organizationId);
 
     return NextResponse.json({ success: true, subject: result.subject, body: result.body });
   } catch (error) {
-    return NextResponse.json({ error: (error as Error).message || "Failed to draft reply" }, { status: 500 });
+    console.error("[leads/draft-reply] failed:", error instanceof Error ? error.message : error);
+    return NextResponse.json({ error: friendlyAiError(error) }, { status: 502 });
   }
 }

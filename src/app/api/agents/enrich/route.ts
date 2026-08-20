@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { enrichLead } from "@/lib/ai-agent";
+import { friendlyAiError } from "@/lib/ai/errors";
 
 export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
   });
 
   try {
-    const result = await enrichLead(leadData);
+    const result = await enrichLead(leadData, auth.organizationId);
 
     if (lead) {
       await prisma.lead.update({
@@ -82,16 +83,20 @@ export async function POST(request: NextRequest) {
       signals: result.signals,
       researchData: result.researchData,
     });
-  } catch (error: any) {
+  } catch (error) {
+    // Raw provider detail is logged inside callAI; keep only a friendly,
+    // classified message in the stored action + the response (never raw JSON).
+    console.error("[agents/enrich] failed:", error instanceof Error ? error.message : error);
+    const friendly = friendlyAiError(error);
     await prisma.agentAction.update({
       where: { id: actionId },
       data: {
         status: "FAILED",
-        output: JSON.stringify({ error: error.message }),
+        output: JSON.stringify({ error: friendly }),
         completedAt: new Date(),
       },
     });
 
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: friendly }, { status: 502 });
   }
 }

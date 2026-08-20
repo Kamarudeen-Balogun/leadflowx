@@ -1,83 +1,253 @@
 import { smartCrawl, extractCompanyInfo } from "./crawler";
+import { prisma } from "./prisma";
+import { decrypt } from "./encryption";
+import { safeFetch } from "./safe-fetch";
+import { getAdapter, requiresSsrfGuard, type AiRequest } from "./ai/adapters";
+import { AiError, classifyAiFailure, classifyThrownAiError, logAiFailure } from "./ai/errors";
+import type { AiCallConfig, AiProviderKind, ChatMessage, ReasoningLevel } from "./ai/types";
 
+// Platform-level provider from env (OpenAI-compatible). Present only when the
+// operator has funded/configured it; otherwise each org must bring its own
+// provider (Agents → AI Engine). No trailing-slash normalization here — the
+// openai adapter's URL builder accepts both a root and a full endpoint.
 const AGENT_MODEL = process.env.AGENT_MODEL || "";
 const AGENT_API_KEY = process.env.AGENT_API_KEY || "";
 const AGENT_BASE_URL_RAW = process.env.AGENT_BASE_URL || "";
-// Ensure the URL ends with /chat/completions for OpenAI-compatible APIs
-const AGENT_BASE_URL = AGENT_BASE_URL_RAW.endsWith("/chat/completions")
-  ? AGENT_BASE_URL_RAW
-  : `${AGENT_BASE_URL_RAW.replace(/\/$/, "")}/chat/completions`;
-
-interface ChatMessage {
-  role: "system" | "user" | "assistant";
-  content: string;
-}
 
 const MAX_AI_RETRIES = 2;
 const AI_RETRY_DELAY_MS = 1000;
+const AI_TIMEOUT_MS = 120_000; // 2 min for a full completion
+
+export interface CallAIOptions {
+  /** Org whose saved provider (+ fallback mode) should serve this call. */
+  organizationId?: string;
+  /** Retries per provider on transient (5xx / timeout / network) failures. */
+  retries?: number;
+  /** External abort, composed with the per-call timeout. */
+  signal?: AbortSignal;
+  /** Per-request timeout; defaults to 120s. */
+  timeoutMs?: number;
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function callAI(messages: ChatMessage[], retries = MAX_AI_RETRIES): Promise<string> {
-  if (!AGENT_BASE_URL || !AGENT_API_KEY) {
-    throw new Error("AI provider not configured. Set AGENT_BASE_URL and AGENT_API_KEY in .env");
+/** The env "platform" provider, or null when unconfigured. */
+function platformConfig(): AiCallConfig | null {
+  if (!AGENT_API_KEY || !AGENT_BASE_URL_RAW) return null;
+  return {
+    kind: "openai",
+    apiKey: AGENT_API_KEY,
+    baseUrl: AGENT_BASE_URL_RAW,
+    model: AGENT_MODEL,
+    temperature: 0.7,
+    maxTokens: 2048,
+    source: "platform",
+    label: "Platform",
+  };
+}
+
+/** Whether the operator-funded platform provider is available as a fallback. */
+export function isPlatformAiConfigured(): boolean {
+  return platformConfig() !== null;
+}
+
+/**
+ * Resolve the ordered provider chain for a call. With no org (callers not yet
+ * threaded) it returns the platform provider only, preserving prior behavior.
+ * With an org it loads the active saved provider and orders it against the
+ * platform per the row's `mode`:
+ *   (none active) → [platform]        own not set → platform only
+ *   only          → [own]             own only (re-enables AI without platform)
+ *   primary       → [own, platform]   own first, platform fallback
+ *   fallback      → [platform, own]   platform first, own fallback
+ * Unconfigured entries are dropped; an empty result ⇒ callers see not_configured.
+ */
+export async function resolveAiChain(organizationId?: string): Promise<AiCallConfig[]> {
+  const platform = platformConfig();
+  if (!organizationId) return platform ? [platform] : [];
+
+  let own: AiCallConfig | null = null;
+  let mode = "only";
+  try {
+    const row = await prisma.aiProvider.findFirst({
+      where: { organizationId, isActive: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (row) {
+      mode = row.mode || "only";
+      try {
+        own = {
+          kind: row.provider as AiProviderKind,
+          apiKey: decrypt(row.apiKey),
+          baseUrl: row.baseUrl,
+          model: row.model,
+          temperature: row.temperature,
+          maxTokens: row.maxTokens,
+          reasoningLevel: (row.reasoningLevel as ReasoningLevel | null) ?? null,
+          azureApiVersion: row.azureApiVersion,
+          azureDeployment: row.azureDeployment,
+          source: "own",
+          label: row.label,
+        };
+      } catch (e) {
+        // A key that won't decrypt (rotated ENCRYPTION_KEY / corrupt row) must
+        // not kill the platform fallback — log and treat own as unusable.
+        console.error("[ai] could not decrypt org provider key:", e instanceof Error ? e.message : e);
+      }
+    }
+  } catch (e) {
+    console.error("[ai] failed to load org AI provider:", e instanceof Error ? e.message : e);
   }
 
-  for (let attempt = 1; attempt <= retries + 1; attempt++) {
+  if (!own) return platform ? [platform] : [];
+  if (mode === "primary") return platform ? [own, platform] : [own];
+  if (mode === "fallback") return platform ? [platform, own] : [own];
+  return [own]; // "only" (and any unknown mode) → own only
+}
+
+/**
+ * Provider-agnostic chat completion. Resolves the org's provider chain, tries
+ * each provider in order (retrying transient failures per provider), and throws
+ * a typed, friendly `AiError` — NEVER a raw provider body. `parseJSON` + every
+ * sibling helper below funnels through here.
+ */
+export async function callAI(messages: ChatMessage[], opts: CallAIOptions = {}): Promise<string> {
+  const chain = await resolveAiChain(opts.organizationId);
+  if (chain.length === 0) throw new AiError("not_configured");
+
+  const retries = opts.retries ?? MAX_AI_RETRIES;
+  const timeoutMs = opts.timeoutMs ?? AI_TIMEOUT_MS;
+
+  let lastError: AiError = new AiError("not_configured");
+  for (const cfg of chain) {
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 120000); // 2 min for AI response
-
-      const response = await fetch(AGENT_BASE_URL, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${AGENT_API_KEY}`,
-        },
-        body: JSON.stringify({
-          model: AGENT_MODEL,
-          messages,
-          temperature: 0.7,
-          max_tokens: 2048,
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeout);
-
-      if (!response.ok) {
-        const error = await response.text();
-        // Don't retry client errors (4xx) — they won't resolve with retries
-        // Only retry on 5xx server errors or timeouts
-        if (response.status >= 500 && attempt <= retries) {
-          await sleep(AI_RETRY_DELAY_MS * attempt);
-          continue;
-        }
-        throw new Error(`AI provider error (${response.status}): ${error}`);
-      }
-
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content || data.message?.content?.[0]?.text || "";
-      if (content) return content;
-
-      if (attempt <= retries) {
-        await sleep(AI_RETRY_DELAY_MS * attempt);
-        continue;
-      }
-
-      throw new Error("AI returned empty response after retries");
-    } catch (error: any) {
-      if (attempt <= retries && error.name !== "AbortError") {
-        await sleep(AI_RETRY_DELAY_MS * attempt);
-        continue;
-      }
-      throw error;
+      return await callOneProvider(cfg, messages, { retries, timeoutMs, signal: opts.signal });
+    } catch (e) {
+      const err = e instanceof AiError ? e : classifyThrownAiError(e);
+      logAiFailure(`${cfg.kind}/${cfg.source ?? "own"}`, err);
+      lastError = err;
+      // fall through to the next provider in the chain
     }
   }
+  throw lastError;
+}
 
-  throw new Error("AI call failed after all retries");
+/**
+ * Run ONE completion against a single explicit provider config — used by the
+ * "Test my AI" route to validate an arbitrary (possibly unsaved) provider
+ * without touching the org's resolution chain. Short timeout, no retries, so the
+ * caller gets fast first-attempt feedback. Goes through the same adapter + SSRF
+ * guard (`requiresSsrfGuard`) as real calls, and throws a friendly `AiError`.
+ */
+export async function testAiProvider(
+  cfg: AiCallConfig,
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<{ content: string }> {
+  const content = await callOneProvider(
+    cfg,
+    [
+      { role: "system", content: "You are a connection test. Reply with a short, friendly greeting." },
+      { role: "user", content: "Say hello in one short sentence." },
+    ],
+    { retries: 0, timeoutMs: opts.timeoutMs ?? 15_000, signal: opts.signal },
+  );
+  return { content };
+}
+
+/**
+ * POST a built adapter request and return the raw Response. User-supplied
+ * endpoints (custom / self-hosted) go through safeFetch (SSRF guard, redirect
+ * refusal, own timeout); known vendor hosts use plain fetch with an AbortController
+ * bounded by `timeoutMs` and composable with an external `signal`.
+ */
+function doFetch(
+  req: AiRequest,
+  useSafe: boolean,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const headers = { "Content-Type": "application/json", ...req.headers };
+  const body = JSON.stringify(req.body);
+  if (useSafe) {
+    // SSRF-guarded: validates the URL, blocks private/loopback/metadata hosts,
+    // refuses redirects, and bounds the request with its own timeout.
+    return safeFetch(req.url, { method: "POST", headers, body }, { timeoutMs });
+  }
+  return plainFetch(req.url, headers, body, timeoutMs, signal);
+}
+
+/** Plain fetch with a timeout AbortController composed with an external signal. */
+async function plainFetch(
+  url: string,
+  headers: Record<string, string>,
+  body: string,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  if (signal) signal.addEventListener("abort", onAbort);
+  try {
+    return await fetch(url, { method: "POST", headers, body, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener("abort", onAbort);
+  }
+}
+
+/** One provider attempt with per-provider transient retries. Throws `AiError`. */
+async function callOneProvider(
+  cfg: AiCallConfig,
+  messages: ChatMessage[],
+  opts: { retries: number; timeoutMs: number; signal?: AbortSignal },
+): Promise<string> {
+  const adapter = getAdapter(cfg.kind);
+  const req = adapter.buildRequest(cfg, messages);
+  const useSafe = requiresSsrfGuard(cfg);
+
+  for (let attempt = 1; attempt <= opts.retries + 1; attempt++) {
+    let response: Response;
+    try {
+      response = await doFetch(req, useSafe, opts.timeoutMs, opts.signal);
+    } catch (e) {
+      const err = classifyThrownAiError(e);
+      if (err.retryable && attempt <= opts.retries) {
+        await sleep(AI_RETRY_DELAY_MS * attempt);
+        continue;
+      }
+      throw err;
+    }
+
+    if (!response.ok) {
+      const rawBody = await response.text().catch(() => "");
+      const err = classifyAiFailure(response.status, rawBody, cfg.kind);
+      if (err.retryable && attempt <= opts.retries) {
+        await sleep(AI_RETRY_DELAY_MS * attempt);
+        continue;
+      }
+      throw err;
+    }
+
+    let json: unknown;
+    try {
+      json = await response.json();
+    } catch {
+      throw new AiError("empty", { detail: "provider returned non-JSON" });
+    }
+    const content = adapter.parseContent(json);
+    if (content) return content;
+
+    if (attempt <= opts.retries) {
+      await sleep(AI_RETRY_DELAY_MS * attempt);
+      continue;
+    }
+    throw new AiError("empty");
+  }
+  // Unreachable — the loop always returns or throws.
+  throw new AiError("server", { detail: "retry loop exhausted" });
 }
 
 function parseJSON(response: string): any {
@@ -139,7 +309,7 @@ function buildLeadProfile(lead: LeadInput): string {
 // ENRICHMENT — Research + AI analysis
 // =============================================
 
-export async function enrichLead(leadData: LeadInput): Promise<{
+export async function enrichLead(leadData: LeadInput, organizationId?: string): Promise<{
   contextSummary: string;
   signals: string[];
   researchData: string;
@@ -173,7 +343,7 @@ ${leadData.companySize ? `Company Size: ${leadData.companySize}` : ""}
 ${leadData.interests ? `Interests: ${leadData.interests}` : ""}
 ${leadData.notes ? `Notes: ${leadData.notes}` : ""}`,
     },
-  ]);
+  ], { organizationId });
 
   // Check if AI needs more data
   let parsed: any;
@@ -266,7 +436,7 @@ ${buildLeadProfile(leadData)}${techSection}${hiringSection}${productsSection}${w
 
 Provide deep, actionable intelligence. Be specific — don't be generic.`,
     },
-  ]);
+  ], { organizationId });
 
   const finalParsed = parseJSON(result);
   if (finalParsed) {
@@ -298,7 +468,7 @@ export async function scoreIntent(leadData: {
   bio?: string;
   industry?: string;
   companySize?: string;
-}): Promise<{ score: number; reasoning: string }> {
+}, organizationId?: string): Promise<{ score: number; reasoning: string }> {
   const result = await callAI([
     {
       role: "system",
@@ -353,7 +523,7 @@ AI Analysis: ${leadData.contextSummary || "No context"}
 Signals: ${(leadData.signals || []).join(", ") || "None"}
 Research: ${leadData.researchData || "No research data"}`,
     },
-  ]);
+  ], { organizationId });
 
   const parsed = parseJSON(result);
   if (parsed) {
@@ -383,7 +553,7 @@ export async function draftOutreach(leadData: {
   senderName?: string;
   senderTitle?: string;
   senderCompany?: string;
-}): Promise<{ subject: string; body: string; confidence: number }> {
+}, organizationId?: string): Promise<{ subject: string; body: string; confidence: number }> {
   const senderName = leadData.senderName || "User";
   const senderTitle = leadData.senderTitle || "Sales Representative";
   const senderCompany = leadData.senderCompany || "Company";
@@ -426,7 +596,7 @@ ${leadData.researchData || "No research data available"}
 
 Write an email that shows we've done our homework. Reference SPECIFIC details about their company, their situation, or their needs.`,
     },
-  ]);
+  ], { organizationId });
 
   const parsed = parseJSON(result);
   if (parsed) {
@@ -470,7 +640,7 @@ export interface WorkflowEmailContext {
  * Generate personalized email content for workflow templates
  * This replaces hardcoded email templates with AI-generated content
  */
-export async function generateWorkflowEmail(context: WorkflowEmailContext): Promise<{
+export async function generateWorkflowEmail(context: WorkflowEmailContext, organizationId?: string): Promise<{
   subject: string;
   body: string;
   preview: string;
@@ -524,7 +694,7 @@ ${context.customInstructions ? `ADDITIONAL INSTRUCTIONS:\n${context.customInstru
 
 Write an engaging, personalized email that achieves the goal of "${context.emailPurpose}".`,
     },
-  ]);
+  ], { organizationId });
 
   const parsed = parseJSON(result);
   if (parsed) {
@@ -553,7 +723,7 @@ export async function generateWorkflowSequence(params: {
   workflowType: string; // e.g., "onboarding", "renewal", "follow-up"
   numberOfEmails: number;
   customInstructions?: string;
-}): Promise<Array<{ subject: string; body: string; delay: number; delayUnit: 'days' | 'hours' }>> {
+}, organizationId?: string): Promise<Array<{ subject: string; body: string; delay: number; delayUnit: 'days' | 'hours' }>> {
   const result = await callAI([
     {
       role: "system",
@@ -601,7 +771,7 @@ ${params.customInstructions ? `ADDITIONAL INSTRUCTIONS:\n${params.customInstruct
 
 Generate the complete email sequence with appropriate spacing between emails.`,
     },
-  ]);
+  ], { organizationId });
 
   const parsed = parseJSON(result);
   if (Array.isArray(parsed)) {
@@ -633,7 +803,7 @@ export async function draftReply(params: {
   senderName?: string;
   senderTitle?: string;
   senderCompany?: string;
-}): Promise<{ subject: string; body: string }> {
+}, organizationId?: string): Promise<{ subject: string; body: string }> {
   const { lead, inboundMessage } = params;
   const senderName = params.senderName || "User";
   const senderTitle = params.senderTitle || "Sales Representative";
@@ -669,7 +839,7 @@ ${inboundMessage}
 
 Write a reply that directly answers their message and moves the conversation forward.`,
     },
-  ]);
+  ], { organizationId });
 
   const parsed = parseJSON(result);
   if (parsed && (parsed.subject || parsed.body)) {
@@ -694,7 +864,7 @@ export async function suggestNextAction(params: {
   lastReply?: { body: string; sentiment?: string | null; createdAt?: string } | null;
   hasOpenDraft?: boolean;
   daysSinceLastActivity?: number | null;
-}): Promise<{ action: string; reason: string }> {
+}, organizationId?: string): Promise<{ action: string; reason: string }> {
   const { lead } = params;
 
   const result = await callAI([
@@ -718,7 +888,7 @@ ${params.lastReply ? `THEIR LAST REPLY (${params.lastReply.sentiment || "unknown
 
 What is the single best next action?`,
     },
-  ]);
+  ], { organizationId });
 
   const parsed = parseJSON(result);
   if (parsed && parsed.action) {

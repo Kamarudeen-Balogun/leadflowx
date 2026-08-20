@@ -105,7 +105,7 @@ export async function POST(request: NextRequest) {
 
     // Analyze sentiment with AI
     try {
-      const analysis = await analyzeReplySentiment(replyBody, subject || "", lead.name, lead.company || "");
+      const analysis = await analyzeReplySentiment(replyBody, subject || "", lead.name, lead.company || "", lead.organizationId);
 
       await prisma.emailReply.update({
         where: { id: reply.id },
@@ -191,7 +191,8 @@ export async function GET(request: NextRequest) {
       reply.body,
       reply.subject || "",
       reply.lead.name,
-      reply.lead.company || ""
+      reply.lead.company || "",
+      reply.lead.organizationId
     );
 
     await prisma.emailReply.update({
@@ -217,7 +218,8 @@ async function analyzeReplySentiment(
   emailBody: string,
   subject: string,
   leadName: string,
-  companyName: string
+  companyName: string,
+  organizationId?: string
 ) {
   const result = await callAI([
     {
@@ -244,7 +246,7 @@ From: ${leadName} at ${companyName}
 Reply:
 ${emailBody}`,
     },
-  ]);
+  ], { organizationId });
 
   const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
   return JSON.parse(cleaned);

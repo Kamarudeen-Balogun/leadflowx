@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { Toggle } from "@/components/ui/Toggle";
@@ -69,6 +70,31 @@ export default function AgentsPage() {
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [lastResults, setLastResults] = useState<Record<string, RunResult>>({});
   const [toast, setToast] = useState<{ message: string; icon: string; variant: "success" | "info" | "ai" } | null>(null);
+
+  // "Powered by" chip: reflects the org's current AI setup (own provider / platform
+  // / not set up) with a link into the AI Engine page. Best-effort, non-blocking.
+  const [aiChip, setAiChip] = useState<{ label: string; icon: string } | null>(null);
+  useEffect(() => {
+    const labels: Record<string, string> = {
+      openai: "OpenAI",
+      anthropic: "Anthropic",
+      google: "Google Gemini",
+      cohere: "Cohere",
+      mistral: "Mistral",
+      "azure-openai": "Azure OpenAI",
+      custom: "Custom AI",
+    };
+    fetch("/api/agents/ai-providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        const active = Array.isArray(d.providers) ? d.providers.find((p: { isActive?: boolean }) => p.isActive) : null;
+        if (active) setAiChip({ label: `Powered by ${labels[active.provider] ?? "your AI"}`, icon: "bolt" });
+        else if (d.platformConfigured) setAiChip({ label: "AI: Platform", icon: "auto_awesome" });
+        else setAiChip({ label: "Set up AI", icon: "add_circle" });
+      })
+      .catch(() => {});
+  }, []);
 
   const handleToggle = async (agentType: string, enabled: boolean) => {
     await fetch("/api/agents/config", {
@@ -141,8 +167,20 @@ export default function AgentsPage() {
       {toast && <Toast message={toast.message} icon={toast.icon} variant={toast.variant} onClose={() => setToast(null)} />}
 
       <div className="mb-4 sm:mb-6">
-        <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">AI Agent Workflows</h1>
-        <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Manage and monitor autonomous lead processing agents</p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">AI Agent Workflows</h1>
+            <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Manage and monitor autonomous lead processing agents</p>
+          </div>
+          <Link
+            href="/agents/engine"
+            className="inline-flex items-center gap-1.5 shrink-0 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full bg-secondary/15 text-secondary-light border border-secondary/30 hover:bg-secondary/25 transition-colors"
+            title="Configure your AI provider"
+          >
+            <span className="material-symbols-outlined text-sm">{aiChip?.icon ?? "bolt"}</span>
+            <span>{aiChip?.label ?? "AI Engine"}</span>
+          </Link>
+        </div>
       </div>
 
       {/* System Health */}

@@ -416,7 +416,7 @@ export async function processIncomingEmail(parsed: any, accountId: string): Prom
   }
 
   try {
-    const analysis = await analyzeReplySentiment(replyBody, subject || '', lead.name, lead.company || '');
+    const analysis = await analyzeReplySentiment(replyBody, subject || '', lead.name, lead.company || '', organizationId);
 
     await prisma.emailReply.update({
       where: { id: reply.id },
@@ -475,7 +475,7 @@ export async function processIncomingEmail(parsed: any, accountId: string): Prom
   return true;
 }
 
-async function analyzeReplySentiment(emailBody: string, subject: string, leadName: string, companyName: string) {
+async function analyzeReplySentiment(emailBody: string, subject: string, leadName: string, companyName: string, organizationId?: string) {
   const result = await callAI([
     {
       role: 'system',
@@ -501,7 +501,7 @@ From: ${leadName} at ${companyName}
 Reply:
 ${emailBody}`,
     },
-  ]);
+  ], { organizationId });
 
   const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
   return JSON.parse(cleaned);

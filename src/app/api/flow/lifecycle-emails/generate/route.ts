@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/admin-auth';
+import { callAI } from '@/lib/ai-agent';
+import { friendlyAiError } from '@/lib/ai/errors';
 
 // ── Admin: AI-generate a lifecycle email variant ─────────────────────────────
 // An admin describes what they want ("friendly nudge for users who went quiet
@@ -51,65 +53,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Describe the email you want to generate' }, { status: 400 });
   }
 
-  const baseUrl = process.env.AGENT_BASE_URL;
-  const apiKey = process.env.AGENT_API_KEY;
-  const model = process.env.AGENT_MODEL;
-  if (!baseUrl || !apiKey || !model) {
-    return NextResponse.json({ error: 'AI is not configured' }, { status: 503 });
-  }
-
   const hint = SEGMENT_HINTS[segment] || 'general lifecycle communication';
   const userPrompt = `Segment: "${segment}" (${hint}).
 
 Write a lifecycle email for this segment based on the following description:
 "${prompt}"`;
 
+  // Route through the provider-agnostic layer using the admin's org config
+  // (falls back to the platform provider per resolveAiChain). Raw provider
+  // detail is logged inside callAI; only the friendly message is returned.
+  let content: string;
   try {
-    const res = await fetch(baseUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: 0.7,
-        max_tokens: 2000,
-      }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      return NextResponse.json(
-        { error: err.error?.message || 'AI request failed' },
-        { status: 502 },
-      );
-    }
-
-    const data = await res.json();
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) {
-      return NextResponse.json({ error: 'AI returned no content' }, { status: 502 });
-    }
-
-    let parsed: { subject?: string; body?: string };
-    try {
-      const match = content.match(/\{[\s\S]*\}/);
-      parsed = JSON.parse(match ? match[0] : content);
-    } catch {
-      return NextResponse.json({ error: 'Could not parse AI response' }, { status: 502 });
-    }
-
-    if (!parsed.subject || !parsed.body) {
-      return NextResponse.json({ error: 'AI response was incomplete' }, { status: 502 });
-    }
-
-    return NextResponse.json({ subject: parsed.subject, body: parsed.body });
-  } catch (e: any) {
-    return NextResponse.json({ error: e.message || 'Network error' }, { status: 502 });
+    content = await callAI(
+      [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: userPrompt },
+      ],
+      { organizationId: guard.auth.organizationId },
+    );
+  } catch (e) {
+    return NextResponse.json({ error: friendlyAiError(e) }, { status: 502 });
   }
+
+  let parsed: { subject?: string; body?: string };
+  try {
+    const match = content.match(/\{[\s\S]*\}/);
+    parsed = JSON.parse(match ? match[0] : content);
+  } catch {
+    return NextResponse.json({ error: 'Could not parse AI response' }, { status: 502 });
+  }
+
+  if (!parsed.subject || !parsed.body) {
+    return NextResponse.json({ error: 'AI response was incomplete' }, { status: 502 });
+  }
+
+  return NextResponse.json({ subject: parsed.subject, body: parsed.body });
 }

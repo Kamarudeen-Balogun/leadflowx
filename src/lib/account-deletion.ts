@@ -213,6 +213,7 @@ export async function purgeAccount(
         await tx.unsubscribe.deleteMany({ where: { organizationId: orgId } });
         await tx.appSettings.deleteMany({ where: { organizationId: orgId } });
         await tx.webhookEndpoint.deleteMany({ where: { organizationId: orgId } });
+        await tx.aiProvider.deleteMany({ where: { organizationId: orgId } });
         await tx.notification.deleteMany({ where: { organizationId: orgId } });
         await tx.approvalRequest.deleteMany({ where: { organizationId: orgId } });
         await tx.organizationSettings.deleteMany({ where: { organizationId: orgId } });

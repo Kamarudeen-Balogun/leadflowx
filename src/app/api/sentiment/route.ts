@@ -50,7 +50,7 @@ From: ${leadName || "Lead"} at ${companyName || "Company"}
 Reply:
 ${emailBody}`,
       },
-    ]);
+    ], { organizationId: auth.organizationId });
 
     const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     const parsed = JSON.parse(cleaned);

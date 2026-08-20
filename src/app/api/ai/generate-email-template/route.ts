@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { getAuthContext } from '@/lib/auth';
+import { callAI } from '@/lib/ai-agent';
+import { friendlyAiError } from '@/lib/ai/errors';
 
 // ── AI Email Template Generator API ──────────────────────────────────────────────
-// This endpoint uses the AI provider to generate email templates based on user prompts
-// 
+// Generates an email template from a prompt using the org's configured AI
+// provider (Agents → AI Engine), with the platform provider as the configured
+// fallback. Routed through callAI so it shares the provider-adapter layer, the
+// SSRF guard for custom endpoints, and friendly error classification.
+//
 // Usage:
 // POST /api/ai/generate-email-template
-// Headers: Content-Type: application/json
 // Body: { "prompt": "Describe your email", "segment": "dormant" }
 
 export async function POST(request: NextRequest) {
@@ -23,29 +26,17 @@ export async function POST(request: NextRequest) {
     const { prompt, segment } = body;
 
     if (!prompt || !prompt.trim()) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Please provide a description for your email template' 
+      return NextResponse.json({
+        success: false,
+        error: 'Please provide a description for your email template'
       }, { status: 400 });
     }
 
     if (!segment) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'Please select a target segment' 
+      return NextResponse.json({
+        success: false,
+        error: 'Please select a target segment'
       }, { status: 400 });
-    }
-
-    // Get AI configuration from environment
-    const agentBaseUrl = process.env.AGENT_BASE_URL;
-    const agentApiKey = process.env.AGENT_API_KEY;
-    const agentModel = process.env.AGENT_MODEL;
-
-    if (!agentBaseUrl || !agentApiKey || !agentModel) {
-      return NextResponse.json({ 
-        success: false, 
-        error: 'AI configuration not set. Please contact support.' 
-      }, { status: 500 });
     }
 
     // Define system prompt for email template generation
@@ -88,78 +79,45 @@ Please create a professional email that:
 4. Includes a prominent call-to-action button
 5. Uses professional HTML formatting`;
 
+    // Route through the provider-agnostic layer using this org's AI config. Any
+    // provider failure surfaces as a friendly, classified AiError (the raw
+    // provider body is logged server-side inside callAI, never returned here).
+    let content: string;
     try {
-      const response = await fetch(agentBaseUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${agentApiKey}`,
-        },
-        body: JSON.stringify({
-          model: agentModel,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature: 0.7,
-          max_tokens: 2000,
-        }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        return NextResponse.json({ 
-          success: false, 
-          error: errorData.error?.message || 'Failed to generate email template' 
-        }, { status: 500 });
-      }
-
-      const data = await response.json();
-      const content = data.choices?.[0]?.message?.content;
-
-      if (!content) {
-        return NextResponse.json({ 
-          success: false, 
-          error: 'No content received from AI' 
-        }, { status: 500 });
-      }
-
-      // Try to parse the JSON from the response
-      let templateData;
-      try {
-        // Try to extract JSON from the response (in case there's extra text)
-        const jsonMatch = content.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          templateData = JSON.parse(jsonMatch[0]);
-        } else {
-          templateData = JSON.parse(content);
-        }
-      } catch (parseError) {
-        return NextResponse.json({ 
-          success: false, 
-          error: 'Failed to parse AI response as JSON',
-          rawResponse: content 
-        }, { status: 500 });
-      }
-
-      return NextResponse.json({
-        success: true,
-        subject: templateData.subject,
-        body: templateData.body,
-      });
-
-    } catch (fetchError: any) {
-      return NextResponse.json({ 
-        success: false, 
-        error: fetchError.message || 'Network error' 
-      }, { status: 500 });
+      content = await callAI(
+        [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        { organizationId: auth.organizationId },
+      );
+    } catch (aiError) {
+      return NextResponse.json({ success: false, error: friendlyAiError(aiError) }, { status: 502 });
     }
+
+    // Extract the JSON object from the response (in case there's extra text).
+    let templateData;
+    try {
+      const jsonMatch = content.match(/\{[\s\S]*\}/);
+      templateData = JSON.parse(jsonMatch ? jsonMatch[0] : content);
+    } catch {
+      return NextResponse.json({
+        success: false,
+        error: 'The AI response could not be read as a template. Please try again.'
+      }, { status: 502 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      subject: templateData.subject,
+      body: templateData.body,
+    });
 
   } catch (error: any) {
     console.error('[AI Email Template] Error:', error);
-    return NextResponse.json({ 
-      success: false, 
-      error: 'Internal server error' 
+    return NextResponse.json({
+      success: false,
+      error: 'Internal server error'
     }, { status: 500 });
   }
 }

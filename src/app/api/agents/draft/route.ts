@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext } from "@/lib/auth";
 import { draftOutreach } from "@/lib/ai-agent";
+import { friendlyAiError } from "@/lib/ai/errors";
 
 export async function POST(request: NextRequest) {
   const auth = await getAuthContext();
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
   });
 
   try {
-    const result = await draftOutreach(leadData);
+    const result = await draftOutreach(leadData, auth.organizationId);
 
     if (lead) {
       await prisma.lead.update({
@@ -79,16 +80,18 @@ export async function POST(request: NextRequest) {
       body: result.body,
       confidence: result.confidence,
     });
-  } catch (error: any) {
+  } catch (error) {
+    console.error("[agents/draft] failed:", error instanceof Error ? error.message : error);
+    const friendly = friendlyAiError(error);
     await prisma.agentAction.update({
       where: { id: actionId },
       data: {
         status: "FAILED",
-        output: JSON.stringify({ error: error.message }),
+        output: JSON.stringify({ error: friendly }),
         completedAt: new Date(),
       },
     });
 
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: friendly }, { status: 502 });
   }
 }

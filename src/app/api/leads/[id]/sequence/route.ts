@@ -557,7 +557,7 @@ Company: ${lead.company || "Unknown"}
 Context: ${context}
 Signals: ${signals.join(", ") || "None"}`,
     },
-  ]);
+  ], { organizationId: lead.organizationId });
 
   try {
     const cleaned = result.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();

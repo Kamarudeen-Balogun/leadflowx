@@ -98,7 +98,7 @@ ${leadContext || "No additional info available."}
 
 Score this lead's relevance to our business. Return JSON only.`,
       },
-    ]);
+    ], { organizationId });
 
     const parsed = parseRelevanceResponse(result);
 
