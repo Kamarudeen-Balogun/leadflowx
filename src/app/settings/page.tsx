@@ -840,6 +840,9 @@ function SettingsContent() {
 
   const handleLogout = async () => {
     const supabase = createClient();
+    // SEC-A15: server logout first — bumps the session epoch so the lfx_session
+    // is revoked everywhere, not just on this device. Best-effort.
+    await fetch('/api/auth/set-session', { method: 'DELETE' }).catch(() => {});
     await supabase.auth.signOut();
     document.cookie = 'lfx_session=; path=/; max-age=0';
     // Hard navigation — soft router.push leaves the App Router client cache

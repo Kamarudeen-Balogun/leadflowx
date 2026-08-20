@@ -14,6 +14,13 @@ export interface SessionPayload {
   userId: string;
   email: string;
   exp: number; // expiry timestamp
+  /**
+   * Session epoch (SEC-A15). Snapshot of User.sessionEpoch at mint time; the
+   * cookie is rejected in getAuthContext once the stored epoch moves past it
+   * (logout / password-reset). Optional so cookies minted before this field
+   * existed still parse — a missing epoch is treated as 0.
+   */
+  epoch?: number;
 }
 
 const COOKIE_NAME = 'lfx_session';
@@ -56,11 +63,12 @@ function base64Decode(encoded: string): string {
   return atob(encoded);
 }
 
-export async function createSessionCookie(userId: string, email: string): Promise<string> {
+export async function createSessionCookie(userId: string, email: string, epoch = 0): Promise<string> {
   const payload: SessionPayload = {
     userId,
     email,
     exp: Date.now() + SESSION_DURATION,
+    epoch,
   };
   const json = JSON.stringify(payload);
   const encoded = base64Encode(json);

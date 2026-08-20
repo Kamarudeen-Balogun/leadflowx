@@ -128,6 +128,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // SEC-A15: a password reset must terminate every existing session for this
+    // account (the whole point after a suspected compromise). Bump the session
+    // epoch so all outstanding lfx_session cookies — including any the attacker
+    // holds — stop authenticating in getAuthContext.
+    await prisma.user
+      .update({ where: { id: user.id }, data: { sessionEpoch: { increment: 1 } } })
+      .catch((e) => console.error('[Reset Password] Failed to bump sessionEpoch:', e));
+
     // Invalidate any remaining password_reset codes/tokens for this email.
     await prisma.verificationCode.updateMany({
       where: {

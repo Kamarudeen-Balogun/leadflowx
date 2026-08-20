@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createSessionCookie } from '@/lib/session';
+import { cookies } from 'next/headers';
+import { createSessionCookie, verifySessionCookie } from '@/lib/session';
 import { createAdminClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
   // Ensure the user exists in our DB (prevents sessions for deleted users).
   const user = await prisma.user.findUnique({
     where: { id: verifiedId },
-    select: { id: true, email: true, emailVerified: true },
+    select: { id: true, email: true, emailVerified: true, sessionEpoch: true },
   });
 
   if (!user) {
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const cookieValue = await createSessionCookie(verifiedId, verifiedEmail);
+  const cookieValue = await createSessionCookie(verifiedId, verifiedEmail, user.sessionEpoch);
   const response = NextResponse.json({ success: true });
 
   response.headers.set(
@@ -73,6 +74,26 @@ export async function POST(request: NextRequest) {
  * client-side (e.g. before signing up a new account) or on logout.
  */
 export async function DELETE() {
+  // SEC-A15: a real logout bumps the user's session epoch so EVERY existing
+  // lfx_session for the account is invalidated — not just the cookie on this
+  // device. A copy of the cookie taken before logout will no longer
+  // authenticate. Best-effort: if there's no valid session we simply clear the
+  // cookie (idempotent), and a bump failure never blocks the logout response.
+  try {
+    const cookieStore = await cookies();
+    const session = await verifySessionCookie(cookieStore.get('lfx_session')?.value);
+    if (session?.userId) {
+      await prisma.user
+        .update({
+          where: { id: session.userId },
+          data: { sessionEpoch: { increment: 1 } },
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // Ignore — always fall through to clearing the cookie.
+  }
+
   const response = NextResponse.json({ success: true });
   response.headers.set(
     'Set-Cookie',

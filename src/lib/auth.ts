@@ -47,6 +47,7 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       role: true,
       name: true,
       jobRole: true,
+      sessionEpoch: true,
       memberships: {
         select: {
           organizationId: true,
@@ -60,6 +61,14 @@ export async function getAuthContext(): Promise<AuthContext | null> {
   });
 
   if (!user) return null;
+
+  // SEC-A15: enforce session revocation. The cookie carries the epoch that was
+  // current when it was minted; logout and password-reset bump User.sessionEpoch,
+  // so a cookie whose epoch is behind the stored value (e.g. a copy taken before
+  // revocation) no longer authenticates. Cookies minted before this feature
+  // carry no epoch → treated as 0, matching the default, so live sessions
+  // survived the rollout without a forced re-login.
+  if ((session.epoch ?? 0) !== user.sessionEpoch) return null;
 
   // Resolve the effective workspace from the user's memberships (multi-workspace).
   // Prefer the active membership; fall back to the first membership; finally fall

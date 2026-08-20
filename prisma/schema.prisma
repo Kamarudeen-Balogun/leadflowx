@@ -74,6 +74,14 @@ model User {
   avatarUrl      String?
   lastLoginAt    DateTime?
 
+  // SEC-A15: session revocation. The stateless lfx_session cookie embeds the
+  // epoch that was current when it was minted; logout and password-reset bump
+  // this counter, so a cookie carrying a stale epoch (e.g. a stolen copy) no
+  // longer authenticates. Cookies minted before this field existed carry no
+  // epoch and are treated as 0 — matching the default so existing sessions
+  // survive rollout.
+  sessionEpoch   Int      @default(0)
+
   // Marketing/lifecycle email preferences (transactional email is never gated).
   marketingOptOut   Boolean  @default(false)
   unsubscribeToken  String?  @unique // opaque token for one-click unsubscribe links

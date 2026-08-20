@@ -198,6 +198,10 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
 
   const handleLogout = async () => {
     const supabase = createClient();
+    // SEC-A15: hit the server logout first so it bumps the session epoch and
+    // invalidates the lfx_session everywhere (not just this device). Best-effort
+    // — the local cleanup below still runs if the request fails.
+    await fetch('/api/auth/set-session', { method: 'DELETE' }).catch(() => {});
     await supabase.auth.signOut();
     document.cookie = 'lfx_session=; path=/; max-age=0';
     // Hard navigation (not router.push/refresh). A soft navigation leaves the
