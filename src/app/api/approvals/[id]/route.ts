@@ -66,6 +66,15 @@ export async function PUT(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // SEC-A09: approving/rejecting executes the gated action (e.g. sending an
+    // email), so it is an authority/oversight action — restrict it to
+    // owner/admin. Previously any member or read-only viewer could self-approve
+    // a pending request, defeating the point of requiring approval (the
+    // approval requirement itself is owner/admin-configured — see SEC-A02).
+    if (auth.userRole !== 'owner' && auth.userRole !== 'admin') {
+      return NextResponse.json({ error: 'Forbidden — owner or admin only' }, { status: 403 })
+    }
+
     const { id } = await params
     const body = await request.json()
     const { action, reason, execute = true } = body
