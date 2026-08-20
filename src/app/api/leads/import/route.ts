@@ -787,6 +787,7 @@ export async function POST(request: NextRequest) {
         });
 
         created.push(lead);
+        remainingLeadBudget -= 1; // consume one slot per new lead so the cap holds mid-import
       } catch (err) {
         failed.push({
           email: leadData.email,
