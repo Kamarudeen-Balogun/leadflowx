@@ -18,6 +18,14 @@ import { purgeAccount, getDeletionBlockers } from '@/lib/account-deletion';
 
 const MAX_NOTE = 2000;
 
+// The purge runs incrementally inside this route. Give it the Vercel Free-tier
+// ceiling (60s) and budget ~45s of actual work per invocation, leaving headroom
+// to persist state and respond. If an account is large enough to exceed one
+// budget, purgeAccount returns { done: false } and the admin UI re-invokes to
+// continue — no background worker or extra cron required.
+export const maxDuration = 60;
+const PURGE_BUDGET_MS = 45_000;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -37,9 +45,6 @@ export async function POST(
   const { id } = await params;
   const existing = await prisma.accountDeletionRequest.findUnique({ where: { id } });
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  if (existing.status !== 'pending') {
-    return NextResponse.json({ error: 'This request has already been actioned' }, { status: 409 });
-  }
 
   const body = await request.json().catch(() => ({}));
   const action = String(body.action || '');
@@ -47,6 +52,14 @@ export async function POST(
   // Stored note is rendered as text in the admin React UI → sanitizePlainText
   // (no HTML entity double-escaping). The emailed copy is escaped separately.
   const storedNote = rawNote ? sanitizePlainText(rawNote) : null;
+
+  // Which prior states each action may act on. `approve` also resumes a purge
+  // that was interrupted mid-run (`purging`); `reject` only touches an
+  // untouched request. Anything else is already actioned.
+  const actionable = action === 'approve' ? ['pending', 'purging'] : ['pending'];
+  if (!actionable.includes(existing.status)) {
+    return NextResponse.json({ error: 'This request has already been actioned' }, { status: 409 });
+  }
 
   if (action === 'reject') {
     const updated = await prisma.accountDeletionRequest.update({
@@ -99,8 +112,27 @@ export async function POST(
       return NextResponse.json({ item: updated, alreadyGone: true });
     }
 
+    // Mark the request in-flight before any destructive work. On the first
+    // approve (pending → purging) stamp the reviewer + approval time; on a
+    // resume (already purging) leave those intact.
+    if (existing.status === 'pending') {
+      await prisma.accountDeletionRequest.update({
+        where: { id },
+        data: {
+          status: 'purging',
+          reviewedBy: adminId,
+          reviewedAt: new Date(),
+          adminNote: storedNote,
+        },
+      });
+    }
+
+    // Run one budgeted burst. purgeAccount commits incrementally and returns
+    // { done: false } if it stopped on the time budget (large account) — the UI
+    // then re-POSTs to continue. A thrown error is a real failure, not a timeout.
+    let done: boolean;
     try {
-      await purgeAccount(existing.userId);
+      ({ done } = await purgeAccount(existing.userId, { deadlineMs: Date.now() + PURGE_BUDGET_MS }));
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       console.error(`[account-deletion] purge failed for ${existing.userId}: ${msg}`);
@@ -116,14 +148,19 @@ export async function POST(
       return NextResponse.json({ error: 'Purge failed', detail: msg }, { status: 500 });
     }
 
-    // Purge succeeded — record it, then notify the (now-deleted) user's email.
+    // Budget hit with work remaining — stay `purging`, send no email. Everything
+    // erased so far is durably committed; the caller resumes to finish.
+    if (!done) {
+      return NextResponse.json({ inProgress: true });
+    }
+
+    // Fully purged — record it (keeping the original reviewer + approval time set
+    // at the pending → purging transition), then notify the user's email.
     const updated = await prisma.accountDeletionRequest.update({
       where: { id },
       data: {
         status: 'approved',
-        reviewedBy: adminId,
-        reviewedAt: new Date(),
-        adminNote: storedNote,
+        ...(storedNote !== null ? { adminNote: storedNote } : {}),
       },
     });
 

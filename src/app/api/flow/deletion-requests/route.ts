@@ -8,7 +8,7 @@ import { checkRateLimit } from '@/lib/sanitize';
 // pending backlog; ?status= filters to a specific state (or ?status=all for the
 // full history). Mirrors GET /api/feedback: admin-gated, newest first, capped.
 
-const STATUSES = new Set(['pending', 'approved', 'rejected', 'cancelled', 'failed']);
+const STATUSES = new Set(['pending', 'purging', 'approved', 'rejected', 'cancelled', 'failed']);
 
 export async function GET(request: NextRequest) {
   const guard = await requireAdmin();

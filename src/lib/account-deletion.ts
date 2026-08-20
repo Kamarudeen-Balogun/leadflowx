@@ -77,17 +77,33 @@ export async function getDeletionBlockers(userId: string): Promise<DeletionBlock
 
 /**
  * Permanently delete the account and everything tied to it. Refuses (throws) if
- * the sole-owner preflight is not clear. Runs the full ordered purge inside one
- * transaction, then removes the Supabase auth row.
+ * the sole-owner preflight is not clear.
  *
- * Safe to call when the user is already gone (no-op).
+ * Resumable + idempotent: rather than one all-or-nothing transaction, progress is
+ * committed incrementally — the high-volume tables (leads, email events) in
+ * id-chunks, then each org's remaining rows + the org row itself in a per-org
+ * transaction. The home org (whose cascade removes the user row) is processed
+ * LAST, so an interruption always leaves the user + deletion-request alive to
+ * resume. Re-invoking continues where it stopped; `deleteMany` on already-gone
+ * rows is a no-op.
+ *
+ * Pass `opts.deadlineMs` (an absolute `Date.now()`-based timestamp) to bound the
+ * work: when the budget is exhausted the purge stops cleanly and returns
+ * `{ done: false }`, having committed everything up to that point — the caller
+ * re-invokes to finish. With no deadline it runs to completion. The Supabase
+ * `auth.users` row is removed only once the Postgres purge is fully done.
+ *
+ * Safe to call when the user is already gone (`{ done: true }`, no-op).
  */
-export async function purgeAccount(userId: string): Promise<void> {
+export async function purgeAccount(
+  userId: string,
+  opts?: { deadlineMs?: number },
+): Promise<{ done: boolean }> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { id: true, email: true, organizationId: true },
   });
-  if (!user) return; // already purged
+  if (!user) return { done: true }; // already purged
 
   // Defense in depth: never strand a shared workspace, even if a caller skipped
   // the preflight.
@@ -123,29 +139,68 @@ export async function purgeAccount(userId: string): Promise<void> {
   // secondary solo orgs are cleaned.
   const orderedOrgIds = [...purgeOrgIds, homeOrgId];
 
-  await prisma.$transaction(
-    async (tx) => {
-      for (const orgId of orderedOrgIds) {
-        // 1. email_events (no org column) — before sent_emails, via trackingId.
-        const sent = await tx.sentEmail.findMany({
-          where: { organizationId: orgId },
-          select: { trackingId: true },
-        });
-        const trackingIds = sent.map((s) => s.trackingId).filter(Boolean);
-        if (trackingIds.length) {
-          await tx.emailEvent.deleteMany({ where: { trackingId: { in: trackingIds } } });
-        }
+  // Time budget: stop starting new work once the deadline passes, leaving all
+  // committed progress intact for a later resume. No deadline ⇒ run fully.
+  const overBudget = () => opts?.deadlineMs !== undefined && Date.now() >= opts.deadlineMs;
+  const CHUNK = 500;
 
-        // 2. leads — clears the RESTRICT edge; cascades events, agentActions,
-        //    emailReplies, processQueue, workflowExecutions(+step execs/logs),
-        //    leadTagRelations, leadActivities; SetNulls meetings/unsubscribes.
-        await tx.lead.deleteMany({ where: { organizationId: orgId } });
+  // email_events (no org column) — reachable only via sent_emails.trackingId.
+  // Deleted in id-chunks so each commit is durable. Returns false if the budget
+  // ran out mid-org (caller stops and reports not-done).
+  const deleteEmailEventsForOrg = async (orgId: string): Promise<boolean> => {
+    const sent = await prisma.sentEmail.findMany({
+      where: { organizationId: orgId },
+      select: { trackingId: true },
+    });
+    const trackingIds = sent.map((s) => s.trackingId).filter(Boolean) as string[];
+    if (trackingIds.length === 0) return true;
+    for (;;) {
+      if (overBudget()) return false;
+      const batch = await prisma.emailEvent.findMany({
+        where: { trackingId: { in: trackingIds } },
+        select: { id: true },
+        take: CHUNK,
+      });
+      if (batch.length === 0) return true;
+      await prisma.emailEvent.deleteMany({ where: { id: { in: batch.map((b) => b.id) } } });
+    }
+  };
 
-        // 3. email sequences — cascades sequenceEmails (leads have no FK to them).
+  // leads — clears the only RESTRICT edge into org tables; cascades events,
+  // agentActions, emailReplies, processQueue, workflowExecutions(+step execs/logs),
+  // leadTagRelations, leadActivities; SetNulls meetings/unsubscribes. Chunked so a
+  // kill loses at most one in-flight batch.
+  const deleteLeadsForOrg = async (orgId: string): Promise<boolean> => {
+    for (;;) {
+      if (overBudget()) return false;
+      const batch = await prisma.lead.findMany({
+        where: { organizationId: orgId },
+        select: { id: true },
+        take: CHUNK,
+      });
+      if (batch.length === 0) return true;
+      await prisma.lead.deleteMany({ where: { id: { in: batch.map((b) => b.id) } } });
+    }
+  };
+
+  for (const orgId of orderedOrgIds) {
+    if (overBudget()) return { done: false };
+
+    // 1. high-volume tables first, in durable chunks (outside the org tx).
+    if (!(await deleteEmailEventsForOrg(orgId))) return { done: false };
+    if (!(await deleteLeadsForOrg(orgId))) return { done: false };
+
+    if (overBudget()) return { done: false };
+
+    // 2. this org's remaining rows + the org row itself, atomically. Leads (the
+    //    RESTRICT edge) are gone by now, so organization.delete succeeds.
+    await prisma.$transaction(
+      async (tx) => {
+        // email sequences — cascades sequenceEmails (leads have no FK to them).
         await tx.emailSequence.deleteMany({ where: { organizationId: orgId } });
 
-        // 4. bare-scalar org tables (no cascade reaches these) + campaigns
-        //    (SetNull FK → would orphan). Order-independent.
+        // bare-scalar org tables (no cascade reaches these) + campaigns (SetNull
+        // FK → would orphan). Order-independent.
         await tx.duplicateLead.deleteMany({ where: { organizationId: orgId } });
         await tx.agentConfig.deleteMany({ where: { organizationId: orgId } });
         await tx.sentEmail.deleteMany({ where: { organizationId: orgId } });
@@ -167,25 +222,25 @@ export async function purgeAccount(userId: string): Promise<void> {
         await tx.feedback.deleteMany({ where: { organizationId: orgId } });
         await tx.campaign.deleteMany({ where: { organizationId: orgId } });
 
-        // 5. the org — cascades customerStatus, leadTag, emailTemplate,
-        //    socialAccount, workflow(+steps/execs), credit(+adCredit+
-        //    creditConsumption), chatMessage(+reactions/receipts), orgMembership,
-        //    and — for the home org — the user row itself (plus that user's
-        //    memberships/chat in any surviving orgs).
+        // the org — cascades customerStatus, leadTag, emailTemplate, socialAccount,
+        // workflow(+steps/execs), credit(+adCredit+creditConsumption), chatMessage
+        // (+reactions/receipts), orgMembership, and — for the home org — the user
+        // row itself (plus that user's memberships/chat in any surviving orgs).
         await tx.organization.delete({ where: { id: orgId } });
-      }
+      },
+      { timeout: 25_000, maxWait: 10_000 },
+    );
+  }
 
-      // Verification codes are keyed by email, not org — clear once.
-      await tx.verificationCode.deleteMany({ where: { email } });
-    },
-    { timeout: 30_000, maxWait: 10_000 },
-  );
+  // Fully purged (user row gone via the home-org cascade). Clear the email-keyed
+  // verification codes, then remove the Supabase auth row — only now that the
+  // Postgres purge is complete.
+  await prisma.verificationCode.deleteMany({ where: { email } });
 
-  // After the DB purge commits, remove the Supabase auth.users row. The Prisma
-  // purge already made the account non-functional (stateless session →
+  // The Prisma purge already made the account non-functional (stateless session →
   // getAuthContext() returns null → 401 everywhere), so even if this fails we
-  // never leave a *usable* ghost — only an orphaned auth row a cleanup script
-  // can mop up. deleteUser returns { error } rather than throwing.
+  // never leave a *usable* ghost — only an orphaned auth row a cleanup script can
+  // mop up. deleteUser returns { error } rather than throwing.
   try {
     const admin = await createAdminClient();
     const { error } = await admin.auth.admin.deleteUser(userId);
@@ -196,4 +251,6 @@ export async function purgeAccount(userId: string): Promise<void> {
     const msg = e instanceof Error ? e.message : String(e);
     console.error(`[account-deletion] auth.users orphan for ${userId}: ${msg}`);
   }
+
+  return { done: true };
 }

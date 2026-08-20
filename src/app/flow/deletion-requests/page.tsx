@@ -36,9 +36,10 @@ interface DeletionRequest {
   adminNote: string | null;
 }
 
-const STATUSES = ["pending", "approved", "rejected", "cancelled", "failed"] as const;
+const STATUSES = ["pending", "purging", "approved", "rejected", "cancelled", "failed"] as const;
 const STATUS_META: Record<string, { label: string; color: string }> = {
   pending: { label: "Pending", color: "text-amber-400 bg-amber-500/10 border-amber-500/30" },
+  purging: { label: "Purging…", color: "text-sky-400 bg-sky-500/10 border-sky-500/30" },
   approved: { label: "Approved", color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30" },
   rejected: { label: "Rejected", color: "text-slate-400 bg-slate-500/10 border-slate-500/30" },
   cancelled: { label: "Cancelled", color: "text-slate-400 bg-slate-500/10 border-slate-500/30" },
@@ -66,9 +67,11 @@ export default function AdminDeletionRequestsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("pending");
   const [toast, setToast] = useState<{ message: string; variant: "success" | "info" | "error" } | null>(null);
 
-  // Approve confirm modal
+  // Approve confirm modal + purge progress (large accounts run in bursts)
   const [approveTarget, setApproveTarget] = useState<DeletionRequest | null>(null);
   const [approving, setApproving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null); // row currently purging
+  const [purgeBursts, setPurgeBursts] = useState(0); // completed continue-bursts
 
   // Reject modal (optional note)
   const [rejectTarget, setRejectTarget] = useState<DeletionRequest | null>(null);
@@ -108,38 +111,73 @@ export default function AdminDeletionRequestsPage() {
     if (authorized) load();
   }, [authorized, load]);
 
-  const doApprove = useCallback(async () => {
-    if (!approveTarget) return;
-    setApproving(true);
-    try {
-      const res = await fetch(`/api/flow/deletion-requests/${approveTarget.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "approve" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 409 && data.blocked) {
-          throw new Error(
-            `Blocked: user is the sole owner of ${
-              data.workspaces?.map((w: BlockingWorkspace) => w.name).join(", ") || "a shared workspace"
-            }. They must transfer ownership first.`,
-          );
+  // Runs an approve to completion. The purge is resumable and time-budgeted: a
+  // large account returns { inProgress: true } after each ~45s burst, so we
+  // re-POST until it reports a terminal result. Each burst takes ~45s, so the
+  // calls are naturally spaced well under the route's rate limit.
+  const runApprove = useCallback(
+    async (target: DeletionRequest) => {
+      setApproving(true);
+      setBusyId(target.id);
+      setPurgeBursts(0);
+      try {
+        const MAX_BURSTS = 30; // safety cap — ~30 × ~45s covers a very large account
+        for (let i = 0; i < MAX_BURSTS; i++) {
+          const res = await fetch(`/api/flow/deletion-requests/${target.id}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "approve" }),
+          });
+          const data = await res.json().catch(() => ({}));
+
+          if (!res.ok) {
+            if (res.status === 409 && data.blocked) {
+              throw new Error(
+                `Blocked: user is the sole owner of ${
+                  data.workspaces?.map((w: BlockingWorkspace) => w.name).join(", ") || "a shared workspace"
+                }. They must transfer ownership first.`,
+              );
+            }
+            throw new Error(data.detail || data.error || "Approve failed");
+          }
+
+          if (data.inProgress) {
+            // Large account: this burst committed real progress but more remains.
+            setPurgeBursts((n) => n + 1);
+            setToast({ message: "Deleting account — this can take a moment…", variant: "info" });
+            continue;
+          }
+
+          // Terminal success.
+          setToast({
+            message: data.alreadyGone
+              ? "Account was already removed — request closed."
+              : "Account deleted and user notified.",
+            variant: "success",
+          });
+          setApproveTarget(null);
+          load();
+          return;
         }
-        throw new Error(data.detail || data.error || "Approve failed");
+
+        // Exhausted the burst cap without finishing — the request stays Purging
+        // (all progress committed); the admin can Resume to continue.
+        setApproveTarget(null);
+        throw new Error("Still deleting after many rounds — left as Purging. Click Resume to continue.");
+      } catch (err) {
+        setToast({ message: err instanceof Error ? err.message : "Approve failed", variant: "error" });
+        load(); // surface the purging/failed row for a follow-up
+      } finally {
+        setApproving(false);
+        setBusyId(null);
       }
-      setToast({
-        message: data.alreadyGone ? "Account was already removed — request closed." : "Account deleted and user notified.",
-        variant: "success",
-      });
-      setApproveTarget(null);
-      load();
-    } catch (err) {
-      setToast({ message: err instanceof Error ? err.message : "Approve failed", variant: "error" });
-    } finally {
-      setApproving(false);
-    }
-  }, [approveTarget, load]);
+    },
+    [load],
+  );
+
+  const doApprove = useCallback(() => {
+    if (approveTarget) runApprove(approveTarget);
+  }, [approveTarget, runApprove]);
 
   const doReject = useCallback(async () => {
     if (!rejectTarget) return;
@@ -204,6 +242,7 @@ export default function AdminDeletionRequestsPage() {
           className={inputClass + " !w-auto"}
         >
           <option value="pending">Pending</option>
+          <option value="purging">Purging</option>
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
           <option value="cancelled">Cancelled</option>
@@ -250,6 +289,19 @@ export default function AdminDeletionRequestsPage() {
                       </button>
                     </div>
                   )}
+
+                  {it.status === "purging" && (
+                    <button
+                      onClick={() => runApprove(it)}
+                      disabled={busyId === it.id}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-sky-600 hover:bg-sky-600/90 text-white transition-colors active:scale-[0.96] disabled:opacity-60"
+                    >
+                      <span className={`material-symbols-outlined text-sm ${busyId === it.id ? "animate-spin" : ""}`}>
+                        {busyId === it.id ? "progress_activity" : "play_arrow"}
+                      </span>
+                      {busyId === it.id ? "Resuming…" : "Resume deletion"}
+                    </button>
+                  )}
                 </div>
 
                 {it.reason && (
@@ -289,7 +341,11 @@ export default function AdminDeletionRequestsPage() {
         title="Permanently delete this account?"
         message={
           approveTarget
-            ? `This erases ${approveTarget.email}'s account and ALL of their data (workspace, leads, campaigns, records) from the database and auth — permanently, with no undo. The user will be emailed that their account was deleted.`
+            ? `This erases ${approveTarget.email}'s account and ALL of their data (workspace, leads, campaigns, records) from the database and auth — permanently, with no undo. The user will be emailed that their account was deleted.${
+                approving && purgeBursts > 0
+                  ? ` — Still deleting (round ${purgeBursts + 1}); please keep this tab open.`
+                  : ""
+              }`
             : ""
         }
         confirmLabel="Delete account"
