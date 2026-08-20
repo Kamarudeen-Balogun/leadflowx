@@ -29,9 +29,22 @@ export function EmailPreviewModal({
       const style = TEMPLATE_STYLES[templateStyle] || TEMPLATE_STYLES.professional;
       const { header, accent, bg } = style.colors;
       
+      // Escape HTML in the (untrusted) body BEFORE applying the markdown-ish
+      // transforms, so any markup carried in via interpolated lead data — e.g. a
+      // lead name like `<img src=x onerror=...>` baked into a draft/sequence
+      // email — renders as inert text, not live DOM. The transforms below only
+      // add our own fixed tags (<p>/<br>/<strong>/<em>/<code>). (SEC-A03 XSS)
+      const escapeHtml = (s: string) =>
+        s
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+
       // Parse the plain text body and convert to HTML for display
       const parseBodyToHTML = (text: string) => {
-        return text
+        return escapeHtml(text)
           .replace(/\n\n/g, "</p><p>")
           .replace(/\n/g, "<br>")
           .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
@@ -40,6 +53,7 @@ export function EmailPreviewModal({
       };
 
       const contentHTML = parseBodyToHTML(body);
+      const safeSubject = escapeHtml(subject);
 
       // Create the full HTML email with table-based layout (for email client compatibility)
       const fullHTML = `<!DOCTYPE html>
@@ -65,7 +79,7 @@ export function EmailPreviewModal({
           </tr>
           <tr>
             <td style="padding:32px;">
-              <h2 style="color:#1f2937;margin:0 0 16px;">${subject}</h2>
+              <h2 style="color:#1f2937;margin:0 0 16px;">${safeSubject}</h2>
               ${contentHTML}
             </td>
           </tr>
