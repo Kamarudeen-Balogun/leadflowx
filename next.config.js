@@ -110,7 +110,11 @@ const nextConfig = {
   // Logging configuration
   logging: {
     fetches: {
-      fullUrl: true,
+      // SEC-A24: do NOT log full request URLs. Server-side fetches can carry
+      // secrets in the query string (signed tracking links, reset/verify
+      // tokens, provider keys), and fullUrl:true writes them verbatim to the
+      // server logs. false (the Next.js default) logs only the path.
+      fullUrl: false,
     },
   },
 
