@@ -48,13 +48,13 @@ export default function CookiePolicyPage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Cookie Policy</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: July 12, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: August 21, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">What Are Cookies?</h2>
               <p>
-                Cookies are small text files stored on your device when you visit a website. They help the site remember your preferences, keep you signed in, and provide analytics data to improve the experience. LeadFlowX uses cookies and similar technologies (like localStorage) to operate our platform.
+                Cookies are small text files stored on your device when you visit a website. They help the site remember your preferences, keep you signed in, and provide analytics data to improve the experience. LeadFlowX uses cookies and similar technologies (like browser storage) to operate our platform.
               </p>
             </section>
 
@@ -86,7 +86,7 @@ export default function CookiePolicyPage() {
                 <div className="glass-card p-4 sm:p-5">
                   <h3 className="text-text-primary font-semibold mb-2">Advertising Cookies</h3>
                   <p>
-                    We use Google AdSense to display advertisements. Google and its partners use cookies to serve ads based on your prior visits to our website or other websites. These cookies allow Google and its partners to serve ads that are more relevant to your interests. You can opt out of personalized advertising by visiting <a href="https://www.google.com/settings/ads" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">www.aboutads.info/choices</a>.
+                    We use Google AdSense and other advertising partners to display advertisements. Google and its partners use cookies to serve ads based on your prior visits to our website or other websites. These cookies allow Google and its partners to serve ads that are more relevant to your interests. You can opt out of personalized advertising by visiting <a href="https://www.google.com/settings/ads" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a> or <a href="https://www.aboutads.info/choices/" className="text-primary hover:text-primary-light transition-colors underline" target="_blank" rel="noopener noreferrer">www.aboutads.info/choices</a>.
                   </p>
                 </div>
               </div>
@@ -106,22 +106,21 @@ export default function CookiePolicyPage() {
                 Please note that disabling essential cookies will prevent you from signing in or using LeadFlowX. Disabling analytics cookies has no impact on functionality.
               </p>
               <p className="mt-2">
-                For our own preference settings (like theme), you can also clear them via your browser&apos;s localStorage management.
+                For our own preference settings (like theme), you can also clear them through your browser&apos;s site-data or storage settings.
               </p>
             </section>
 
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">Third-Party Cookies</h2>
               <p className="mb-2">
-                LeadFlowX integrates with a limited number of third-party services that may set their own cookies:
+                Some third-party services we use may set their own cookies in your browser:
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="text-text-primary font-medium">Stripe</span> — payment processing (only on billing pages)</li>
-                <li><span className="text-text-primary font-medium">Supabase</span> — authentication and database</li>
+                <li><span className="text-text-primary font-medium">Google AdSense and advertising partners</span> — advertising cookies, as described under Advertising Cookies above</li>
                 <li><span className="text-text-primary font-medium">Analytics providers</span> — usage tracking and error monitoring</li>
               </ul>
               <p className="mt-3">
-                These third parties have their own privacy and cookie policies. We encourage you to review them. We do not allow third parties to use cookies for advertising or tracking purposes beyond operating the services we rely on.
+                These third parties have their own privacy and cookie policies, and we encourage you to review them. Apart from the advertising partners described above, we do not permit third parties to use cookies to track you across unrelated websites.
               </p>
             </section>
 
