@@ -96,7 +96,7 @@ function GettingStarted() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">2. Add Your First Lead</h2>
       <p className="text-sm text-text-secondary mb-2">Click the <strong>+ New Lead</strong> button in the top nav, or send a POST request to your webhook URL:</p>
-      <CodeBlock title="cURL">{`curl -X POST https://your-app.vercel.app/api/webhook/YOUR_TOKEN \\
+      <CodeBlock title="cURL">{`curl -X POST https://leadflowx-neon.vercel.app/api/webhook/YOUR_TOKEN \\
   -H "Content-Type: application/json" \\
   -d '{"email": "jane@acme.com", "name": "Jane Doe", "company": "Acme Corp"}'`}</CodeBlock>
 
@@ -140,7 +140,7 @@ function Webhooks() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Your Webhook URL</h2>
       <p className="text-sm text-text-secondary mb-2">Find your webhook URL in <strong>Settings → Webhook URL</strong>. It looks like:</p>
-      <CodeBlock>https://your-app.vercel.app/api/webhook/your-secret-token</CodeBlock>
+      <CodeBlock>https://leadflowx-neon.vercel.app/api/webhook/your-secret-token</CodeBlock>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Sending Leads</h2>
       <p className="text-sm text-text-secondary mb-2">Send a <code className="bg-bg-deep px-1 rounded">POST</code> request with <code className="bg-bg-deep px-1 rounded">Content-Type: application/json</code>. Only <code className="bg-bg-deep px-1 rounded">email</code> is required.</p>
@@ -202,7 +202,7 @@ function Webhooks() {
       <p className="text-sm text-text-secondary mb-2">Create a Zap with &quot;Webhooks by Zapier&quot; as the action. Choose POST, set your webhook URL, and map fields.</p>
 
       <h3 className="text-sm font-semibold mt-4 mb-2">Custom Website Form</h3>
-      <CodeBlock title="HTML Form Handler">{`<form action="https://your-app.vercel.app/api/webhook/YOUR_TOKEN" method="POST">
+      <CodeBlock title="HTML Form Handler">{`<form action="https://leadflowx-neon.vercel.app/api/webhook/YOUR_TOKEN" method="POST">
   <input name="email" type="email" required />
   <input name="name" type="text" />
   <input name="company" type="text" />
@@ -408,7 +408,7 @@ function ApiReference() {
       <p className="text-sm text-text-secondary mb-2">Most endpoints require session authentication (cookie-based). Webhook endpoints use token-based auth via the URL path.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Base URL</h2>
-      <CodeBlock>https://your-app.vercel.app/api</CodeBlock>
+      <CodeBlock>https://leadflowx-neon.vercel.app/api</CodeBlock>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Endpoints by Category</h2>
 
@@ -836,7 +836,7 @@ function MakeCom() {
         <li>
           <strong>Configure the HTTP Request</strong>
           <CodeBlock title="Make.com HTTP Module">{`Method: POST
-URL: https://your-app.vercel.app/api/webhook/YOUR_TOKEN
+URL: https://leadflowx-neon.vercel.app/api/webhook/YOUR_TOKEN
 Headers: Content-Type: application/json
 Body: Map your data to LeadFlowX fields`}</CodeBlock>
         </li>
@@ -910,7 +910,7 @@ function Zapier() {
         </li>
         <li>
           <strong>Configure the Webhook</strong>
-          <CodeBlock title="Zapier Webhook Settings">{`URL: https://your-app.vercel.app/api/webhook/YOUR_TOKEN
+          <CodeBlock title="Zapier Webhook Settings">{`URL: https://leadflowx-neon.vercel.app/api/webhook/YOUR_TOKEN
 Payload Type: JSON
 Data: Map your fields to LeadFlowX format`}</CodeBlock>
         </li>
@@ -1015,7 +1015,7 @@ function LeadCapture() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Shareable link</h2>
       <p className="text-sm text-text-secondary mb-2">Your capture page has a public URL that looks like:</p>
-      <CodeBlock>https://your-app.vercel.app/c/your-org-id</CodeBlock>
+      <CodeBlock>https://leadflowx-neon.vercel.app/c/your-org-id</CodeBlock>
       <p className="text-sm text-text-secondary mb-2">Click <strong>Copy link</strong> and drop it wherever your audience already is — a link-in-bio profile, an email signature, or a direct message. Anyone who opens it sees a simple form; a submission creates a lead instantly.</p>
       <Callout type="tip">The link is safe to share publicly. It only accepts new lead submissions — it never exposes your existing leads or account data.</Callout>
 
@@ -1028,7 +1028,7 @@ function LeadCapture() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Embed on your website</h2>
       <p className="text-sm text-text-secondary mb-2">To add a capture form directly to your own site, copy the embed snippet and paste it just before the closing <code className="bg-bg-deep px-1 rounded">&lt;/body&gt;</code> tag:</p>
-      <CodeBlock title="HTML">{`<script src="https://your-app.vercel.app/embed.js" data-org="your-org-id" async></script>`}</CodeBlock>
+      <CodeBlock title="HTML">{`<script src="https://leadflowx-neon.vercel.app/embed.js" data-org="your-org-id" async></script>`}</CodeBlock>
       <p className="text-sm text-text-secondary mb-2">This adds a floating capture button to your pages. Visitors submit without leaving your site, and their details flow straight into your pipeline.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">What happens to a captured lead</h2>
