@@ -51,6 +51,18 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/ai-agents",
     docsLabel: "AI Agents Guide",
   },
+  "/agents/engine": {
+    title: "AI Engine",
+    description: "Use the built-in AI or connect your own provider and API key.",
+    tips: [
+      "Pick how your AI runs: built-in, your own provider, or one as a backup for the other",
+      "Supports OpenAI, Anthropic, Gemini, Cohere, Mistral, Azure, and custom endpoints",
+      "Your API key is stored encrypted — click 'Test my AI' to confirm it works",
+      "Only Owners and Admins can add or switch providers",
+    ],
+    docsLink: "/docs/ai-providers",
+    docsLabel: "Bring Your Own AI",
+  },
   "/email-setup": {
     title: "Email Setup",
     description: "Configure SMTP/IMAP for outreach and reply detection.",

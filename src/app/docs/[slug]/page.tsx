@@ -18,6 +18,7 @@ const metaDescriptions: Record<string, string> = {
   "twitter": "Import followers, capture prospects from search, send direct messages, and monitor X (Twitter) for new leads.",
   "email-setup": "Connect your email to send outreach and detect replies, and brand it with your own logo and colors.",
   "ai-agents": "How LeadFlowX automatically enriches, scores, and drafts outreach for your leads.",
+  "ai-providers": "Use the built-in AI, or connect your own provider and API key — OpenAI, Anthropic, Gemini, and more — for full control over the models that power your AI.",
   "pipeline": "Manage your leads through the sales pipeline with a visual Kanban board.",
   "booking": "Let prospects book time with you on a public page — every booking becomes a lead and can sync to your calendar.",
   "api-reference": "Reference for every LeadFlowX API endpoint.",
@@ -1132,6 +1133,64 @@ function Booking() {
   );
 }
 
+function AiProviders() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Bring Your Own AI</h1>
+      <p className="text-text-secondary mb-6">LeadFlowX can run on the built-in AI or on your own AI account. Connect a provider and API key when you want full control over which model powers your enrichment, scoring, and outreach.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Where to find it</h2>
+      <p className="text-sm text-text-secondary mb-2">Open <strong>AI Agents</strong> in the sidebar. In the top-right corner you&apos;ll see a small chip that shows your current AI setup:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li><strong>Set up AI</strong> — nothing is connected yet</li>
+        <li><strong>Powered by [provider]</strong> — your own provider is active</li>
+        <li><strong>AI: Platform</strong> — you&apos;re using the built-in AI</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-2 mb-2">Click the chip to open the <strong>AI Engine</strong> page, where everything below lives.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Choose how your AI runs</h2>
+      <p className="text-sm text-text-secondary mb-2">On the AI Engine page you pick one of four modes:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li><strong>Built-in AI</strong> — let the platform handle everything, no setup needed</li>
+        <li><strong>Your AI only</strong> — use just your connected provider</li>
+        <li><strong>Your AI, with built-in backup</strong> — your provider first, the built-in AI if it&apos;s ever unavailable</li>
+        <li><strong>Built-in AI, with your backup</strong> — the built-in AI first, your provider as the fallback</li>
+      </ul>
+      <Callout type="info">The built-in AI is available if it has been enabled for your workspace. If it isn&apos;t, connect your own provider below to turn on AI features.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Connect your own provider</h2>
+      <p className="text-sm text-text-secondary mb-2">Pick your provider — LeadFlowX supports:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>OpenAI</li>
+        <li>Anthropic</li>
+        <li>Google Gemini</li>
+        <li>Cohere</li>
+        <li>Mistral</li>
+        <li>Azure OpenAI</li>
+        <li>Custom — any OpenAI-compatible endpoint</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-4 mb-2">Then fill in the details:</p>
+      <ParamTable params={[
+        { name: "Nickname", type: "optional", desc: "A label so you can recognize this provider later." },
+        { name: "Model", type: "text", required: true, desc: "The model name from your provider — for example gpt-4o-mini, claude-sonnet-4-5, or gemini-2.0-flash." },
+        { name: "API key", type: "secret", required: true, desc: "Your provider's key. It's stored encrypted and never shown again — you'll only see the last few characters, with a Replace option to swap it later." },
+        { name: "Endpoint URL", type: "Custom & Azure only", desc: "The web address of your endpoint. Azure also asks for a Deployment name and, optionally, an API version." },
+      ]} />
+      <p className="text-sm text-text-secondary mt-2 mb-2">You can optionally fine-tune the <strong>temperature</strong>, <strong>max tokens</strong>, and <strong>reasoning level</strong> to match how you want the AI to respond.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Test and activate</h2>
+      <p className="text-sm text-text-secondary mb-2">Click <strong>Test my AI</strong> to send a quick live request — you&apos;ll see whether it worked, how fast it responded, and a sample reply. Saving a provider switches it on automatically. You can store several providers and switch the active one with <strong>Use</strong>; only one is active at a time, and you can edit or delete any of them.</p>
+
+      <Callout type="info">
+        <ul className="space-y-1.5 ml-4 list-disc">
+          <li>Only an <strong>Owner</strong> or <strong>Admin</strong> can add, edit, or switch AI providers. Everyone else sees the setup as read-only.</li>
+          <li>Your choice applies to the whole workspace — <Link href="/docs/ai-agents" className="text-primary-light underline">enrichment, intent scoring, and outreach drafting</Link> all use the active provider.</li>
+        </ul>
+      </Callout>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
@@ -1144,6 +1203,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   "twitter": Twitter,
   "email-setup": EmailSetup,
   "ai-agents": AIAgents,
+  "ai-providers": AiProviders,
   "pipeline": Pipeline,
   "booking": Booking,
   "api-reference": ApiReference,

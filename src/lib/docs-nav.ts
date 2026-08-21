@@ -20,6 +20,7 @@ export const docsNav: { category: string; items: DocsNavItem[] }[] = [
       { slug: "workflows", title: "Workflows & Automation", icon: "account_tree" },
       { slug: "email-setup", title: "Email Setup", icon: "mail" },
       { slug: "ai-agents", title: "AI Agents", icon: "psychology" },
+      { slug: "ai-providers", title: "Bring Your Own AI", icon: "key" },
       { slug: "pipeline", title: "Pipeline & Leads", icon: "view_kanban" },
       { slug: "booking", title: "Scheduling & Booking", icon: "calendar_month" },
     ],
