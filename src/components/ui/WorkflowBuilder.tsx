@@ -97,6 +97,34 @@ const TEMPLATE_CATEGORIES: WorkflowTemplateCategory[] = [
   { key: 'education', name: 'Education', icon: 'school', color: '#F97316', description: 'Course enrollment and student engagement' },
 ];
 
+// Option sets for the per-step configuration editor. These mirror exactly what
+// the server-side action handlers accept (see src/lib/workflow-engine.ts).
+const PIPELINE_STAGES: { value: string; label: string }[] = [
+  { value: 'INBOUND', label: 'Inbound' },
+  { value: 'AI_QUALIFYING', label: 'AI Qualifying' },
+  { value: 'HIGH_INTENT', label: 'High Intent' },
+  { value: 'READY_FOR_HUMAN', label: 'Ready for Human' },
+  { value: 'CLOSED_WON', label: 'Closed Won' },
+  { value: 'CLOSED_LOST', label: 'Closed Lost' },
+];
+const WAIT_UNITS = ['minutes', 'hours', 'days'];
+const CONDITION_OPERATORS: { value: string; label: string }[] = [
+  { value: 'equals', label: 'equals' },
+  { value: 'not_equals', label: 'does not equal' },
+  { value: 'contains', label: 'contains' },
+  { value: 'greater_than', label: 'greater than' },
+  { value: 'less_than', label: 'less than' },
+];
+// Only 'if' triggers the skip-to-matching-end_if branch in the engine; the
+// others are structural markers that close/branch the block.
+const CONDITION_TYPES: { value: 'if' | 'else_if' | 'else' | 'end_if'; label: string; hint: string }[] = [
+  { value: 'if', label: 'If (start block)', hint: 'When the test is false, steps are skipped to the matching End If.' },
+  { value: 'else_if', label: 'Else If', hint: 'An alternative branch inside an If block.' },
+  { value: 'else', label: 'Else', hint: 'The fallback branch inside an If block.' },
+  { value: 'end_if', label: 'End If', hint: 'Closes the If block opened above.' },
+];
+const HTTP_METHODS = ['GET', 'POST', 'PUT', 'DELETE'];
+
 // ── Workflow Builder Component ────────────────────────────────────────────────
 
 export function WorkflowBuilder({
@@ -133,15 +161,15 @@ export function WorkflowBuilder({
   const [templates, setTemplates] = useState<WorkflowTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
 
-  // Twitter action modal state
-  const [showTwitterModal, setShowTwitterModal] = useState(false);
-  const [selectedTwitterStep, setSelectedTwitterStep] = useState<WorkflowStep | null>(null);
-  const [twitterQuery, setTwitterQuery] = useState('');
-  const [twitterMaxResults, setTwitterMaxResults] = useState(10);
-  const [twitterUsername, setTwitterUsername] = useState('');
-  const [twitterMessage, setTwitterMessage] = useState('');
-  const [twitterTweetText, setTwitterTweetText] = useState('');
-  const [twitterTweetId, setTwitterTweetId] = useState('');
+  // Step configuration modal — a single editor used for EVERY action type.
+  // `configDraft` holds the working actionConfig; `conditionTypeDraft` edits the
+  // step-level conditionType column; the two JSON text fields back web_request.
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [selectedStep, setSelectedStep] = useState<WorkflowStep | null>(null);
+  const [configDraft, setConfigDraft] = useState<any>({});
+  const [conditionTypeDraft, setConditionTypeDraft] = useState<'if' | 'else_if' | 'else' | 'end_if'>('if');
+  const [headersText, setHeadersText] = useState(''); // web_request headers, edited as JSON
+  const [bodyText, setBodyText] = useState('');        // web_request body_data, edited as JSON
 
   // Fetch templates from API
   const fetchTemplates = useCallback(async (category?: string) => {
@@ -299,51 +327,126 @@ export function WorkflowBuilder({
     showToast('Workflow saved', 'check_circle', 'success');
   };
 
-  // Handle Twitter step configuration
-  const handleTwitterStepEdit = (step: WorkflowStep) => {
-    setSelectedTwitterStep(step);
-    setTwitterQuery(step.actionConfig?.query || '');
-    setTwitterMaxResults(step.actionConfig?.maxResults || 10);
-    setTwitterUsername(step.actionConfig?.username || '');
-    setTwitterMessage(step.actionConfig?.message || '');
-    setTwitterTweetText(step.actionConfig?.tweetText || '');
-    setTwitterTweetId(step.actionConfig?.tweetId || '');
-    setShowTwitterModal(true);
+  // ── Step configuration (all action types) ─────────────────────────────────
+  // Open the editor for any step, seeding the draft from its stored config.
+  const openStepConfig = (step: WorkflowStep) => {
+    setSelectedStep(step);
+    setConfigDraft({ ...(step.actionConfig || {}) });
+    setConditionTypeDraft((step.conditionType as any) || 'if');
+    // web_request stores headers/body as objects — surface them as editable JSON.
+    setHeadersText(step.actionConfig?.headers ? JSON.stringify(step.actionConfig.headers, null, 2) : '');
+    setBodyText(step.actionConfig?.body_data ? JSON.stringify(step.actionConfig.body_data, null, 2) : '');
+    setShowConfigModal(true);
   };
 
-  const handleTwitterModalSave = () => {
-    if (!selectedTwitterStep) return;
+  const setField = (key: string, value: any) =>
+    setConfigDraft((prev: any) => ({ ...prev, [key]: value }));
 
-    // Persist only the keys the workflow engine reads for each action type, so
-    // stored configs stay clean and match the server-side handlers exactly.
+  // Persist ONLY the keys the workflow engine actually reads for each action
+  // type, so stored configs stay clean and match the server-side handlers.
+  const saveStepConfig = () => {
+    if (!selectedStep) return;
+    const c = configDraft || {};
     let actionConfig: any = {};
-    switch (selectedTwitterStep.actionType) {
+    const updates: Partial<WorkflowStep> = {};
+
+    switch (selectedStep.actionType) {
+      case 'send_email':
+        actionConfig = { subject: c.subject || '', body: c.body || '' };
+        break;
+      case 'update_status':
+        if (!c.newStatus) { showToast('Choose a pipeline stage', 'warning', 'ai'); return; }
+        actionConfig = { newStatus: c.newStatus };
+        break;
+      case 'wait':
+        actionConfig = { duration: Number(c.duration) || 1, unit: c.unit || 'hours' };
+        break;
+      case 'condition':
+        if (!c.field) { showToast('Condition needs a field', 'warning', 'ai'); return; }
+        actionConfig = { field: c.field, operator: c.operator || 'equals', value: c.value ?? '' };
+        updates.conditionType = conditionTypeDraft;
+        break;
+      case 'add_tag':
+        if (!c.tagName) { showToast('Tag name is required', 'warning', 'ai'); return; }
+        actionConfig = { tagName: c.tagName };
+        break;
+      case 'notify':
+        actionConfig = {
+          notificationTitle: c.notificationTitle || 'Workflow notification',
+          notificationMessage: c.notificationMessage || '',
+        };
+        break;
+      case 'web_request': {
+        if (!c.url) { showToast('Request URL is required', 'warning', 'ai'); return; }
+        actionConfig = { url: c.url, method: c.method || 'POST' };
+        if (headersText.trim()) {
+          try { actionConfig.headers = JSON.parse(headersText); }
+          catch { showToast('Headers must be valid JSON', 'warning', 'ai'); return; }
+        }
+        if (bodyText.trim()) {
+          try { actionConfig.body_data = JSON.parse(bodyText); }
+          catch { showToast('Body must be valid JSON', 'warning', 'ai'); return; }
+        }
+        break;
+      }
       case 'search_twitter':
-        actionConfig = { query: twitterQuery, maxResults: twitterMaxResults };
+        if (!c.query) { showToast('Search query is required', 'warning', 'ai'); return; }
+        actionConfig = { query: c.query, maxResults: Number(c.maxResults) || 10 };
         break;
       case 'send_twitter':
-        actionConfig = { tweetText: twitterTweetText };
+        if (!c.tweetText) { showToast('Tweet text is required', 'warning', 'ai'); return; }
+        actionConfig = { tweetText: c.tweetText };
         break;
       case 'send_twitter_dm':
-        actionConfig = { username: twitterUsername, message: twitterMessage };
+        if (!c.message) { showToast('DM message is required', 'warning', 'ai'); return; }
+        actionConfig = { username: c.username || '', message: c.message };
         break;
       case 'follow_twitter':
-        actionConfig = { username: twitterUsername };
+        actionConfig = { username: c.username || '' };
         break;
       case 'like_twitter':
-        actionConfig = { tweetId: twitterTweetId };
+        if (!c.tweetId) { showToast('Tweet ID is required', 'warning', 'ai'); return; }
+        actionConfig = { tweetId: c.tweetId };
         break;
+      default:
+        actionConfig = { ...c };
     }
 
-    handleUpdateStep(selectedTwitterStep.id, { actionConfig });
-    setShowTwitterModal(false);
-    setSelectedTwitterStep(null);
-    showToast('Twitter action updated', 'check_circle', 'success');
+    handleUpdateStep(selectedStep.id, { actionConfig, ...updates });
+    setShowConfigModal(false);
+    setSelectedStep(null);
+    showToast('Step configured', 'check_circle', 'success');
   };
 
-  const isTwitterAction = (actionType: ActionType) => {
-    return ['search_twitter', 'send_twitter', 'send_twitter_dm', 'follow_twitter', 'like_twitter'].includes(actionType);
+  // A short human summary of a step's current config, shown on each row so the
+  // pre-built (template) workflows are legible at a glance.
+  const stepConfigSummary = (step: WorkflowStep): string => {
+    const c = step.actionConfig || {};
+    const clip = (v: string, n = 60) => (v && v.length > n ? `${v.slice(0, n)}…` : v || '');
+    switch (step.actionType) {
+      case 'send_email': return c.subject ? `Subject: ${clip(c.subject)}` : 'No subject set yet';
+      case 'update_status': return c.newStatus ? `Set stage → ${PIPELINE_STAGES.find(s => s.value === c.newStatus)?.label || c.newStatus}` : 'No stage chosen yet';
+      case 'wait': return `Wait ${c.duration ?? 1} ${c.unit || 'hours'}`;
+      case 'condition': {
+        const role = step.conditionType && step.conditionType !== 'if' ? ` [${step.conditionType}]` : '';
+        return c.field ? `If ${c.field} ${c.operator || 'equals'} ${c.value ?? ''}${role}` : 'No condition set yet';
+      }
+      case 'add_tag': return c.tagName ? `Add tag "${c.tagName}"` : 'No tag set yet';
+      case 'notify': return clip(c.notificationTitle || 'Workflow notification');
+      case 'web_request': return c.url ? `${c.method || 'POST'} ${clip(c.url, 48)}` : 'No URL set yet';
+      case 'search_twitter': return c.query ? `Search: ${clip(c.query, 48)}` : 'No query set yet';
+      case 'send_twitter': return c.tweetText ? clip(c.tweetText, 50) : 'No tweet text yet';
+      case 'send_twitter_dm': return c.message ? `DM: ${clip(c.message, 46)}` : 'No message set yet';
+      case 'follow_twitter': return c.username ? `Follow @${String(c.username).replace(/^@/, '')}` : "Follows the lead's handle";
+      case 'like_twitter': return c.tweetId ? `Like tweet ${c.tweetId}` : 'No tweet ID set yet';
+      default: return '';
+    }
   };
+
+  // Shared field styles for the step configuration modal.
+  const inputCls = "w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50";
+  const labelCls = "block text-xs text-text-secondary font-medium mb-1.5";
+  const hintCls = "text-xs text-text-secondary mt-1";
 
   return (
     <div className="max-w-4xl mx-auto animate-fade-in">
@@ -703,21 +806,23 @@ export function WorkflowBuilder({
                       </span>
                     </div>
                     {step.description && (
-                      <p className="text-xs text-text-secondary mb-2">{step.description}</p>
+                      <p className="text-xs text-text-secondary mb-1">{step.description}</p>
                     )}
+                    <p className="text-xs text-secondary-light mb-2 flex items-center gap-1">
+                      <span className="material-symbols-outlined text-xs">tune</span>
+                      {stepConfigSummary(step)}
+                    </p>
                     <div className="flex items-center gap-2">
-                      {isTwitterAction(step.actionType) && (
-                        <button
-                          onClick={() => handleTwitterStepEdit(step)}
-                          className="text-xs text-[#1DA1F2] hover:text-[#1DA1F2]/80 px-2 py-1 rounded hover:bg-[#1DA1F2]/10 transition-colors"
-                        >
-                          <span className="material-symbols-outlined text-xs">edit</span>
-                          Configure
-                        </button>
-                      )}
+                      <button
+                        onClick={() => openStepConfig(step)}
+                        className="text-xs text-primary hover:text-primary/80 px-2 py-1 rounded hover:bg-primary/10 transition-colors flex items-center gap-1"
+                      >
+                        <span className="material-symbols-outlined text-xs">tune</span>
+                        Configure
+                      </button>
                       <button
                         onClick={() => handleDeleteStep(step.id)}
-                        className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded hover:bg-red-500/10 transition-colors"
+                        className="text-xs text-red-400 hover:text-red-300 px-2 py-1 rounded hover:bg-red-500/10 transition-colors flex items-center gap-1"
                       >
                         <span className="material-symbols-outlined text-xs">delete</span>
                         Remove
@@ -734,138 +839,201 @@ export function WorkflowBuilder({
         )}
       </GlassCard>
 
-      {/* Twitter Action Configuration Modal */}
-      {showTwitterModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={() => setShowTwitterModal(false)}>
-          <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-md" onClick={e => e.stopPropagation()}>
-            <div className="bg-surface-container border-b border-border-subtle px-6 py-4 flex items-center justify-between">
+      {/* Step Configuration Modal — one editor for every action type */}
+      {showConfigModal && selectedStep && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4" onClick={() => setShowConfigModal(false)}>
+          <div className="bg-surface-container border border-border-subtle rounded-2xl shadow-2xl w-full max-w-md max-h-[85vh] overflow-auto" onClick={e => e.stopPropagation()}>
+            <div className="bg-surface-container border-b border-border-subtle px-6 py-4 flex items-center justify-between sticky top-0 z-10">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#1DA1F2]/10 flex items-center justify-center">
-                  <span className="material-symbols-outlined text-[#1DA1F2] text-xl">public</span>
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <span className="material-symbols-outlined text-primary text-xl">
+                    {ACTION_TYPES.find(a => a.type === selectedStep.actionType)?.icon || 'tune'}
+                  </span>
                 </div>
                 <div>
-                  <h3 className="text-lg font-semibold">Configure Twitter Action</h3>
-                  <p className="text-xs text-text-secondary">Set up your Twitter automation step</p>
+                  <h3 className="text-lg font-semibold">Configure Step</h3>
+                  <p className="text-xs text-text-secondary">
+                    {ACTION_TYPES.find(a => a.type === selectedStep.actionType)?.label || selectedStep.actionType}
+                  </p>
                 </div>
               </div>
-              <button onClick={() => setShowTwitterModal(false)} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
+              <button onClick={() => setShowConfigModal(false)} className="w-8 h-8 rounded-lg hover:bg-surface-container-high flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors">
                 <span className="material-symbols-outlined text-xl">close</span>
               </button>
             </div>
 
             <div className="p-6 space-y-4">
-              {selectedTwitterStep?.actionType === 'search_twitter' && (
-                <div className="space-y-3">
+              {selectedStep.actionType === 'send_email' && (
+                <>
                   <div>
-                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Search Query</label>
-                    <input
-                      type="text"
-                      value={twitterQuery}
-                      onChange={(e) => setTwitterQuery(e.target.value)}
-                      placeholder="#marketing OR #SaaS OR #startup"
-                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
-                    />
-                    <p className="text-xs text-text-secondary mt-1">
-                      Enter hashtags, keywords, or mentions to search for leads
-                    </p>
+                    <label className={labelCls}>Subject</label>
+                    <input type="text" value={configDraft.subject || ''} onChange={e => setField('subject', e.target.value)} placeholder="Welcome to {{company}}, {{name}}!" className={inputCls} />
                   </div>
                   <div>
-                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Max Results</label>
-                    <input
-                      type="number"
-                      value={twitterMaxResults}
-                      onChange={(e) => setTwitterMaxResults(Number(e.target.value))}
-                      min={1}
-                      max={100}
-                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
-                    />
+                    <label className={labelCls}>Body</label>
+                    <textarea value={configDraft.body || ''} onChange={e => setField('body', e.target.value)} rows={6} placeholder={"Hi {{name}},\n\nThanks for getting in touch..."} className={`${inputCls} resize-none`} />
+                    <p className={hintCls}>Variables: {'{{name}}'}, {'{{email}}'}, {'{{company}}'}, or {'{{lead.field}}'}. Line breaks are kept in the email.</p>
                   </div>
-                </div>
+                </>
               )}
 
-              {selectedTwitterStep?.actionType === 'send_twitter' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Tweet Text</label>
-                    <textarea
-                      value={twitterTweetText}
-                      onChange={(e) => setTwitterTweetText(e.target.value)}
-                      placeholder="Excited to share... {{lead.name}}"
-                      rows={4}
-                      maxLength={280}
-                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50 resize-none"
-                    />
-                    <p className="text-xs text-text-secondary mt-1">
-                      {twitterTweetText.length}/280 · Use variables like {'{{lead.name}}'} or {'{{lead.company}}'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {selectedTwitterStep?.actionType === 'send_twitter_dm' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Twitter Username</label>
-                    <input
-                      type="text"
-                      value={twitterUsername}
-                      onChange={(e) => setTwitterUsername(e.target.value)}
-                      placeholder="@username"
-                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
-                    />
-                    <p className="text-xs text-text-secondary mt-1">
-                      Leave blank to message the lead&apos;s own Twitter handle.
-                    </p>
-                  </div>
-                  <div>
-                    <label className="block text-xs text-text-secondary font-medium mb-1.5">Message</label>
-                    <textarea
-                      value={twitterMessage}
-                      onChange={(e) => setTwitterMessage(e.target.value)}
-                      placeholder="Hi! I noticed your recent post about..."
-                      rows={4}
-                      className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50 resize-none"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {selectedTwitterStep?.actionType === 'follow_twitter' && (
+              {selectedStep.actionType === 'update_status' && (
                 <div>
-                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Twitter Username</label>
-                  <input
-                    type="text"
-                    value={twitterUsername}
-                    onChange={(e) => setTwitterUsername(e.target.value)}
-                    placeholder="@username"
-                    className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
-                  />
-                  <p className="text-xs text-text-secondary mt-1">
-                    Leave blank to follow the lead&apos;s own Twitter handle.
-                  </p>
+                  <label className={labelCls}>New Pipeline Stage</label>
+                  <select value={configDraft.newStatus || ''} onChange={e => setField('newStatus', e.target.value)} className={inputCls}>
+                    <option value="">Select a stage…</option>
+                    {PIPELINE_STAGES.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
+                  </select>
+                  <p className={hintCls}>The lead moves to this stage when the step runs.</p>
                 </div>
               )}
 
-              {selectedTwitterStep?.actionType === 'like_twitter' && (
+              {selectedStep.actionType === 'wait' && (
+                <div className="flex gap-3">
+                  <div className="flex-1">
+                    <label className={labelCls}>Duration</label>
+                    <input type="number" min={1} value={configDraft.duration ?? 1} onChange={e => setField('duration', Number(e.target.value))} className={inputCls} />
+                  </div>
+                  <div className="flex-1">
+                    <label className={labelCls}>Unit</label>
+                    <select value={configDraft.unit || 'hours'} onChange={e => setField('unit', e.target.value)} className={inputCls}>
+                      {WAIT_UNITS.map(u => <option key={u} value={u}>{u}</option>)}
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'condition' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className={labelCls}>Condition Role</label>
+                    <select value={conditionTypeDraft} onChange={e => setConditionTypeDraft(e.target.value as any)} className={inputCls}>
+                      {CONDITION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+                    </select>
+                    <p className={hintCls}>{CONDITION_TYPES.find(t => t.value === conditionTypeDraft)?.hint}</p>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Field</label>
+                    <input type="text" value={configDraft.field || ''} onChange={e => setField('field', e.target.value)} placeholder="status, intentScore, or variables.plan" className={inputCls} />
+                    <p className={hintCls}>A lead field (e.g. status), lead.field, or variables.name.</p>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Operator</label>
+                    <select value={configDraft.operator || 'equals'} onChange={e => setField('operator', e.target.value)} className={inputCls}>
+                      {CONDITION_OPERATORS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Value</label>
+                    <input type="text" value={configDraft.value ?? ''} onChange={e => setField('value', e.target.value)} placeholder="HIGH_INTENT or 80" className={inputCls} />
+                  </div>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'add_tag' && (
                 <div>
-                  <label className="block text-xs text-text-secondary font-medium mb-1.5">Tweet ID</label>
-                  <input
-                    type="text"
-                    value={twitterTweetId}
-                    onChange={(e) => setTwitterTweetId(e.target.value)}
-                    placeholder="1234567890123456789"
-                    className="w-full px-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary focus:outline-none focus:border-[#1DA1F2] focus:ring-1 focus:ring-[#1DA1F2]/50"
-                  />
-                  <p className="text-xs text-text-secondary mt-1">
-                    The numeric ID of the tweet to like. Supports variables like {'{{lead.lastTweetId}}'}.
-                  </p>
+                  <label className={labelCls}>Tag Name</label>
+                  <input type="text" value={configDraft.tagName || ''} onChange={e => setField('tagName', e.target.value)} placeholder="e.g. Hot Lead" className={inputCls} />
+                  <p className={hintCls}>Created automatically if it doesn&apos;t exist yet.</p>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'notify' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className={labelCls}>Notification Title</label>
+                    <input type="text" value={configDraft.notificationTitle || ''} onChange={e => setField('notificationTitle', e.target.value)} placeholder="Workflow notification" className={inputCls} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Message</label>
+                    <textarea value={configDraft.notificationMessage || ''} onChange={e => setField('notificationMessage', e.target.value)} rows={3} placeholder="New activity for {{name}}" className={`${inputCls} resize-none`} />
+                    <p className={hintCls}>Shown in your in-app notifications. Supports {'{{name}}'} and {'{{lead.field}}'}.</p>
+                  </div>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'web_request' && (
+                <div className="space-y-3">
+                  <div className="flex gap-3">
+                    <div className="w-28">
+                      <label className={labelCls}>Method</label>
+                      <select value={configDraft.method || 'POST'} onChange={e => setField('method', e.target.value)} className={inputCls}>
+                        {HTTP_METHODS.map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </div>
+                    <div className="flex-1">
+                      <label className={labelCls}>URL</label>
+                      <input type="text" value={configDraft.url || ''} onChange={e => setField('url', e.target.value)} placeholder="https://api.example.com/hook" className={inputCls} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Headers (JSON, optional)</label>
+                    <textarea value={headersText} onChange={e => setHeadersText(e.target.value)} rows={3} placeholder={'{ "Authorization": "Bearer ..." }'} className={`${inputCls} font-mono`} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Body (JSON, optional)</label>
+                    <textarea value={bodyText} onChange={e => setBodyText(e.target.value)} rows={4} placeholder={'{ "name": "{{name}}", "email": "{{email}}" }'} className={`${inputCls} font-mono`} />
+                    <p className={hintCls}>Sent server-side with SSRF protection. Variables inside values are replaced before sending.</p>
+                  </div>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'search_twitter' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className={labelCls}>Search Query</label>
+                    <input type="text" value={configDraft.query || ''} onChange={e => setField('query', e.target.value)} placeholder="#marketing OR #SaaS OR #startup" className={inputCls} />
+                    <p className={hintCls}>Hashtags, keywords, or mentions to find leads. Requires a paid X API plan.</p>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Max Results</label>
+                    <input type="number" value={configDraft.maxResults ?? 10} onChange={e => setField('maxResults', Number(e.target.value))} min={1} max={100} className={inputCls} />
+                  </div>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'send_twitter' && (
+                <div>
+                  <label className={labelCls}>Tweet Text</label>
+                  <textarea value={configDraft.tweetText || ''} onChange={e => setField('tweetText', e.target.value)} placeholder="Excited to share... {{lead.name}}" rows={4} maxLength={280} className={`${inputCls} resize-none`} />
+                  <p className={hintCls}>{(configDraft.tweetText || '').length}/280 · Use {'{{lead.name}}'} or {'{{lead.company}}'}.</p>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'send_twitter_dm' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className={labelCls}>Twitter Username</label>
+                    <input type="text" value={configDraft.username || ''} onChange={e => setField('username', e.target.value)} placeholder="@username" className={inputCls} />
+                    <p className={hintCls}>Leave blank to message the lead&apos;s own Twitter handle. Requires a paid X API plan with DM access.</p>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Message</label>
+                    <textarea value={configDraft.message || ''} onChange={e => setField('message', e.target.value)} placeholder="Hi! I noticed your recent post about..." rows={4} className={`${inputCls} resize-none`} />
+                  </div>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'follow_twitter' && (
+                <div>
+                  <label className={labelCls}>Twitter Username</label>
+                  <input type="text" value={configDraft.username || ''} onChange={e => setField('username', e.target.value)} placeholder="@username" className={inputCls} />
+                  <p className={hintCls}>Leave blank to follow the lead&apos;s own Twitter handle.</p>
+                </div>
+              )}
+
+              {selectedStep.actionType === 'like_twitter' && (
+                <div>
+                  <label className={labelCls}>Tweet ID</label>
+                  <input type="text" value={configDraft.tweetId || ''} onChange={e => setField('tweetId', e.target.value)} placeholder="1234567890123456789" className={inputCls} />
+                  <p className={hintCls}>The numeric ID of the tweet to like. Supports variables like {'{{lead.lastTweetId}}'}.</p>
                 </div>
               )}
             </div>
 
-            <div className="bg-surface-container border-t border-border-subtle px-6 py-4 flex justify-end gap-3">
-              <Button variant="secondary" size="sm" onClick={() => setShowTwitterModal(false)}>Cancel</Button>
-              <Button size="sm" onClick={handleTwitterModalSave} className="bg-[#1DA1F2] hover:bg-[#1DA1F2]/90 text-white">
+            <div className="bg-surface-container border-t border-border-subtle px-6 py-4 flex justify-end gap-3 sticky bottom-0">
+              <Button variant="secondary" size="sm" onClick={() => setShowConfigModal(false)}>Cancel</Button>
+              <Button size="sm" onClick={saveStepConfig}>
                 <span className="material-symbols-outlined text-sm mr-1">save</span>
                 Save Configuration
               </Button>
