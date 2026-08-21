@@ -2593,11 +2593,11 @@ The {{company}} Team`
       },
       { 
         stepOrder: 3, 
-        actionType: 'send_twitter', 
-        name: 'Follow-up DM', 
+        actionType: 'send_twitter_dm',
+        name: 'Follow-up DM',
         description: 'Send follow-up direct message',
         actionConfig: { 
-          tweetText: 'Just checking in - did we resolve your issue? Let us know if you need anything else!' 
+          message: 'Just checking in — did we resolve your issue? Let us know if you need anything else!' 
         } 
       },
     ],
