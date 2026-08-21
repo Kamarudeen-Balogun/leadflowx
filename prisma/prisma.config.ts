@@ -15,4 +15,9 @@ export default defineConfig({
   datasource: {
     url: process.env.DATABASE_URL!,
   },
+  migrations: {
+    // Moved from the deprecated `package.json#prisma.seed` (removed in Prisma 7).
+    // Used by `prisma db seed` and the auto-seed after `prisma migrate reset`.
+    seed: "npx tsx prisma/seed.ts",
+  },
 });

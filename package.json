@@ -19,9 +19,6 @@
     "screenshots": "node scripts/capture-ui-screenshots.mjs",
     "screenshots:login": "node scripts/capture-ui-screenshots.mjs --login"
   },
-  "prisma": {
-    "seed": "npx tsx prisma/seed.ts"
-  },
   "keywords": [],
   "author": "",
   "license": "ISC",
