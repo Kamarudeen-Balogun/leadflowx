@@ -241,9 +241,12 @@ export function TwitterAutomation() {
             <span className="material-symbols-outlined text-3xl" style={{ color: TW_BLUE }}>public</span>
           </div>
           <h3 className="text-lg font-semibold mb-2">Connect X / Twitter</h3>
-          <p className="text-text-secondary mb-5 max-w-md mx-auto text-sm">
+          <p className="text-text-secondary mb-2 max-w-md mx-auto text-sm">
             Connect your X (Twitter) account to import followers as leads, capture prospects from
             searches, send direct messages, and run automated monitoring.
+          </p>
+          <p className="text-xs text-text-secondary/80 mb-5 max-w-md mx-auto">
+            These actions call X API endpoints that require a paid X API plan.
           </p>
           <a href="/connected-accounts">
             <Button>
@@ -283,6 +286,19 @@ export function TwitterAutomation() {
           <span className="hidden sm:inline">Manage</span>
         </a>
       </GlassCard>
+
+      {/* Paid-tier notice — every action below calls X API endpoints (follower
+          lists, recent search, mentions, DMs) that X's Free API tier blocks. Say
+          so upfront so an access error isn't a mystery. */}
+      <div className="flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning/10 px-3.5 py-3">
+        <span className="material-symbols-outlined text-warning text-lg shrink-0">info</span>
+        <p className="text-xs text-text-secondary leading-relaxed">
+          <span className="font-medium text-text-primary">These features need a paid X (Twitter) API plan.</span>{" "}
+          Importing followers, capturing from search, sending DMs, and automated monitoring all use X
+          endpoints that the free API tier blocks — those actions will fail with an access error until
+          your X app is on a paid plan with the matching permissions.
+        </p>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Import followers */}
