@@ -769,41 +769,52 @@ function Workflows() {
   return (
     <>
       <h1 className="text-2xl font-bold mb-2">Workflows & Automation</h1>
-      <p className="text-text-secondary mb-6">Automate your lead processing with custom workflows and integrations.</p>
+      <p className="text-text-secondary mb-6">Put your lead follow-up on autopilot. A workflow watches for something to happen, then runs a series of steps for you — no code required.</p>
 
-      <h2 className="text-lg font-semibold mt-8 mb-3">What are Workflows?</h2>
-      <p className="text-sm text-text-secondary mb-2">Workflows let you automate how leads enter and move through your pipeline. Connect external tools like Make.com, Zapier, or Twitter to capture leads automatically and let AI process them.</p>
+      <h2 className="text-lg font-semibold mt-8 mb-3">How Workflows Work</h2>
+      <p className="text-sm text-text-secondary mb-2">Every workflow has two parts: a <strong>trigger</strong> that starts it, and one or more <strong>actions</strong> that run in order. For example: <em>when a new lead arrives → wait one day → send a follow-up email</em>.</p>
+      <p className="text-sm text-text-secondary mb-2">Open <strong>Workflows</strong> in the sidebar. Click <strong>New Workflow</strong> to start from a ready-made template, or <strong>Builder</strong> to create one from scratch.</p>
 
-      <h2 className="text-lg font-semibold mt-8 mb-3">Workflow Types</h2>
+      <h2 className="text-lg font-semibold mt-8 mb-3">Triggers</h2>
+      <p className="text-sm text-text-secondary mb-2">Choose what starts the workflow:</p>
       <ParamTable params={[
-        { name: "Webhook Workflow", type: "integration", desc: "Receive leads from any source via your unique webhook URL" },
-        { name: "Make.com", type: "integration", desc: "Connect Make.com scenarios to automate lead capture and enrichment" },
-        { name: "Zapier", type: "integration", desc: "Use Zapier zaps to send leads from thousands of apps" },
-        { name: "Twitter", type: "integration", desc: "Capture leads from Twitter mentions, DMs, or hashtags" },
+        { name: "New Lead", type: "trigger", desc: "A new lead is added from any source" },
+        { name: "Status Change", type: "trigger", desc: "A lead moves to a different pipeline stage" },
+        { name: "Tag Added", type: "trigger", desc: "A specific tag is applied to a lead" },
+        { name: "Time Based", type: "trigger", desc: "Runs on a schedule" },
+        { name: "Manual", type: "trigger", desc: "You start it yourself on a lead" },
       ]} />
 
-      <h2 className="text-lg font-semibold mt-8 mb-3">Setting Up a Workflow</h2>
+      <h2 className="text-lg font-semibold mt-8 mb-3">Actions</h2>
+      <p className="text-sm text-text-secondary mb-2">Add as many steps as you need. Available actions include:</p>
+      <ParamTable params={[
+        { name: "Send Email", type: "action", desc: "Send an email to the lead" },
+        { name: "Update Status", type: "action", desc: "Move the lead to another pipeline stage" },
+        { name: "Add Tag", type: "action", desc: "Tag the lead for grouping or to trigger other workflows" },
+        { name: "Wait", type: "action", desc: "Pause for a set time before the next step" },
+        { name: "Condition", type: "action", desc: "Branch the workflow based on the lead's details" },
+        { name: "Notify", type: "action", desc: "Send yourself or your team a notification" },
+        { name: "Web Request", type: "action", desc: "Send lead data to another tool" },
+      ]} />
+      <p className="text-sm text-text-secondary mt-2">Once you&apos;ve connected X (Twitter), you can also add social steps — post a tweet, send a direct message, follow, or like a post. See <Link href="/docs/twitter" className="text-primary-light underline">X / Twitter Automation</Link>.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Building a Workflow</h2>
       <ol className="text-sm text-text-secondary space-y-2 ml-4 list-decimal">
-        <li>Go to <strong>Workflows</strong> in the sidebar</li>
-        <li>Click <strong>Create Workflow</strong> or choose a template</li>
-        <li>Select your integration type (Make.com, Zapier, Twitter, etc.)</li>
-        <li>Follow the setup guide for your chosen integration</li>
-        <li>Enable the workflow to start receiving leads</li>
+        <li>Go to <strong>Workflows</strong> in the sidebar.</li>
+        <li>Click <strong>New Workflow</strong> and pick a template, or click <strong>Builder</strong> to start from a blank canvas.</li>
+        <li>Choose a trigger, then add your action steps in the order they should run.</li>
+        <li>Save and enable the workflow — it runs automatically from then on.</li>
       </ol>
 
       <Callout type="tip">
         <p className="font-semibold">Pro Tip</p>
-        <p className="mt-1">Combine workflows with AI Agents for fully automated lead processing. Leads captured via workflows are automatically queued for AI enrichment and scoring.</p>
+        <p className="mt-1">Combine workflows with AI Agents for hands-off lead handling: leads are enriched and scored automatically, then your workflow follows up at the right moment.</p>
       </Callout>
 
-      <h2 className="text-lg font-semibold mt-8 mb-3">Workflow Status</h2>
-      <p className="text-sm text-text-secondary mb-2">Each workflow shows its connection status and recent activity. Monitor the workflow card to see:</p>
-      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
-        <li>Connection health (green = connected, red = error)</li>
-        <li>Leads captured in the last 24 hours</li>
-        <li>Last activity timestamp</li>
-        <li>Error messages if something needs attention</li>
-      </ul>
+      <Callout type="info">
+        <p className="font-semibold">Bringing leads in from other apps?</p>
+        <p className="mt-1">To capture leads from outside tools, use your webhook URL with <Link href="/docs/make-com" className="text-primary-light underline">Make.com</Link>, <Link href="/docs/zapier" className="text-primary-light underline">Zapier</Link>, or any service that can send a request. See the <Link href="/docs/webhooks" className="text-primary-light underline">Webhooks Guide</Link>.</p>
+      </Callout>
     </>
   );
 }
