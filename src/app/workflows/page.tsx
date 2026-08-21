@@ -45,6 +45,15 @@ interface Template {
   isTemplate: boolean;
 }
 
+// Minimal shape used by the "Run Now" lead picker. GET /api/leads returns the
+// full lead record; we only read these fields.
+interface RunLead {
+  id: string;
+  name: string;
+  email: string;
+  company?: string;
+}
+
 const triggerTypeLabels: Record<string, string> = {
   new_lead: "New Lead",
   status_change: "Status Change",
@@ -120,6 +129,17 @@ export default function WorkflowsPage() {
   // or an existing workflow (steps parsed from JSON) for "edit".
   const [builderInitial, setBuilderInitial] = useState<BuilderWorkflow | null>(null);
 
+  // "Run Now" — manual, on-demand execution. The engine runs per-lead, so a
+  // manual run has to target specific lead(s); this powers a lead picker rather
+  // than a blind "run against everyone" that could fire real emails/DMs at scale.
+  const [runWorkflow, setRunWorkflow] = useState<Workflow | null>(null);
+  const [pickerLeads, setPickerLeads] = useState<RunLead[]>([]);
+  const [leadSearch, setLeadSearch] = useState("");
+  const [loadingLeads, setLoadingLeads] = useState(false);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [runConfirm, setRunConfirm] = useState<{ workflow: Workflow; leadIds: string[] } | null>(null);
+  const [running, setRunning] = useState(false);
+
   // Read ?category= once on mount (reading window.location avoids wrapping the
   // whole page in a Suspense boundary just for useSearchParams).
   useEffect(() => {
@@ -130,6 +150,34 @@ export default function WorkflowsPage() {
       setShowTemplates(true);
     }
   }, []);
+
+  // Load leads for the Run-Now picker whenever it opens or the search changes.
+  // Debounced so typing doesn't hammer the API; server-side search keeps results
+  // correct even past the 100-row cap. Reading leads never consumes credits.
+  useEffect(() => {
+    if (!runWorkflow) return;
+    let cancelled = false;
+    const handle = setTimeout(async () => {
+      setLoadingLeads(true);
+      try {
+        const q = leadSearch.trim();
+        const url = q
+          ? `/api/leads?limit=100&search=${encodeURIComponent(q)}`
+          : `/api/leads?limit=100`;
+        const res = await fetch(url);
+        const list = res.ok ? await res.json() : [];
+        if (!cancelled) setPickerLeads(Array.isArray(list) ? list : []);
+      } catch {
+        if (!cancelled) setPickerLeads([]);
+      } finally {
+        if (!cancelled) setLoadingLeads(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+  }, [runWorkflow, leadSearch]);
 
   const handleActivate = async (workflowId: string, active: boolean) => {
     try {
@@ -153,6 +201,52 @@ export default function WorkflowsPage() {
       });
     } catch (err) {
       setToast({ message: "Failed to update workflow", icon: "error", variant: "ai" });
+    }
+  };
+
+  // Open the lead picker for a manual run. Closes the detail modal so the picker
+  // is the only thing on screen; the target workflow is held in runWorkflow.
+  const openRunPicker = (workflow: Workflow) => {
+    setRunWorkflow(workflow);
+    setSelectedLeadIds([]);
+    setLeadSearch("");
+    setPickerLeads([]);
+    setSelectedWorkflow(null);
+  };
+
+  const toggleLead = (id: string) => {
+    setSelectedLeadIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  // Fire the workflow against the chosen leads via the manual-trigger route,
+  // which validates org ownership of both the workflow and every lead.
+  const doRunWorkflow = async () => {
+    if (!runConfirm) return;
+    setRunning(true);
+    try {
+      const res = await fetch("/api/workflows/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workflowId: runConfirm.workflow.id, leadIds: runConfirm.leadIds }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result?.error || "Failed to run workflow");
+
+      const triggered = result?.triggered ?? runConfirm.leadIds.length;
+      const failed = Array.isArray(result?.errors) ? result.errors.length : 0;
+      setToast(
+        failed
+          ? { message: `Started on ${triggered} lead(s), ${failed} failed`, icon: "play_circle", variant: "info" }
+          : { message: `Workflow started on ${triggered} lead(s)`, icon: "play_circle", variant: "success" }
+      );
+      refreshData();
+      setRunConfirm(null);
+      setRunWorkflow(null);
+      setSelectedLeadIds([]);
+    } catch (err: any) {
+      setToast({ message: err?.message || "Failed to run workflow", icon: "error", variant: "ai" });
+    } finally {
+      setRunning(false);
     }
   };
 
@@ -471,6 +565,13 @@ export default function WorkflowsPage() {
               </span>
             </div>
 
+            {selectedWorkflow.triggerType === "manual" && (
+              <p className="text-xs text-text-secondary mb-4 -mt-1 flex items-start gap-1">
+                <span className="material-symbols-outlined text-sm">info</span>
+                <span>Manual workflows don&apos;t run automatically — use <span className="font-medium text-text-primary">Run Now</span> to run this on specific leads.</span>
+              </p>
+            )}
+
             {/* Steps */}
             <div className="mb-6">
               <h3 className="text-sm font-semibold mb-3">Workflow Steps</h3>
@@ -497,13 +598,17 @@ export default function WorkflowsPage() {
             </div>
 
             {/* Actions */}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => openRunPicker(selectedWorkflow)}>
+                <span className="material-symbols-outlined text-base">play_arrow</span>
+                Run Now
+              </Button>
               <Button
-                variant={selectedWorkflow.isActive ? "secondary" : "primary"}
+                variant="secondary"
                 onClick={() => handleActivate(selectedWorkflow.id, !selectedWorkflow.isActive)}
               >
                 <span className="material-symbols-outlined text-base">
-                  {selectedWorkflow.isActive ? "pause" : "play_arrow"}
+                  {selectedWorkflow.isActive ? "pause" : "bolt"}
                 </span>
                 {selectedWorkflow.isActive ? "Deactivate" : "Activate"}
               </Button>
@@ -625,6 +730,110 @@ export default function WorkflowsPage() {
         variant="danger"
         onConfirm={handleDeleteConfirm}
         onCancel={() => setDeleteConfirm(null)}
+      />
+
+      {/* Run Now — lead picker */}
+      {runWorkflow && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setRunWorkflow(null)}>
+          <GlassCard className="w-full max-w-lg max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between mb-1">
+              <div className="pr-2">
+                <h2 className="text-lg font-bold">
+                  Run <span className="text-secondary-light">{runWorkflow.name}</span>
+                </h2>
+                <p className="text-xs text-text-secondary mt-0.5">
+                  Pick the leads to run this on now. This may send real emails or Twitter DMs.
+                </p>
+              </div>
+              <button onClick={() => setRunWorkflow(null)} className="text-text-secondary hover:text-text-primary shrink-0">
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div className="relative my-3">
+              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary text-base pointer-events-none">search</span>
+              <input
+                type="text"
+                value={leadSearch}
+                onChange={(e) => setLeadSearch(e.target.value)}
+                placeholder="Search leads by name, email, or company"
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-border-subtle bg-surface-container text-sm text-text-primary placeholder:text-text-secondary focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+              />
+            </div>
+
+            <div className="flex-1 overflow-auto -mx-1 px-1 min-h-[8rem]">
+              {loadingLeads ? (
+                <div className="flex items-center justify-center py-10">
+                  <span className="material-symbols-outlined animate-spin text-2xl text-primary">progress_activity</span>
+                </div>
+              ) : pickerLeads.length === 0 ? (
+                <div className="text-center py-10 text-text-secondary text-sm">
+                  <span className="material-symbols-outlined text-3xl mb-2 block">person_off</span>
+                  {leadSearch.trim() ? "No leads match your search" : "No leads yet"}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {pickerLeads.map((lead) => {
+                    const checked = selectedLeadIds.includes(lead.id);
+                    return (
+                      <label
+                        key={lead.id}
+                        className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition-colors ${checked ? "border-primary bg-primary/10" : "border-border-subtle hover:border-secondary/40"}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleLead(lead.id)}
+                          className="text-primary focus:ring-primary bg-surface-container border-border-subtle rounded"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{lead.name || lead.email}</p>
+                          <p className="text-xs text-text-secondary truncate">
+                            {lead.email}{lead.company ? ` · ${lead.company}` : ""}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-border-subtle">
+              <span className="text-xs text-text-secondary">{selectedLeadIds.length} selected</span>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setRunWorkflow(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={selectedLeadIds.length === 0}
+                  onClick={() => runWorkflow && setRunConfirm({ workflow: runWorkflow, leadIds: selectedLeadIds })}
+                >
+                  <span className="material-symbols-outlined text-sm">play_arrow</span>
+                  Run on {selectedLeadIds.length} lead{selectedLeadIds.length === 1 ? "" : "s"}
+                </Button>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+      )}
+
+      {/* Run confirmation */}
+      <ConfirmModal
+        isOpen={!!runConfirm}
+        title="Run workflow now"
+        message={
+          runConfirm
+            ? `Run "${runConfirm.workflow.name}" on ${runConfirm.leadIds.length} lead${runConfirm.leadIds.length === 1 ? "" : "s"} now? This may send real emails or Twitter DMs.`
+            : ""
+        }
+        confirmLabel="Run Now"
+        cancelLabel="Cancel"
+        variant="info"
+        loading={running}
+        onConfirm={doRunWorkflow}
+        onCancel={() => setRunConfirm(null)}
       />
 
       {/* Workflow Builder Modal */}
