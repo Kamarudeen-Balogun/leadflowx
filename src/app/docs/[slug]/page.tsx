@@ -405,12 +405,12 @@ function Pipeline() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Pipeline Stages</h2>
       <ParamTable params={[
-        { name: "INBOUND", type: "stage", desc: "New leads from webhooks, forms, or manual entry" },
-        { name: "AI_QUALIFYING", type: "stage", desc: "Being enriched and scored by AI agents" },
-        { name: "HIGH_INTENT", type: "stage", desc: "Scored 80+ — outreach draft is being generated" },
-        { name: "READY_FOR_HUMAN", type: "stage", desc: "Positive reply received — ready for personal follow-up" },
-        { name: "CLOSED_WON", type: "stage", desc: "Deal closed successfully" },
-        { name: "CLOSED_LOST", type: "stage", desc: "Deal lost or lead disqualified" },
+        { name: "Inbound", type: "stage", desc: "New leads from webhooks, forms, or manual entry" },
+        { name: "AI Qualifying", type: "stage", desc: "Being enriched and scored by AI" },
+        { name: "High Intent", type: "stage", desc: "Scored 80+ — an outreach draft is being generated" },
+        { name: "Ready for Human", type: "stage", desc: "A positive reply came in — ready for your personal follow-up" },
+        { name: "Closed Won", type: "stage", desc: "Deal closed successfully" },
+        { name: "Closed Lost", type: "stage", desc: "Deal lost or lead disqualified" },
       ]} />
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Kanban Board</h2>
