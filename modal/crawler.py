@@ -10,12 +10,31 @@ from typing import Optional
 # Create Modal app
 app = modal.App("leadflowx-crawler")
 
-# Define the image with dependencies
-image = modal.Image.debian_slim().pip_install(
-    "crawl4ai",
-    "playwright",
-    "beautifulsoup4",
-    "httpx",
+# Define the image with dependencies.
+#
+# fastapi + pydantic are REQUIRED: the @modal.asgi_app() web_app below imports
+# them directly. Without them the web container crash-loops with
+# ModuleNotFoundError("No module named 'fastapi'") and every HTTP request hangs
+# with no response (verified against the live deployment).
+#
+# Playwright's Chromium binary and its OS libraries must also be baked into the
+# image — `pip install playwright` only installs the Python package, not the
+# browser — or crawl4ai cannot launch a browser at crawl time.
+image = (
+    modal.Image.debian_slim()
+    .pip_install(
+        "crawl4ai",
+        "playwright",
+        "beautifulsoup4",
+        "httpx",
+        "fastapi",
+        "pydantic",
+    )
+    .run_commands(
+        "apt-get update -y",
+        "playwright install-deps chromium",
+        "playwright install chromium",
+    )
 )
 
 # Volume for caching
