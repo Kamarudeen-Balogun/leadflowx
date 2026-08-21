@@ -97,6 +97,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/booking",
     docsLabel: "Scheduling & Booking",
   },
+  "/team": {
+    title: "Team & Sub-Accounts",
+    description: "Invite people, set roles, and manage seats.",
+    tips: [
+      "Owners and Admins can invite by email — invites expire after 7 days",
+      "Roles run Owner → Admin → Member → Viewer; you can only manage roles below your own",
+      "Each member uses one seat; your plan sets how many you have",
+    ],
+    docsLink: "/docs/team",
+    docsLabel: "Team & Sub-Accounts",
+  },
   "/subscription": {
     title: "Subscription & Billing",
     description: "Your plan, limits, credit balance, and top-ups.",

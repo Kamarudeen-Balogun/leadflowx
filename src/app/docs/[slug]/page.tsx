@@ -22,6 +22,7 @@ const metaDescriptions: Record<string, string> = {
   "pipeline": "Manage your leads through the sales pipeline with a visual Kanban board.",
   "booking": "Let prospects book time with you on a public page — every booking becomes a lead and can sync to your calendar.",
   "credits": "How credits work — what uses them, when they're charged (only after your plan or free trial ends), and how to top up.",
+  "team": "Invite people to your workspace, set their roles, and manage seats — available on Organization accounts.",
   "api-reference": "Reference for every LeadFlowX API endpoint.",
   "api-leads": "Create, read, update, and delete leads through the LeadFlowX API.",
   "api-webhooks": "Ingest leads from external sources through the LeadFlowX API.",
@@ -1226,6 +1227,44 @@ function Credits() {
   );
 }
 
+function Team() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Team &amp; Sub-Accounts</h1>
+      <p className="text-text-secondary mb-6">Invite people into your workspace, give each of them a role, and manage who can do what. Team features are part of Organization accounts.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Invite someone</h2>
+      <p className="text-sm text-text-secondary mb-2">Open <strong>Team &amp; Sub-Accounts</strong> in the sidebar. If you&apos;re an Owner or Admin, click <strong>Invite</strong>, then:</p>
+      <ol className="text-sm text-text-secondary space-y-1.5 ml-4 list-decimal">
+        <li>Enter the person&apos;s email address.</li>
+        <li>Choose a role for them.</li>
+        <li>Click <strong>Send Invite</strong>.</li>
+      </ol>
+      <p className="text-sm text-text-secondary mt-2 mb-2">They&apos;ll get an email invitation that stays valid for 7 days. Until they accept, the invite shows as pending and you can <strong>Revoke</strong> it any time. When they accept, they join your workspace automatically.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Roles</h2>
+      <p className="text-sm text-text-secondary mb-2">Every member has one of four roles, listed here from the most access to the least:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li><strong>Owner</strong> — full control, including billing, the team, and transferring ownership.</li>
+        <li><strong>Admin</strong> — manage the team, invites, and workspace settings.</li>
+        <li><strong>Member</strong> — work day to day with leads and outreach.</li>
+        <li><strong>Viewer</strong> — best for people who mainly need to follow progress.</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-2 mb-2">You can only assign or change roles <em>below</em> your own, and no one can change the Owner&apos;s role. To hand the workspace to someone else, an Owner uses <strong>Transfer ownership</strong> — you step down to Admin and they become the new Owner.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Seats and sub-accounts</h2>
+      <p className="text-sm text-text-secondary mb-2">Each team member takes one seat — what the page name calls a sub-account. Your plan sets how many you get: the monthly Organization plan includes 3 and the yearly plan includes 10. When you reach the limit, upgrade your plan or remove a member to free up a seat.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Leaving a workspace</h2>
+      <p className="text-sm text-text-secondary mb-2">If you joined someone else&apos;s workspace, you can leave it from this page at any time. An Owner can&apos;t leave their own workspace — transfer ownership first if you need to step away.</p>
+
+      <Callout type="info">
+        <p>Team, chat, and sub-accounts are Organization features. On an Individual account, the owner can switch to an Organization from this page to unlock them. Upgrading to an Organization is a one-way change.</p>
+      </Callout>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
@@ -1241,6 +1280,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   "ai-providers": AiProviders,
   "pipeline": Pipeline,
   "booking": Booking,
+  "team": Team,
   "credits": Credits,
   "api-reference": ApiReference,
   "api-leads": ApiLeads,
