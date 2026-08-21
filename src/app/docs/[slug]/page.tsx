@@ -21,6 +21,7 @@ const metaDescriptions: Record<string, string> = {
   "ai-providers": "Use the built-in AI, or connect your own provider and API key — OpenAI, Anthropic, Gemini, and more — for full control over the models that power your AI.",
   "pipeline": "Manage your leads through the sales pipeline with a visual Kanban board.",
   "booking": "Let prospects book time with you on a public page — every booking becomes a lead and can sync to your calendar.",
+  "credits": "How credits work — what uses them, when they're charged (only after your plan or free trial ends), and how to top up.",
   "api-reference": "Reference for every LeadFlowX API endpoint.",
   "api-leads": "Create, read, update, and delete leads through the LeadFlowX API.",
   "api-webhooks": "Ingest leads from external sources through the LeadFlowX API.",
@@ -1191,6 +1192,40 @@ function AiProviders() {
   );
 }
 
+function Credits() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Credits &amp; Usage</h1>
+      <p className="text-text-secondary mb-6">Credits cover your AI-powered and outreach actions once your plan or free trial has ended. While your plan or trial is still active, you can keep working without spending any.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">When credits are used</h2>
+      <p className="text-sm text-text-secondary mb-2">Credits are only charged after your access lapses:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>On a <strong>paid plan</strong>, your actions are covered until your billing period ends.</li>
+        <li>On the <strong>free plan</strong>, your actions are covered during your 7-day trial. After it ends, further actions draw from your credit balance.</li>
+      </ul>
+      <Callout type="tip">The simplest way to keep working without touching credits is to keep an active plan or trial — it covers the actions below automatically.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">What uses credits</h2>
+      <p className="text-sm text-text-secondary mb-2">Credits apply to the actions that do real work on your leads, including:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>Adding a lead, or importing leads in bulk</li>
+        <li>Sending an outreach email</li>
+        <li>AI enrichment, intent scoring, and email drafting</li>
+        <li>Booking a meeting</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-2 mb-2">You&apos;ll find the current cost of each action, along with your live balance, on the <Link href="/subscription" className="text-primary-light underline">Subscription &amp; Billing</Link> page.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Topping up</h2>
+      <p className="text-sm text-text-secondary mb-2">On the free plan you can add credits by watching a short ad from the Subscription page — each one tops up your balance, up to a daily limit. Credits can&apos;t be bought directly; upgrading your plan raises your limits and keeps your actions covered instead.</p>
+
+      <Callout type="info">
+        <p>Credits belong to your whole organization, not to individual members — everyone on the team draws from the same shared balance. New organizations start with an empty balance, so keeping an active plan or trial is the easiest way to stay productive.</p>
+      </Callout>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
@@ -1206,6 +1241,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   "ai-providers": AiProviders,
   "pipeline": Pipeline,
   "booking": Booking,
+  "credits": Credits,
   "api-reference": ApiReference,
   "api-leads": ApiLeads,
   "api-webhooks": ApiWebhooks,

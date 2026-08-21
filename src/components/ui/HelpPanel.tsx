@@ -97,6 +97,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/booking",
     docsLabel: "Scheduling & Booking",
   },
+  "/subscription": {
+    title: "Subscription & Billing",
+    description: "Your plan, limits, credit balance, and top-ups.",
+    tips: [
+      "Actions are covered by your plan or trial — credits are only used after it ends",
+      "On the free plan, watch a short ad to add credits to your balance",
+      "Upgrade any time to raise your lead, email, and team limits",
+    ],
+    docsLink: "/docs/credits",
+    docsLabel: "Credits & Usage",
+  },
   "/settings": {
     title: "Settings",
     description: "Manage your profile, webhook URL, and app preferences.",
