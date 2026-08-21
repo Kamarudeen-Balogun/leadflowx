@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getAllSlugs, getNavForSlug, docsNav } from "@/lib/docs-nav";
+import { getAllSlugs, getNavForSlug, docsNav, docDescriptions } from "@/lib/docs-nav";
 import Link from "next/link";
 import { use } from "react";
 import type { Metadata } from "next";
@@ -8,38 +8,12 @@ export function generateStaticParams() {
   return getAllSlugs().map((slug) => ({ slug }));
 }
 
-const metaDescriptions: Record<string, string> = {
-  "getting-started": "Set up LeadFlowX and start capturing, enriching, and following up with leads in minutes.",
-  "lead-capture": "Collect leads with a shareable link, a QR code, an embedded form, or a spreadsheet import — all feeding straight into your pipeline.",
-  "webhooks": "Send leads into LeadFlowX from any source using your unique webhook URL.",
-  "workflows": "Automate lead follow-up with trigger-and-action workflows — no code required.",
-  "make-com": "Connect Make.com to capture leads from any source into LeadFlowX.",
-  "zapier": "Connect Zapier to send leads from thousands of apps into LeadFlowX.",
-  "twitter": "Import followers, capture prospects from search, send direct messages, and monitor X (Twitter) for new leads.",
-  "email-setup": "Connect your email to send outreach and detect replies, and brand it with your own logo and colors.",
-  "ai-agents": "How LeadFlowX automatically enriches, scores, and drafts outreach for your leads.",
-  "ai-providers": "Use the built-in AI, or connect your own provider and API key — OpenAI, Anthropic, Gemini, and more — for full control over the models that power your AI.",
-  "pipeline": "Manage your leads through the sales pipeline with a visual Kanban board.",
-  "booking": "Let prospects book time with you on a public page — every booking becomes a lead and can sync to your calendar.",
-  "credits": "How credits work — what uses them, when they're charged (only after your plan or free trial ends), and how to top up.",
-  "team": "Invite people to your workspace, set their roles, and manage seats — available on Organization accounts.",
-  "team-chat": "Chat with your whole organization in real time — messages, reactions, replies, read receipts, and file sharing.",
-  "api-reference": "Reference for every LeadFlowX API endpoint.",
-  "api-leads": "Create, read, update, and delete leads through the LeadFlowX API.",
-  "api-webhooks": "Ingest leads from external sources through the LeadFlowX API.",
-  "api-email": "Manage email accounts and verify connections through the LeadFlowX API.",
-  "api-agents": "Configure and run the AI agents through the LeadFlowX API.",
-  "api-queue": "Manage the AI processing queue through the LeadFlowX API.",
-  "api-settings": "Manage settings, authentication, and notifications through the LeadFlowX API.",
-  "faq": "Answers to common questions and troubleshooting for LeadFlowX.",
-};
-
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const navItem = getNavForSlug(slug);
   if (!navItem) return { title: "Documentation — LeadFlowX" };
   const title = `${navItem.title} — LeadFlowX Docs`;
-  const description = metaDescriptions[slug] ?? `${navItem.title} — LeadFlowX documentation.`;
+  const description = docDescriptions[slug] ?? `${navItem.title} — LeadFlowX documentation.`;
   return {
     title,
     description,
