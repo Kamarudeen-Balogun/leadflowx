@@ -10,19 +10,15 @@
   
   "functions": {
     "src/app/api/**/*.ts": {
-      "memory": 1024,
       "maxDuration": 10
     },
     "src/app/api/agents/**/*.ts": {
-      "memory": 2048,
       "maxDuration": 60
     },
     "src/app/api/webhooks/**/*.ts": {
-      "memory": 512,
       "maxDuration": 10
     },
     "src/app/api/email-accounts/**/*.ts": {
-      "memory": 1024,
       "maxDuration": 15
     }
   },
