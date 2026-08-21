@@ -23,6 +23,7 @@ const metaDescriptions: Record<string, string> = {
   "booking": "Let prospects book time with you on a public page — every booking becomes a lead and can sync to your calendar.",
   "credits": "How credits work — what uses them, when they're charged (only after your plan or free trial ends), and how to top up.",
   "team": "Invite people to your workspace, set their roles, and manage seats — available on Organization accounts.",
+  "team-chat": "Chat with your whole organization in real time — messages, reactions, replies, read receipts, and file sharing.",
   "api-reference": "Reference for every LeadFlowX API endpoint.",
   "api-leads": "Create, read, update, and delete leads through the LeadFlowX API.",
   "api-webhooks": "Ingest leads from external sources through the LeadFlowX API.",
@@ -1265,6 +1266,33 @@ function Team() {
   );
 }
 
+function TeamChat() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Team Chat</h1>
+      <p className="text-text-secondary mb-6">A private space for your organization to talk in real time, right inside LeadFlowX. Everyone in your workspace shares one team room.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Open the chat</h2>
+      <p className="text-sm text-text-secondary mb-2">Click <strong>Chat</strong> under Outreach in the sidebar. Anything you send is visible to everyone in your organization — and only to your organization.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Sending messages</h2>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>Type a message and press <strong>Enter</strong> to send; use <strong>Shift + Enter</strong> for a new line.</li>
+        <li>Add an emoji from the picker, or react to any message with a quick 👍, ❤️, or 🎉.</li>
+        <li><strong>Reply</strong> to a message to quote it, <strong>copy</strong> its text, or <strong>delete</strong> your own messages. Owners and Admins can delete anyone&apos;s message, and a deleted message is replaced by a small placeholder.</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Knowing who has seen what</h2>
+      <p className="text-sm text-text-secondary mb-2">A message you send shows a check mark, and a second check once teammates have seen it, along with a <strong>Seen by</strong> count. New messages you haven&apos;t read yet show as a badge on the Chat link, so you always know when something is waiting.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Sharing files</h2>
+      <p className="text-sm text-text-secondary mb-2">Alongside text you can share images, videos, voice notes, and documents in chat. File sharing depends on file storage being enabled for your workspace; if it isn&apos;t available, you&apos;ll still have full text chat.</p>
+
+      <Callout type="info">Team Chat is an Organization feature — Individual accounts don&apos;t see it. To turn it on, an owner can switch to an Organization from the <Link href="/docs/team" className="text-primary-light underline">Team &amp; Sub-Accounts</Link> page.</Callout>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
@@ -1281,6 +1309,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   "pipeline": Pipeline,
   "booking": Booking,
   "team": Team,
+  "team-chat": TeamChat,
   "credits": Credits,
   "api-reference": ApiReference,
   "api-leads": ApiLeads,

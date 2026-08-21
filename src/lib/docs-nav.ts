@@ -24,6 +24,7 @@ export const docsNav: { category: string; items: DocsNavItem[] }[] = [
       { slug: "pipeline", title: "Pipeline & Leads", icon: "view_kanban" },
       { slug: "booking", title: "Scheduling & Booking", icon: "calendar_month" },
       { slug: "team", title: "Team & Sub-Accounts", icon: "groups" },
+      { slug: "team-chat", title: "Team Chat", icon: "chat" },
       { slug: "credits", title: "Credits & Usage", icon: "toll" },
     ],
   },

@@ -97,6 +97,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/booking",
     docsLabel: "Scheduling & Booking",
   },
+  "/chat": {
+    title: "Team Chat",
+    description: "A real-time chat room for your whole organization.",
+    tips: [
+      "Everyone in your workspace shares one team room",
+      "Reply, react with emoji, and share images, video, voice notes, and files",
+      "Check marks and a 'Seen by' count show who has read a message",
+    ],
+    docsLink: "/docs/team-chat",
+    docsLabel: "Team Chat",
+  },
   "/team": {
     title: "Team & Sub-Accounts",
     description: "Invite people, set roles, and manage seats.",

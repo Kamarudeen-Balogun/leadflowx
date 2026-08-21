@@ -59,7 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Outreach",
     items: [
-      { label: "Chat", href: "/chat", icon: "chat", description: "Team and lead conversations", orgOnly: true },
+      { label: "Chat", href: "/chat", icon: "chat", description: "Real-time chat for your whole organization", orgOnly: true },
       { label: "Email", href: "/email-setup", icon: "mail", description: "Email accounts, sending style, and custom templates" },
       { label: "Scheduling", href: "/scheduling", icon: "event", description: "Public booking page, availability, and meetings" },
     ],
