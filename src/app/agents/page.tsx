@@ -74,6 +74,13 @@ export default function AgentsPage() {
   // "Powered by" chip: reflects the org's current AI setup (own provider / platform
   // / not set up) with a link into the AI Engine page. Best-effort, non-blocking.
   const [aiChip, setAiChip] = useState<{ label: string; icon: string } | null>(null);
+  // One-time nudge pointing at the AI Engine chip, shown to orgs that haven't
+  // connected their own AI provider yet. Dismissal is remembered per browser.
+  const [showByoTip, setShowByoTip] = useState(false);
+  const dismissByoTip = () => {
+    setShowByoTip(false);
+    try { localStorage.setItem("byo-ai-tip-dismissed", "1"); } catch { /* ignore */ }
+  };
   useEffect(() => {
     const labels: Record<string, string> = {
       openai: "OpenAI",
@@ -92,6 +99,12 @@ export default function AgentsPage() {
         if (active) setAiChip({ label: `Powered by ${labels[active.provider] ?? "your AI"}`, icon: "bolt" });
         else if (d.platformConfigured) setAiChip({ label: "AI: Platform", icon: "auto_awesome" });
         else setAiChip({ label: "Set up AI", icon: "add_circle" });
+        // Nudge users who haven't connected their own provider yet.
+        if (!active) {
+          try {
+            if (localStorage.getItem("byo-ai-tip-dismissed") !== "1") setShowByoTip(true);
+          } catch { /* ignore */ }
+        }
       })
       .catch(() => {});
   }, []);
@@ -172,14 +185,47 @@ export default function AgentsPage() {
             <h1 className="text-lg sm:text-headline-xl font-bold tracking-tight">AI Agent Workflows</h1>
             <p className="text-text-secondary text-xs sm:text-sm mt-0.5 sm:mt-1">Manage and monitor autonomous lead processing agents</p>
           </div>
-          <Link
-            href="/agents/engine"
-            className="inline-flex items-center gap-1.5 shrink-0 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full bg-secondary/15 text-secondary-light border border-secondary/30 hover:bg-secondary/25 transition-colors"
-            title="Configure your AI provider"
-          >
-            <span className="material-symbols-outlined text-sm">{aiChip?.icon ?? "bolt"}</span>
-            <span>{aiChip?.label ?? "AI Engine"}</span>
-          </Link>
+          <div className="relative shrink-0">
+            <Link
+              href="/agents/engine"
+              onClick={dismissByoTip}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-full bg-secondary/15 text-secondary-light border border-secondary/30 hover:bg-secondary/25 transition-colors"
+              title="Configure your AI provider"
+            >
+              <span className="material-symbols-outlined text-sm">{aiChip?.icon ?? "bolt"}</span>
+              <span>{aiChip?.label ?? "AI Engine"}</span>
+            </Link>
+
+            {showByoTip && (
+              <div className="absolute right-0 top-full mt-2 z-30 w-64 animate-fade-in">
+                <div className="absolute -top-1.5 right-6 w-3 h-3 bg-surface-container-high border-l border-t border-secondary/30 rotate-45" />
+                <div className="relative rounded-xl bg-surface-container-high border border-secondary/30 shadow-xl p-3">
+                  <button
+                    onClick={dismissByoTip}
+                    aria-label="Dismiss"
+                    className="absolute top-2 right-2 text-text-secondary hover:text-text-primary transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-base">close</span>
+                  </button>
+                  <div className="flex items-center gap-1.5 mb-1 pr-5">
+                    <span className="material-symbols-outlined text-secondary-light text-base">key</span>
+                    <p className="text-xs font-semibold text-text-primary">Bring your own AI</p>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-text-secondary mb-2">
+                    Prefer your own OpenAI, Anthropic, or Gemini key? Connect it here for full control over the model your agents use.
+                  </p>
+                  <Link
+                    href="/agents/engine"
+                    onClick={dismissByoTip}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-secondary-light hover:underline"
+                  >
+                    Open AI Engine
+                    <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
