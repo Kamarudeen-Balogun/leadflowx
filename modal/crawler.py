@@ -68,28 +68,51 @@ async def crawl_url(url: str, options: Optional[dict] = None) -> dict:
             - error: Error message if failed
     """
     from crawl4ai import AsyncWebCrawler, CrawlerRunConfig
-    from crawl4ai.content_filter_strategy import PruningContentFilter
     from bs4 import BeautifulSoup
-    import asyncio
+    import inspect
 
     try:
-        # Configure crawler
-        config = CrawlerRunConfig(
-            delay_before_return_html=2.0,  # Wait for dynamic content
-            word_count_threshold=100,  # Minimum word count
-            content_filter=PruningContentFilter(),  # Remove boilerplate
-            exclude_external_links=True,
-            exclude_social_media_links=True,
-        )
+        # Build the run config defensively. crawl4ai's CrawlerRunConfig signature
+        # has changed across releases (notably `content_filter` was removed), so
+        # only pass kwargs the INSTALLED version accepts — an unknown kwarg
+        # otherwise hard-fails EVERY crawl with a TypeError (observed live:
+        # "CrawlerRunConfig.__init__() got an unexpected keyword argument
+        # 'content_filter'").
+        try:
+            supported = set(inspect.signature(CrawlerRunConfig.__init__).parameters)
+        except (TypeError, ValueError):
+            supported = set()
 
-        # Add custom options
+        desired = {
+            "word_count_threshold": 100,
+            "exclude_external_links": True,
+            "exclude_social_media_links": True,
+            "delay_before_return_html": 2.0,
+        }
+
+        # Boilerplate pruning is optional — attach it via the markdown generator
+        # only when this version exposes one; otherwise raw markdown is fine.
+        try:
+            from crawl4ai.content_filter_strategy import PruningContentFilter
+            from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
+            if "markdown_generator" in supported:
+                desired["markdown_generator"] = DefaultMarkdownGenerator(
+                    content_filter=PruningContentFilter()
+                )
+        except Exception:
+            pass
+
+        # Caller-supplied options
         if options:
             if options.get("selector"):
-                config.css_selector = options["selector"]
+                desired["css_selector"] = options["selector"]
             if options.get("wait_for"):
-                config.wait_for = options["wait_for"]
+                desired["wait_for"] = options["wait_for"]
             if options.get("delay"):
-                config.delay_before_return_html = options["delay"]
+                desired["delay_before_return_html"] = options["delay"]
+
+        cfg_kwargs = {k: v for k, v in desired.items() if not supported or k in supported}
+        config = CrawlerRunConfig(**cfg_kwargs)
 
         # Run crawler
         async with AsyncWebCrawler() as crawler:
@@ -131,13 +154,29 @@ async def crawl_url(url: str, options: Optional[dict] = None) -> dict:
             except Exception:
                 pass
 
+            # crawl4ai returns markdown as either a plain str or a
+            # MarkdownGenerationResult; normalize to a string so downstream
+            # .split()/slicing can't blow up.
+            raw_md = result.markdown
+            if isinstance(raw_md, str):
+                markdown = raw_md
+            elif raw_md is None:
+                markdown = ""
+            else:
+                markdown = (
+                    getattr(raw_md, "fit_markdown", None)
+                    or getattr(raw_md, "raw_markdown", None)
+                    or str(raw_md)
+                )
+            markdown = markdown or ""
+
             return {
                 "success": True,
-                "markdown": result.markdown or "",
+                "markdown": markdown,
                 "metadata": metadata,
                 "links": links[:50],  # Limit to 50 links
                 "url": url,
-                "word_count": len(result.markdown.split()) if result.markdown else 0,
+                "word_count": len(markdown.split()),
             }
 
     except Exception as e:
