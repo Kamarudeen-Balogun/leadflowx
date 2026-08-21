@@ -9,7 +9,7 @@ const steps = [
     number: "01",
     icon: "person_add",
     title: "Import Your Leads",
-    description: "Upload a CSV, connect your email, or use our QR codes and forms to capture leads. We support 10+ sources including LinkedIn and Twitter.",
+    description: "Upload a CSV, connect your email, or share a QR code or capture form. You can also bring leads in through webhooks and integrations like Make.com and Zapier.",
     color: "text-primary",
     bgColor: "bg-primary/10",
   },
@@ -17,7 +17,7 @@ const steps = [
     number: "02",
     icon: "psychology",
     title: "AI Enriches & Scores",
-    description: "Our AI automatically researches each lead, finding company info, social profiles, and contact details. Then it scores them 0-100 based on buying intent.",
+    description: "Our AI automatically researches each lead, pulling together company details and relevant public signals. Then it scores them 0–100 based on buying intent.",
     color: "text-success",
     bgColor: "bg-success/10",
   },
@@ -33,7 +33,7 @@ const steps = [
     number: "04",
     icon: "mail",
     title: "Automated Outreach",
-    description: "Send personalized emails at the perfect time. AI crafts messages tailored to each lead, or you can write your own templates.",
+    description: "Send personalized emails without the busywork. AI drafts messages tailored to each lead, or you can write your own templates and reuse them.",
     color: "text-blue-400",
     bgColor: "bg-blue-400/10",
   },
@@ -58,7 +58,7 @@ const steps = [
 const useCases = [
   {
     title: "Sales Teams",
-    description: "Focus on selling, not research. AI finds contact info and drafts personalized outreach.",
+    description: "Focus on selling, not research. AI enriches your leads and drafts personalized outreach.",
     icon: "groups",
   },
   {
@@ -83,7 +83,7 @@ const useCases = [
   },
   {
     title: "SaaS Companies",
-    description: "Onboard trial users, drive feature adoption, and reduce churn automatically.",
+    description: "Onboard trial users, drive feature adoption, and keep customers engaged with automated follow-ups.",
     icon: "cloud",
   },
 ];
