@@ -50,7 +50,7 @@ export default function TermsOfServicePage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Terms of Service</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: August 2, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: August 21, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -69,7 +69,7 @@ export default function TermsOfServicePage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">2. Description of Service</h2>
               <p>
-                LeadFlowX is a B2B sales CRM platform that provides lead management, AI-powered enrichment and scoring, email outreach sequences, custom-branded email templates and logo uploads, pipeline tracking, and related sales productivity tools. We reserve the right to modify, suspend, or discontinue any part of the service with reasonable notice.
+                LeadFlowX is a B2B sales CRM platform that provides lead capture and management, built-in AI enrichment and lead scoring, email outreach sequences with reply tracking, custom-branded email and public capture, QR, and booking pages, workflow automation, and team collaboration with roles and sub-accounts. We reserve the right to modify, suspend, or discontinue any part of the service with reasonable notice.
               </p>
             </section>
 
@@ -104,15 +104,15 @@ export default function TermsOfServicePage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">5. Payment Terms</h2>
               <p className="mb-2">
-                LeadFlowX offers the following pricing options:
+                LeadFlowX offers a free plan and paid Individual and Organization plans:
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
-                <li><span className="text-text-primary font-medium">Free plan</span> — core CRM and AI features, including a preview of branded outreach limited to 5 custom-styled email sends per workspace, with a 7-day full-access trial and no credit card required</li>
-                <li><span className="text-text-primary font-medium">Monthly plan</span> — $29/month, billed monthly, with unlimited branded and custom-styled email</li>
-                <li><span className="text-text-primary font-medium">Yearly plan</span> — $249/year (save $99), billed annually, with unlimited branded and custom-styled email</li>
+                <li><span className="text-text-primary font-medium">Free</span> — core CRM and AI features to get started, including a preview of branded outreach limited to 5 custom-styled email sends per workspace. Includes a 7-day full-access trial and requires no credit card.</li>
+                <li><span className="text-text-primary font-medium">Individual</span> — $15/month, or $129/year (saving $51 versus monthly). Higher lead allowances, more connected email accounts, and unlimited branded and custom-styled email.</li>
+                <li><span className="text-text-primary font-medium">Organization</span> — $29/month, or $249/year (saving $99 versus monthly). Everything in Individual, plus team members with roles, sub-accounts, and higher limits for growing teams.</li>
               </ul>
               <p className="mt-3">
-                After your trial ends, you must subscribe to continue using paid features. Payments are processed via Stripe. Fees are non-refundable except as required by law. We may change pricing with 30 days&apos; notice; existing plans are protected at their current rate until the end of the billing cycle.
+                After your trial ends, you must subscribe to continue using paid features. Paid plans are billed in advance for the period you select. Fees are non-refundable except as required by law. We may change pricing with 30 days&apos; notice; existing plans are protected at their current rate until the end of the billing cycle.
               </p>
             </section>
 
@@ -143,7 +143,7 @@ export default function TermsOfServicePage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">9. Advertising</h2>
               <p className="mb-2">
-                LeadFlowX displays advertisements through Google AdSense. By using our service, you acknowledge that:
+                LeadFlowX displays advertisements through Google AdSense and other advertising partners. By using our service, you acknowledge that:
               </p>
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li>Advertisements may be shown on certain pages of the platform</li>
