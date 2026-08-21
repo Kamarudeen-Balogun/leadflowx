@@ -74,6 +74,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/getting-started",
     docsLabel: "Quick Start Guide",
   },
+  "/scheduling": {
+    title: "Scheduling",
+    description: "Your public booking page, availability, and meetings.",
+    tips: [
+      "Set your weekly availability and meeting length in Booking page settings",
+      "Share your booking link in your email signature or social bio",
+      "Connect Google Calendar to auto-add Meet links and block busy times",
+    ],
+    docsLink: "/docs/booking",
+    docsLabel: "Scheduling & Booking",
+  },
   "/settings": {
     title: "Settings",
     description: "Manage your profile, webhook URL, and app preferences.",

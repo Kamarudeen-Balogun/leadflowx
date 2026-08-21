@@ -19,6 +19,7 @@ const metaDescriptions: Record<string, string> = {
   "email-setup": "Connect your email to send outreach and detect replies, and brand it with your own logo and colors.",
   "ai-agents": "How LeadFlowX automatically enriches, scores, and drafts outreach for your leads.",
   "pipeline": "Manage your leads through the sales pipeline with a visual Kanban board.",
+  "booking": "Let prospects book time with you on a public page — every booking becomes a lead and can sync to your calendar.",
   "api-reference": "Reference for every LeadFlowX API endpoint.",
   "api-leads": "Create, read, update, and delete leads through the LeadFlowX API.",
   "api-webhooks": "Ingest leads from external sources through the LeadFlowX API.",
@@ -1072,6 +1073,65 @@ function LeadCapture() {
   );
 }
 
+function Booking() {
+  return (
+    <>
+      <h1 className="text-2xl font-bold mb-2">Scheduling &amp; Booking</h1>
+      <p className="text-text-secondary mb-6">Give prospects a booking page where they pick a time that works for both of you. Every booking becomes a lead in your pipeline, and meetings can sync straight to your calendar.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Set up your booking page</h2>
+      <p className="text-sm text-text-secondary mb-2">Open <strong>Scheduling</strong> in the sidebar and click <strong>Booking page settings</strong>. From there you can set:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li><strong>Title, link, and description</strong> — what visitors see at the top of your page</li>
+        <li><strong>Meeting length</strong> — anywhere from 5 minutes to 8 hours</li>
+        <li><strong>Buffer between meetings</strong> — automatic breathing room so bookings never sit back-to-back</li>
+        <li><strong>Meeting type</strong> — a video call, in person (add an address), or phone (add a number)</li>
+        <li><strong>Weekly availability</strong> — add one or more time ranges to each day; days with no range show as unavailable</li>
+        <li><strong>Accept new bookings</strong> — turn your page on or off any time</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-2 mb-2">Click <strong>Save booking settings</strong> when you&apos;re done. Your availability is interpreted in your account&apos;s timezone, shown above the schedule.</p>
+      <Callout type="tip">Connect Google Calendar in <strong>Connected Accounts</strong> to automatically add a Google Meet link to video meetings and to block times when you&apos;re already busy.</Callout>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Share your link</h2>
+      <p className="text-sm text-text-secondary mb-2">Your booking page has its own public web address:</p>
+      <CodeBlock>https://leadflowx-neon.vercel.app/book/your-name</CodeBlock>
+      <p className="text-sm text-text-secondary mb-2">Use <strong>Copy link</strong> to grab it, or <strong>Preview</strong> to see exactly what visitors see. Drop the link in your email signature, your social bio, or a message to a prospect.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">What a visitor does</h2>
+      <ol className="text-sm text-text-secondary space-y-1.5 ml-4 list-decimal">
+        <li>Picks an available date on the calendar.</li>
+        <li>Chooses an open time — shown in their own timezone, so there&apos;s no math to do.</li>
+        <li>Enters their email (name and a short note are optional) and confirms.</li>
+      </ol>
+      <p className="text-sm text-text-secondary mt-2 mb-2">They get a confirmation email right away, along with an <strong>Add to calendar</strong> option.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">What happens after a booking</h2>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>A lead is created in your pipeline (or matched to an existing one by email) and queued for AI enrichment.</li>
+        <li>The visitor gets a confirmation email, sent through your <Link href="/docs/email-setup" className="text-primary-light underline">connected email account</Link>.</li>
+        <li>You get an in-app notification about the new booking.</li>
+        <li>If your Google Calendar is connected, the meeting is added to it — with a Google Meet link for video calls.</li>
+        <li>A <code className="bg-bg-deep px-1 rounded">meeting.booked</code> event is sent to any <Link href="/docs/webhooks" className="text-primary-light underline">webhooks or integrations</Link> you have set up.</li>
+      </ul>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Manage your meetings</h2>
+      <p className="text-sm text-text-secondary mb-2">The <strong>Scheduling</strong> page lists every meeting. Filter by <strong>Upcoming</strong>, <strong>Past</strong>, or <strong>Cancelled</strong>, filter by source, and search by name or email. On any meeting you can email the guest, add it to your calendar, <strong>reschedule</strong>, or <strong>cancel</strong> — the guest is notified automatically either way.</p>
+      <p className="text-sm text-text-secondary mb-2">To book someone yourself, click <strong>New meeting</strong> and choose an existing lead or add a new person, then set the time, length, and type.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Let guests manage their own booking</h2>
+      <p className="text-sm text-text-secondary mb-2">Every confirmation email includes a link where the guest can reschedule or cancel on their own. They can also look up a booking any time using the booking code and email from that message.</p>
+
+      <Callout type="info">
+        <p className="font-semibold">Good to know</p>
+        <ul className="mt-1 space-y-1 list-disc ml-4">
+          <li>Each guest can hold one upcoming booking at a time — they cancel it before booking another.</li>
+          <li>Bookings on your public page are always free. Meetings you create yourself with <strong>New meeting</strong> use <Link href="/docs/credits" className="text-primary-light underline">credits</Link> only after your trial or subscription has ended.</li>
+        </ul>
+      </Callout>
+    </>
+  );
+}
+
 // ─── Page Router ───────────────────────────────────────────────────────────────
 
 const pages: Record<string, () => React.JSX.Element> = {
@@ -1085,6 +1145,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   "email-setup": EmailSetup,
   "ai-agents": AIAgents,
   "pipeline": Pipeline,
+  "booking": Booking,
   "api-reference": ApiReference,
   "api-leads": ApiLeads,
   "api-webhooks": ApiWebhooks,
