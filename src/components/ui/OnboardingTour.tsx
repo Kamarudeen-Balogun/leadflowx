@@ -180,10 +180,77 @@ const subscriptionSteps: TourStep[] = [
   },
 ];
 
+// Lead Capture page specific tips
+const leadCaptureSteps: TourStep[] = [
+  {
+    target: "capture-link",
+    title: "Share to capture leads",
+    message: "Share this link, print the QR code, or embed the form on your website. Every submission becomes a lead in your pipeline automatically.",
+    desktopPosition: "top",
+    mobilePosition: "top",
+    route: "/lead-capture",
+    skipIfNotFound: true,
+    pageSpecific: true,
+    pageKey: "lead-capture-tour-seen",
+  },
+];
+
+// Scheduling page specific tips
+const schedulingSteps: TourStep[] = [
+  {
+    target: "booking-settings",
+    title: "Set up your booking page",
+    message: "Open booking settings to set your weekly availability, then share your public link so leads can book time with you.",
+    desktopPosition: "bottom",
+    mobilePosition: "top",
+    route: "/scheduling",
+    skipIfNotFound: true,
+    pageSpecific: true,
+    pageKey: "scheduling-tour-seen",
+  },
+];
+
+// Team page specific tips
+const teamSteps: TourStep[] = [
+  {
+    target: "team-invite",
+    title: "Invite your team",
+    message: "Invite teammates by email and choose their role. Each person who joins takes one seat on your plan.",
+    desktopPosition: "bottom",
+    mobilePosition: "top",
+    route: "/team",
+    skipIfNotFound: true,
+    pageSpecific: true,
+    pageKey: "team-tour-seen",
+  },
+];
+
+// AI Engine (bring-your-own-AI) page specific tips
+const aiEngineSteps: TourStep[] = [
+  {
+    target: "ai-usage-mode",
+    title: "Choose how your AI runs",
+    message: "Use the platform's built-in AI, your own provider only, or set one as a backup for the other. Add a provider above with your own API key.",
+    desktopPosition: "top",
+    mobilePosition: "top",
+    route: "/agents/engine",
+    skipIfNotFound: true,
+    pageSpecific: true,
+    pageKey: "ai-engine-tour-seen",
+  },
+];
+
 // ── Helper Functions ──────────────────────────────────────────────────────────
 
 function getStepsForRoute(route: string): TourStep[] {
   // Page-specific tours
+  // NOTE: check /agents/engine before /agents — the latter is a prefix of the
+  // former, and each page has its own tour. Return early so the engine page
+  // never falls through to the /agents (queue) tour.
+  if (route.startsWith("/agents/engine")) {
+    const seen = localStorage.getItem("ai-engine-tour-seen");
+    return seen ? [] : aiEngineSteps;
+  }
   if (route.startsWith("/agents")) {
     const seen = localStorage.getItem("agents-tour-seen");
     if (!seen) return agentsSteps;
@@ -191,6 +258,18 @@ function getStepsForRoute(route: string): TourStep[] {
   if (route.startsWith("/workflows")) {
     const seen = localStorage.getItem("workflows-tour-seen");
     if (!seen) return workflowSteps;
+  }
+  if (route.startsWith("/lead-capture")) {
+    const seen = localStorage.getItem("lead-capture-tour-seen");
+    if (!seen) return leadCaptureSteps;
+  }
+  if (route.startsWith("/scheduling")) {
+    const seen = localStorage.getItem("scheduling-tour-seen");
+    if (!seen) return schedulingSteps;
+  }
+  if (route.startsWith("/team")) {
+    const seen = localStorage.getItem("team-tour-seen");
+    if (!seen) return teamSteps;
   }
   if (route.startsWith("/subscription")) {
     const seen = localStorage.getItem("subscription-tour-seen");

@@ -387,7 +387,7 @@ export default function TeamPage() {
             )}
           </Link>
           {canManage && (
-            <Button variant="primary" onClick={() => setShowInvite(true)}>
+            <Button variant="primary" onClick={() => setShowInvite(true)} data-tour="team-invite">
               <span className="material-symbols-outlined text-sm mr-1">person_add</span>
               Invite
             </Button>

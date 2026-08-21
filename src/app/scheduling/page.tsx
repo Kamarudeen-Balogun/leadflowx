@@ -314,7 +314,7 @@ export default function SchedulingPage() {
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setShowConfig((s) => !s)}>
+          <Button variant="secondary" size="sm" onClick={() => setShowConfig((s) => !s)} data-tour="booking-settings">
             <span className="material-symbols-outlined text-base">tune</span>
             {showConfig ? "Hide booking settings" : "Booking page settings"}
           </Button>

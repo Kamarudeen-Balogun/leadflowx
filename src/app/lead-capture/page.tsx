@@ -122,7 +122,7 @@ export default function LeadCapturePage() {
         {info && !loading && (
           <>
             {/* Shareable link */}
-            <GlassCard>
+            <GlassCard data-tour="capture-link">
               <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
                 <span className="material-symbols-outlined text-primary text-lg">link</span>
                 Shareable link

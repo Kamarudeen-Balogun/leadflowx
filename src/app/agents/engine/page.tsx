@@ -777,7 +777,7 @@ export default function AiEnginePage() {
         </GlassCard>
 
         {/* ── Usage card ────────────────────────────────────────────────────── */}
-        <GlassCard>
+        <GlassCard data-tour="ai-usage-mode">
           <h2 className="text-base font-semibold flex items-center gap-2 mb-1">
             <span className="material-symbols-outlined text-secondary-light text-lg">tune</span>
             How your AI is used
