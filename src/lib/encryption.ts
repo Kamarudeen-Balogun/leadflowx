@@ -35,7 +35,6 @@ if (IS_RUNTIME && (!ENCRYPTION_KEY || ENCRYPTION_KEY.length < 32)) {
 // deploy (see the note on encrypt() below). The legacy path must stay until a
 // separate cleanup confirms 100% of stored rows are v2.
 
-const IV_LENGTH = 16; // legacy AES-256-CBC IV
 const GCM_IV_LENGTH = 12; // AES-256-GCM standard IV (NIST SP 800-38D)
 
 // Legacy key — MUST remain byte-for-byte the raw first-32-chars slice, or every
@@ -69,17 +68,14 @@ export function encryptV2(text: string): string {
   return `v2:${iv.toString('hex')}:${tag}:${encrypted}`;
 }
 
-// NOTE (rollout): during Deploy 1 this still writes the LEGACY CBC format, so
-// that older in-flight serverless instances (which only know the legacy scheme)
-// can read anything a newer instance writes during the deploy overlap. Deploy 2
-// flips the body to `return encryptV2(text);` once dual-read is confirmed live
-// everywhere. Its signature never changes, so no call site is affected.
+// Writes the authenticated v2 (HKDF + AES-256-GCM) format. Flipped from the
+// legacy CBC writer in Deploy 2, once the dual-read decrypt() shipped in Deploy 1
+// was confirmed live on every serverless instance — so no in-flight reader can
+// receive a v2 value it cannot decode. decrypt() still reads legacy CBC rows, so
+// anything written before this flip keeps working until the re-encrypt script
+// (scripts/reencrypt-credentials-v2.ts) upgrades those rows in place.
 export function encrypt(text: string): string {
-  const iv = crypto.randomBytes(IV_LENGTH);
-  const cipher = crypto.createCipheriv('aes-256-cbc', KEY_LEGACY, iv);
-  let encrypted = cipher.update(text, 'utf8', 'hex');
-  encrypted += cipher.final('hex');
-  return iv.toString('hex') + ':' + encrypted;
+  return encryptV2(text);
 }
 
 // Reads BOTH schemes, routed by the `v2:` prefix. A legacy CBC value starts with
