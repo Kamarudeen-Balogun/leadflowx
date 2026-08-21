@@ -154,21 +154,18 @@ async def crawl_url(url: str, options: Optional[dict] = None) -> dict:
             except Exception:
                 pass
 
-            # crawl4ai returns markdown as either a plain str or a
-            # MarkdownGenerationResult; normalize to a string so downstream
-            # .split()/slicing can't blow up.
+            # crawl4ai 0.9.x returns markdown as a str, a str SUBCLASS
+            # (StringCompatibleMarkdown), or a MarkdownGenerationResult. Coerce to
+            # a PLAIN str: a str subclass fails to UNPICKLE across the Modal
+            # boundary ("'str' object has no attribute 'raw_markdown'"), and an
+            # object isn't JSON-safe. Prefer pruned (fit) markdown when present.
             raw_md = result.markdown
-            if isinstance(raw_md, str):
-                markdown = raw_md
-            elif raw_md is None:
-                markdown = ""
-            else:
-                markdown = (
-                    getattr(raw_md, "fit_markdown", None)
-                    or getattr(raw_md, "raw_markdown", None)
-                    or str(raw_md)
-                )
-            markdown = markdown or ""
+            md = (
+                getattr(raw_md, "fit_markdown", None)
+                or getattr(raw_md, "raw_markdown", None)
+                or (raw_md if isinstance(raw_md, str) else "")
+            )
+            markdown = str(md) if md else ""
 
             return {
                 "success": True,
