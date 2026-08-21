@@ -28,7 +28,7 @@ export const docsNav: { category: string; items: DocsNavItem[] }[] = [
     items: [
       { slug: "make-com", title: "Make.com Integration", icon: "hub" },
       { slug: "zapier", title: "Zapier Integration", icon: "sync_alt" },
-      { slug: "twitter", title: "Twitter Lead Capture", icon: "tag" },
+      { slug: "twitter", title: "X / Twitter Automation", icon: "public" },
     ],
   },
   {

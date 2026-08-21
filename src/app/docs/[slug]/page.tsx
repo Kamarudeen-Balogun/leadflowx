@@ -955,63 +955,44 @@ Data: Map your fields to LeadFlowX format`}</CodeBlock>
 function Twitter() {
   return (
     <>
-      <h1 className="text-2xl font-bold mb-2">Twitter Lead Capture</h1>
-      <p className="text-text-secondary mb-6">Capture leads from Twitter mentions, DMs, and hashtags.</p>
+      <h1 className="text-2xl font-bold mb-2">X / Twitter Automation</h1>
+      <p className="text-text-secondary mb-6">Turn X (formerly Twitter) into a lead source: import followers, capture people talking about your keywords, send direct messages, and monitor for new prospects automatically.</p>
 
-      <h2 className="text-lg font-semibold mt-8 mb-3">How It Works</h2>
-      <p className="text-sm text-text-secondary mb-2">LeadFlowX can monitor Twitter for potential leads based on:</p>
-      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
-        <li><strong>Mentions</strong> — When someone mentions your brand or product</li>
-        <li><strong>Keywords</strong> — Tweets containing specific phrases like &quot;looking for [your product]&quot;</li>
-        <li><strong>Hashtags</strong> — Tweets using hashtags you track</li>
-        <li><strong>DMs</strong> — Direct messages sent to your account</li>
+      <h2 className="text-lg font-semibold mt-8 mb-3">Connect Your Account</h2>
+      <p className="text-sm text-text-secondary mb-2">Go to <strong>Connected Accounts</strong> and connect your X (Twitter) account. Once it&apos;s connected, open <strong>Workflows → Twitter Automation</strong> to use the tools below.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Import Followers</h2>
+      <p className="text-sm text-text-secondary mb-2">Pull your most recent followers straight into your pipeline as new leads with one click. Anyone you already have is skipped, so you won&apos;t get duplicates.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Capture from Search</h2>
+      <p className="text-sm text-text-secondary mb-2">Enter a search — a hashtag, a phrase, or a combination — and LeadFlowX turns the people posting about it into leads. Use specific terms for higher-quality prospects.</p>
+      <CodeBlock title="Example searches">{`#SaaS OR "looking for a CRM"
+"recommend a" (CRM OR "sales tool")
+#startup hiring`}</CodeBlock>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Send a Direct Message</h2>
+      <p className="text-sm text-text-secondary mb-2">Reach out to a prospect one-to-one: enter their handle and your message, and send it without leaving LeadFlowX. To send DMs automatically as part of a sequence, add a <strong>Send Twitter DM</strong> step in a <Link href="/docs/workflows" className="text-primary-light underline">workflow</Link>.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Automated Monitoring</h2>
+      <p className="text-sm text-text-secondary mb-2">Let LeadFlowX watch X for you. Add the search terms you care about and, if you like, track @-mentions of your account. Every 15 minutes it scans for matches and adds new people as leads.</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>Track up to 20 search terms</li>
+        <li>Optionally include @-mentions of your account</li>
+        <li>Set how many results to pull per term (10–100)</li>
+        <li>Turn monitoring on or off any time, or click <strong>Run now</strong> to check immediately</li>
       </ul>
-
-      <h2 className="text-lg font-semibold mt-8 mb-3">Setup Guide</h2>
-      <ol className="text-sm text-text-secondary space-y-3 ml-4 list-decimal">
-        <li>
-          <strong>Go to Workflows</strong>
-          <p className="mt-1">Navigate to <strong>Workflows</strong> in the sidebar and click <strong>Create Workflow</strong>.</p>
-        </li>
-        <li>
-          <strong>Choose Twitter Template</strong>
-          <p className="mt-1">Select the <strong>Twitter Lead Capture</strong> template from the options.</p>
-        </li>
-        <li>
-          <strong>Configure Keywords</strong>
-          <p className="mt-1">Enter the keywords, hashtags, or phrases you want to monitor. Use specific terms for better quality leads.</p>
-        </li>
-        <li>
-          <strong>Set Up Auto-Reply (Optional)</strong>
-          <p className="mt-1">Optionally configure an automatic reply to engage with potential leads immediately.</p>
-        </li>
-        <li>
-          <strong>Activate</strong>
-          <p className="mt-1">Enable the workflow to start capturing leads from Twitter.</p>
-        </li>
-      </ol>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Best Practices</h2>
       <ul className="text-sm text-text-secondary space-y-2 ml-4 list-disc">
-        <li><strong>Be Specific</strong> — Use targeted keywords like &quot;looking for CRM software&quot; instead of just &quot;CRM&quot;</li>
-        <li><strong>Monitor Competitors</strong> — Track mentions of competitor products to find dissatisfied users</li>
-        <li><strong>Track Industry Terms</strong> — Monitor industry-specific hashtags where your customers hang out</li>
-        <li><strong>Respond Quickly</strong> — Enable auto-reply or check the pipeline frequently to engage while interest is high</li>
+        <li><strong>Be specific</strong> — &quot;looking for CRM software&quot; finds better leads than just &quot;CRM&quot;.</li>
+        <li><strong>Watch competitors</strong> — track mentions of competing products to find people ready to switch.</li>
+        <li><strong>Follow industry terms</strong> — monitor the hashtags your customers already use.</li>
       </ul>
 
-      <Callout type="warning">
-        <p className="font-semibold">Rate Limits</p>
-        <p className="mt-1">Twitter has API rate limits. LeadFlowX processes tweets in batches to stay within limits. High-volume monitoring may require a higher tier Twitter API access.</p>
+      <Callout type="info">
+        <p className="font-semibold">What happens to captured leads</p>
+        <p className="mt-1">Leads from X land in your pipeline like any other lead and are automatically queued for AI enrichment and intent scoring.</p>
       </Callout>
-
-      <h2 className="text-lg font-semibold mt-8 mb-3">Lead Quality</h2>
-      <p className="text-sm text-text-secondary mb-2">Twitter leads are automatically enriched with:</p>
-      <ul className="text-sm text-text-secondary space-y-1 ml-4 list-disc">
-        <li>Twitter profile data (name, bio, location)</li>
-        <li>Follower count and account age</li>
-        <li>AI-generated context from their tweet history</li>
-        <li>Intent score based on their message content</li>
-      </ul>
     </>
   );
 }
