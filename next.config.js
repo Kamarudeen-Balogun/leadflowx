@@ -159,9 +159,6 @@ const nextConfig = {
     },
   },
 
-  // Output configuration for Vercel
-  output: 'standalone',
-
   // Compression
   compress: true,
 
