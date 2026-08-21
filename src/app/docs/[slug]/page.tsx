@@ -10,7 +10,7 @@ export function generateStaticParams() {
 
 const metaDescriptions: Record<string, string> = {
   "getting-started": "Set up LeadFlowX and start capturing, enriching, and following up with leads in minutes.",
-  "lead-capture": "Collect leads with a shareable link, a QR code, or an embedded form that feeds straight into your pipeline.",
+  "lead-capture": "Collect leads with a shareable link, a QR code, an embedded form, or a spreadsheet import — all feeding straight into your pipeline.",
   "webhooks": "Send leads into LeadFlowX from any source using your unique webhook URL.",
   "workflows": "Automate lead follow-up with trigger-and-action workflows — no code required.",
   "make-com": "Connect Make.com to capture leads from any source into LeadFlowX.",
@@ -1043,7 +1043,7 @@ function LeadCapture() {
       <h1 className="text-2xl font-bold mb-2">Lead Capture</h1>
       <p className="text-text-secondary mb-6">Share a link, print a QR code, or embed a form on your site. Every submission becomes a lead in your pipeline and is automatically queued for AI enrichment.</p>
 
-      <p className="text-sm text-text-secondary mb-2">Open <strong>Lead Capture</strong> in the sidebar. You&apos;ll find three ways to collect leads, all pointing to your organization&apos;s public capture page.</p>
+      <p className="text-sm text-text-secondary mb-2">Open <strong>Lead Capture</strong> in the sidebar. You&apos;ll find a few ways to collect leads. Three of them — a link, a QR code, and an embedded form — all point to your organization&apos;s public capture page.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Shareable link</h2>
       <p className="text-sm text-text-secondary mb-2">Your capture page has a public URL that looks like:</p>
@@ -1062,6 +1062,22 @@ function LeadCapture() {
       <p className="text-sm text-text-secondary mb-2">To add a capture form directly to your own site, copy the embed snippet and paste it just before the closing <code className="bg-bg-deep px-1 rounded">&lt;/body&gt;</code> tag:</p>
       <CodeBlock title="HTML">{`<script src="https://leadflowx-neon.vercel.app/embed.js" data-org="your-org-id" async></script>`}</CodeBlock>
       <p className="text-sm text-text-secondary mb-2">This adds a floating capture button to your pages. Visitors submit without leaving your site, and their details flow straight into your pipeline.</p>
+
+      <h2 className="text-lg font-semibold mt-8 mb-3">Import from a spreadsheet</h2>
+      <p className="text-sm text-text-secondary mb-2">Already have a list of leads? Bring them in from a CSV or Excel file. Click <strong>New Lead</strong> in the top bar, choose <strong>Import from CSV or Excel</strong>, and pick your file (up to 10 MB).</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li>LeadFlowX reads your column headers and matches them to lead fields for you. You can adjust any match by hand, or skip columns you don&apos;t need.</li>
+        <li><strong>Email</strong> and <strong>Full Name</strong> are required; everything else — phone, company, job title, location, website, and more — is optional.</li>
+        <li>Review the preview of the first few rows, then start the import.</li>
+      </ul>
+      <p className="text-sm text-text-secondary mt-2 mb-2">When it finishes, you&apos;ll see a summary of what happened to each row:</p>
+      <ul className="text-sm text-text-secondary space-y-1.5 ml-4 list-disc">
+        <li><strong>Imported</strong> — brand-new leads added to your pipeline.</li>
+        <li><strong>Enriched</strong> — leads that already existed (matched by email) and gained new details from your file.</li>
+        <li><strong>Skipped</strong> — rows that matched an existing lead but added nothing new.</li>
+        <li><strong>Failed</strong> or <strong>Invalid</strong> — rows that couldn&apos;t be read or were missing a required field.</li>
+      </ul>
+      <Callout type="info">Imports count toward your monthly lead limit. If a large file would take you over your plan&apos;s limit, the extra rows aren&apos;t added — watch your notifications for a heads-up when that happens.</Callout>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">What happens to a captured lead</h2>
       <p className="text-sm text-text-secondary mb-2">Every capture — link, QR, or embed — follows the same path:</p>

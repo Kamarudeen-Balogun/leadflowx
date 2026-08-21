@@ -86,6 +86,17 @@ const pageHelpMap: Record<string, PageHelp> = {
     docsLink: "/docs/getting-started",
     docsLabel: "Quick Start Guide",
   },
+  "/lead-capture": {
+    title: "Lead Capture",
+    description: "Collect leads with a link, QR code, embed, or file import.",
+    tips: [
+      "Share your public link or QR code anywhere to collect leads",
+      "Embed a capture form on your own website with one snippet",
+      "Already have a list? Use New Lead → Import from CSV or Excel",
+    ],
+    docsLink: "/docs/lead-capture",
+    docsLabel: "Lead Capture",
+  },
   "/scheduling": {
     title: "Scheduling",
     description: "Your public booking page, availability, and meetings.",
