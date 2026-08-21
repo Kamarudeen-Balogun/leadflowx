@@ -226,11 +226,13 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
     }
   };
 
-  // Collapsed icon bar: the quick workspace items + a Settings/More icon.
-  const iconBarItems: NavLink[] = [
-    ...QUICK_LINKS,
-    { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings" },
-  ];
+  // Collapsed icon bar: every visible route link, in nav order, so the rail
+  // shows the same destinations as the expanded panel instead of a hardcoded
+  // subset. Action items (Help / Sign out) are skipped here — Help has its own
+  // button just below, and Sign out stays in the expanded panel.
+  const visibleInRail = (item: NavLink) =>
+    !!item.href && (!item.adminOnly || isAdmin) && (!item.orgOnly || isOrg);
+  const iconBarItems: NavLink[] = NAV_GROUPS.flatMap((g) => g.items).filter(visibleInRail);
 
   // ─ Desktop: icon bar sidebar ───────────────────────────────────────────
   return (
@@ -303,7 +305,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
         </div>
 
         {/* Navigation icons */}
-        <nav className="flex-1 py-4 px-3 space-y-1">
+        <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
           {iconBarItems.map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
             const isSettings = item.href === "/settings";
@@ -319,6 +321,7 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                   onMouseEnter={() => setHoveredItem(item.href!)}
                   onMouseLeave={() => setHoveredItem(null)}
                   data-tour={item.tourId}
+                  aria-label={item.label}
                   className={`flex items-center justify-center w-full py-2.5 rounded-lg transition-colors duration-200 group relative ${
                     isActive
                       ? "bg-primary/10 text-primary-light"

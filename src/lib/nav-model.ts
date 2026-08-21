@@ -77,7 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     // then session actions.
     title: "Account",
     items: [
-      { label: "Settings", href: "/settings", icon: "settings", description: "Profile, KPI targets, notifications, and theme" },
+      { label: "Settings", href: "/settings", icon: "settings", tourId: "nav-settings", description: "Profile, KPI targets, notifications, and theme" },
       { label: "Team & Sub-Accounts", href: "/team", icon: "groups", description: "Invite team members, manage roles and permissions" },
       { label: "Subscription & Billing", href: "/subscription", icon: "payments", description: "Manage your plan and payment method" },
       { label: "Connected Accounts", href: "/connected-accounts", icon: "hub", description: "Manage LinkedIn, Twitter/X, Telegram and more" },
