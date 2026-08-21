@@ -338,18 +338,18 @@ function AIAgents() {
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Web Scraper Agent</h2>
       <p className="text-sm text-text-secondary mb-2">Analyzes the lead&apos;s profile, company, and online presence to generate a context summary and buying signals. Uses AI-first enrichment (tries AI research before web crawling).</p>
-      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads with <code className="bg-bg-deep px-1 rounded">aiProcessing: true</code> and no context summary yet.</p>
+      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads that have AI processing turned on and haven&apos;t been researched yet.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Intent Scorer Agent</h2>
       <p className="text-sm text-text-secondary mb-2">Scores enriched leads from 0-100 based on their context summary, signals, and profile. Leads scoring 80+ are moved to <strong>High Intent</strong> stage.</p>
-      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads in <code className="bg-bg-deep px-1 rounded">AI_QUALIFYING</code> stage with a context summary but no intent score.</p>
+      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads in the AI Qualifying stage that have been researched but not yet scored.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Outreach Drafter Agent</h2>
       <p className="text-sm text-text-secondary mb-2">Generates personalized outreach email subject and body for high-intent leads. Drafts are stored for human review before sending.</p>
-      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads in <code className="bg-bg-deep px-1 rounded">HIGH_INTENT</code> stage with no outreach draft yet.</p>
+      <p className="text-sm text-text-secondary"><strong>Processes:</strong> Leads in the High Intent stage that don&apos;t have an outreach draft yet.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Auto-Processing</h2>
-      <p className="text-sm text-text-secondary mb-2">Enable <strong>Auto-Process</strong> in the AI Processing Queue (on the Agents page) to have leads processed automatically as they arrive. The queue runs every 2 minutes via cron.</p>
+      <p className="text-sm text-text-secondary mb-2">Enable <strong>Auto-Process</strong> in the AI Processing Queue (on the Agents page) to have leads processed automatically as they arrive. The queue also runs on its own every couple of minutes in the background.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Manual Processing</h2>
       <p className="text-sm text-text-secondary mb-2">Click <strong>Run Now</strong> on any agent to process up to 5 leads in a batch. Check the results panel below each agent card for per-lead outcomes.</p>
@@ -658,7 +658,7 @@ function ApiSettings() {
       <CodeBlock title="Update settings">{`{ "senderName": "John", "senderCompany": "Acme", "emailTemplateStyle": "bold" }`}</CodeBlock>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Authentication</h2>
-      <Endpoint method="POST" path="/api/auth/onboard" auth="Supabase token" desc="Create org + user on first login" />
+      <Endpoint method="POST" path="/api/auth/onboard" auth="Sign-in token" desc="Create org + user on first login" />
       <Endpoint method="POST" path="/api/auth/set-session" auth="None" desc="Set session cookie after auth" />
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Notifications</h2>
@@ -704,11 +704,11 @@ function FAQ() {
     },
     {
       q: "How often does the queue process?",
-      a: "The cron job runs every 2 minutes. If Auto-Process is enabled, leads are processed immediately when they arrive. Otherwise, click 'Process Now' in the queue.",
+      a: "The queue runs on its own every couple of minutes. If Auto-Process is enabled, leads are processed immediately when they arrive. Otherwise, click 'Process Now' in the queue.",
     },
     {
       q: "What happens when a lead replies?",
-      a: "The IMAP listener checks for replies every 5 minutes. Replies are matched via tracking headers, analyzed for sentiment by AI, and trigger auto-actions: positive replies move the lead to 'Ready for Human', negative replies pause the sequence.",
+      a: "LeadFlowX checks your connected inbox for new replies every few minutes. Each reply is matched to the right lead, analyzed for sentiment by AI, and triggers automatic actions: positive replies move the lead to 'Ready for Human', while negative replies pause the sequence.",
     },
     {
       q: "How are passwords stored?",
