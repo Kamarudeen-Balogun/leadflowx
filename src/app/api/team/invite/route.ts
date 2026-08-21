@@ -7,6 +7,7 @@ import { createNotification } from "@/lib/notifications";
 import { SITE_URL } from "@/lib/site";
 import { assignableRoles, canManageTeam, normalizeRole } from "@/lib/roles";
 import { notifyInviteRevoked, notifyAdminsOfActivity } from "@/lib/team-email";
+import { getPlanLimits } from "@/lib/plan-limits";
 
 /** Emails of the org's owners/admins, excluding one user id (the actor). */
 async function adminRecipients(organizationId: string, excludeUserId: string): Promise<string[]> {
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
   // Check org is organization type
   const org = await prisma.organization.findUnique({
     where: { id: auth.organizationId },
-    select: { accountType: true, name: true, maxSubAccounts: true },
+    select: { accountType: true, name: true, plan: true },
   });
   if (org?.accountType === "individual") {
     return NextResponse.json({ error: "Upgrade to Organization to invite team members" }, { status: 403 });
@@ -82,7 +83,13 @@ export async function POST(request: NextRequest) {
   const pendingCount = await prisma.teamInvite.count({
     where: { organizationId: auth.organizationId, status: "pending" },
   });
-  const maxMembers = (org?.maxSubAccounts || 3) + 1; // +1 for owner
+  // Seat limit is derived from the org's CURRENT plan (the source of truth in
+  // plan-limits.ts), not a stored column. This makes limit changes apply to
+  // every org immediately and avoids the old `|| 3` fallback that misread a
+  // legitimate free-tier 0 as "3 seats". +1 for the owner, who does not
+  // consume a sub-account seat.
+  const seatLimit = getPlanLimits(org?.plan ?? "free", org?.accountType ?? "organization").maxSubAccounts;
+  const maxMembers = seatLimit + 1;
   if (memberCount + pendingCount >= maxMembers) {
     return NextResponse.json({ error: `Team limit reached (${maxMembers} members). Upgrade your plan for more.` }, { status: 403 });
   }
