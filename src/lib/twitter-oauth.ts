@@ -40,6 +40,48 @@ export function getTwitterAuthUrl(organizationId: string, userId: string, reques
   return `https://twitter.com/i/oauth2/authorize?${params.toString()}`;
 }
 
+/**
+ * Build a useful Error from a failed X/Twitter API response.
+ *
+ * X responses are inconsistent: success-shaped errors carry JSON with
+ * `detail`/`title`/`errors[]`, but many failures — especially 4xx from
+ * access-tier limits — return an EMPTY body. Calling `response.json()` on those
+ * throws "Unexpected end of JSON input" and hides the real HTTP status, which
+ * is exactly why callers were seeing cryptic "Unknown error" and JSON crashes.
+ * Read the body as text first, then best-effort parse.
+ */
+async function twitterApiError(response: Response, action: string): Promise<Error> {
+  const status = response.status;
+  let detail = '';
+  try {
+    const body = await response.text();
+    if (body) {
+      try {
+        const parsed = JSON.parse(body);
+        detail =
+          parsed.detail ||
+          parsed.title ||
+          parsed.errors?.[0]?.message ||
+          parsed.error_description ||
+          parsed.error ||
+          '';
+      } catch {
+        detail = body.slice(0, 200);
+      }
+    }
+  } catch {
+    /* body already consumed or unreadable — fall back to the status alone */
+  }
+  // Free X API tiers block reads (search, mentions, DMs) and often answer
+  // 401/403 with no body, so spell out the likely cause instead of a bare code.
+  if (!detail && (status === 401 || status === 403)) {
+    detail = 'your X API plan may not permit this action (the Free tier blocks search, mentions and DMs)';
+  } else if (!detail && status === 429) {
+    detail = 'X API rate limit reached — try again later';
+  }
+  return new Error(`${action} failed (HTTP ${status})${detail ? `: ${detail}` : ''}`);
+}
+
 export async function exchangeCodeForTokens(code: string, redirectUri?: string): Promise<{
   access_token: string;
   refresh_token?: string;
@@ -64,8 +106,7 @@ export async function exchangeCodeForTokens(code: string, redirectUri?: string):
   });
 
   if (!tokenResponse.ok) {
-    const error = await tokenResponse.json();
-    throw new Error(`Token exchange failed: ${error.error_description || error.error || 'Unknown error'}`);
+    throw await twitterApiError(tokenResponse, 'Token exchange');
   }
 
   return await tokenResponse.json();
@@ -86,8 +127,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<string> 
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(`Token refresh failed: ${error.error_description || error.error}`);
+    throw await twitterApiError(response, 'Token refresh');
   }
 
   const data = await response.json();
@@ -108,8 +148,7 @@ export async function getUserProfile(accessToken: string): Promise<{
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(`Failed to get Twitter profile: ${error.errors?.[0]?.message || 'Unknown error'}`);
+    throw await twitterApiError(response, 'Get Twitter profile');
   }
 
   const data = await response.json();
@@ -128,8 +167,7 @@ export async function getFollowers(accessToken: string, userId: string, maxResul
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(`Failed to get followers: ${error.errors?.[0]?.message || 'Unknown error'}`);
+    throw await twitterApiError(response, 'Get followers');
   }
 
   const data = await response.json();
@@ -149,8 +187,7 @@ export async function searchTweets(accessToken: string, query: string, maxResult
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(`Failed to search tweets: ${error.errors?.[0]?.message || 'Unknown error'}`);
+    throw await twitterApiError(response, 'Search tweets');
   }
 
   const data = await response.json();
@@ -163,15 +200,17 @@ export async function searchTweets(accessToken: string, query: string, maxResult
 }
 
 export async function getMentions(accessToken: string, userId: string, maxResults: number = 10): Promise<{ id: string; text: string; author_id: string; created_at: string }[]> {
-  const url = `https://api.twitter.com/2/timelines/reverse_chronological?tweet.fields=id,text,author_id,created_at&max_results=${maxResults}`;
+  // Correct mentions endpoint is /2/users/:id/mentions — the old
+  // /2/timelines/reverse_chronological path 404'd with an empty body (which then
+  // crashed response.json()), and it ignored the account whose mentions we want.
+  const url = `https://api.twitter.com/2/users/${userId}/mentions?max_results=${maxResults}&tweet.fields=id,text,author_id,created_at`;
   
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(`Failed to get mentions: ${error.errors?.[0]?.message || 'Unknown error'}`);
+    throw await twitterApiError(response, 'Get mentions');
   }
 
   const data = await response.json();
