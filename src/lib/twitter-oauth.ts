@@ -7,12 +7,21 @@ const TWITTER_CLIENT_ID = process.env.TWITTER_CLIENT_ID || process.env.TWITTER_C
 const TWITTER_CLIENT_SECRET = process.env.TWITTER_CLIENT_SECRET || '';
 const TWITTER_REDIRECT_URI = process.env.TWITTER_REDIRECT_URI || 'http://localhost:3000/api/auth/twitter/callback';
 
+// Scopes requested at OAuth time. NOTE: adding a scope requires every
+// already-connected user to reconnect X once before the new permission applies.
+//   like.write         → like_twitter workflow action (POST /2/users/me/likes)
+//   dm.read / dm.write  → send_twitter_dm action + the "Send Direct Message" tool
+// The DM scopes are a prerequisite, not sufficient on their own: X also requires
+// a paid API tier + elevated access before DMs actually deliver.
 const SCOPES = [
   'tweet.read',
   'tweet.write',
   'users.read',
   'follows.read',
   'follows.write',
+  'like.write',
+  'dm.read',
+  'dm.write',
   'offline.access',
 ].join(' ');
 
