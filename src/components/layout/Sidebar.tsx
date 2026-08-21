@@ -161,6 +161,11 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
   const [userEmail, setUserEmail] = useState("");
   const [collapsed, setCollapsed] = useState(true);
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
+  // Viewport Y (center of the hovered icon) for the collapsed-rail tooltip.
+  // The tooltip must be position:fixed — the icon nav is overflow-y-auto, which
+  // forces overflow-x to clip too, so an absolutely-positioned tooltip gets cut
+  // off at the rail edge. Fixed positioning escapes that clip; we supply the top.
+  const [tooltipTop, setTooltipTop] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   // Default true so org-only links (e.g. Chat) don't flash out for genuine
   // organization accounts during the initial /api/settings load. Individual
@@ -318,7 +323,11 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                 <Link
                   href={item.href!}
                   onClick={handleNavClick}
-                  onMouseEnter={() => setHoveredItem(item.href!)}
+                  onMouseEnter={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setHoveredItem(item.href!);
+                    setTooltipTop(r.top + r.height / 2);
+                  }}
                   onMouseLeave={() => setHoveredItem(null)}
                   data-tour={item.tourId}
                   aria-label={item.label}
@@ -337,9 +346,12 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
                     </span>
                   )}
                 </Link>
-                {/* Tooltip */}
+                {/* Tooltip — position:fixed so the overflow-y-auto nav can't clip it */}
                 {hoveredItem === item.href && collapsed && (
-                  <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-surface-container-high border border-border-subtle rounded-lg shadow-xl z-50 whitespace-nowrap animate-fade-in">
+                  <div
+                    className="fixed ml-2 -translate-y-1/2 px-3 py-1.5 bg-surface-container-high border border-border-subtle rounded-lg shadow-xl z-50 whitespace-nowrap animate-fade-in pointer-events-none"
+                    style={{ top: tooltipTop, left: "var(--spacing-sidebar-icon)" }}
+                  >
                     <span className="text-xs font-medium text-text-primary">{item.label}</span>
                     <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-surface-container-high border-l border-t border-border-subtle rotate-45" />
                   </div>
@@ -353,15 +365,22 @@ export function Sidebar({ onHelpClick }: SidebarProps) {
             <div className="relative">
               <button
                 onClick={onHelpClick}
-                onMouseEnter={() => setHoveredItem("__help")}
+                onMouseEnter={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setHoveredItem("__help");
+                  setTooltipTop(r.top + r.height / 2);
+                }}
                 onMouseLeave={() => setHoveredItem(null)}
                 className="flex items-center justify-center w-full py-2.5 rounded-lg transition-colors duration-200 text-text-secondary hover:bg-surface-container-high hover:text-text-primary"
               >
                 <span className="material-symbols-outlined text-xl">help</span>
               </button>
               {hoveredItem === "__help" && collapsed && (
-                <div className="absolute left-full ml-2 top-1/2 -translate-y-1/2 px-3 py-1.5 bg-surface-container-high border border-border-subtle rounded-lg shadow-xl z-50 whitespace-nowrap animate-fade-in">
-                  <span className="text-xs font-medium text-text-primary">Help & Docs</span>
+                <div
+                  className="fixed ml-2 -translate-y-1/2 px-3 py-1.5 bg-surface-container-high border border-border-subtle rounded-lg shadow-xl z-50 whitespace-nowrap animate-fade-in pointer-events-none"
+                  style={{ top: tooltipTop, left: "var(--spacing-sidebar-icon)" }}
+                >
+                  <span className="text-xs font-medium text-text-primary">Help &amp; Docs</span>
                   <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 w-2 h-2 bg-surface-container-high border-l border-t border-border-subtle rotate-45" />
                 </div>
               )}
