@@ -91,13 +91,15 @@ Free accounts get a full-potential preview: create custom styles and send up to 
 
 ## Pricing
 
-| Plan | Price | Features |
-|------|-------|----------|
-| **Free** | $0 | Core CRM + AI, plus a preview of branded outreach (5 custom-styled sends) |
-| **Monthly** | $29/month | Full access, unlimited leads, unlimited branded/custom-styled email |
-| **Yearly** | $249/year | Everything in Monthly, save $99 (2 months free) |
+LeadFlowX has a free plan plus paid **Individual** and **Organization** tracks. Prices are per account; the free tier includes a 7-day full-access trial and needs no credit card.
 
-> The free tier includes a 7-day full-access trial. Custom email styles and logo branding can be created on any plan; sending branded email is unlimited on paid plans and capped at 5 lifetime sends on free.
+| Plan | Monthly | Yearly | Highlights |
+|------|---------|--------|------------|
+| **Free** | $0 | — | 50 leads/mo, 1 email account, core CRM + AI, plus a preview of branded outreach (5 custom-styled sends) |
+| **Individual** | $15/mo | $129/yr (save $51) | 200 leads/mo (unlimited on yearly), up to 2 email accounts, workflow automation, unlimited branded/custom-styled email |
+| **Organization** | $29/mo | $249/yr (save $99) | 500 leads/mo (unlimited on yearly), 3–10 email accounts, sub-accounts, team members & roles, advanced analytics |
+
+> Custom email styles and logo branding can be created on any plan; sending branded email is unlimited on paid plans and capped at 5 lifetime sends on free.
 
 ---
 
