@@ -38,7 +38,7 @@ const timeline = [
 const stats = [
   { value: "10+", label: "Lead Sources" },
   { value: "6+", label: "Industries" },
-  { value: "100%", label: "Free Tier" },
+  { value: "$0", label: "To Get Started" },
   { value: "24/7", label: "AI Processing" },
 ];
 
@@ -188,27 +188,6 @@ export default function AboutPage() {
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* Tech Stack Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="text-center mb-12">
-          <h2 className="text-2xl sm:text-3xl font-bold text-text-primary mb-4">Built with Modern Tech</h2>
-          <p className="text-text-secondary max-w-xl mx-auto">
-            We use the best tools to deliver a fast, reliable, and secure platform.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap justify-center gap-4">
-          {['Next.js', 'TypeScript', 'Supabase', 'Tailwind CSS', 'OpenAI', 'Vercel'].map((tech, index) => (
-            <div
-              key={index}
-              className="px-4 py-2 rounded-lg bg-surface-container border border-border-subtle text-sm font-medium text-text-secondary"
-            >
-              {tech}
-            </div>
-          ))}
         </div>
       </section>
 
