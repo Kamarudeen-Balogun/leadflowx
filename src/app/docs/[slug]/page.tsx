@@ -1244,7 +1244,7 @@ function Team() {
       <p className="text-sm text-text-secondary mt-2 mb-2">You can only assign or change roles <em>below</em> your own, and no one can change the Owner&apos;s role. To hand the workspace to someone else, an Owner uses <strong>Transfer ownership</strong> — you step down to Admin and they become the new Owner.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Seats and sub-accounts</h2>
-      <p className="text-sm text-text-secondary mb-2">Each team member takes one seat — what the page name calls a sub-account. Your plan sets how many you get: the monthly Organization plan includes 3 and the yearly plan includes 10. When you reach the limit, upgrade your plan or remove a member to free up a seat.</p>
+      <p className="text-sm text-text-secondary mb-2">Each team member takes one seat — what the page name calls a sub-account. Your plan sets how many you get: Organization accounts include 3 seats on the free tier, 5 on the monthly plan, and 12 on the yearly plan. When you reach the limit, upgrade your plan or remove a member to free up a seat.</p>
 
       <h2 className="text-lg font-semibold mt-8 mb-3">Leaving a workspace</h2>
       <p className="text-sm text-text-secondary mb-2">If you joined someone else&apos;s workspace, you can leave it from this page at any time. An Owner can&apos;t leave their own workspace — transfer ownership first if you need to step away.</p>
