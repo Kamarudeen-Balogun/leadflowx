@@ -48,7 +48,7 @@ export default function PrivacyPolicyPage() {
 
         <div className="glass-card p-6 sm:p-10">
           <h1 className="text-[length:var(--text-headline-xl)] font-bold mb-2">Privacy Policy</h1>
-          <p className="text-text-secondary text-sm mb-8">Last updated: August 2, 2026</p>
+          <p className="text-text-secondary text-sm mb-8">Last updated: August 21, 2026</p>
 
           <div className="space-y-8 text-text-secondary text-[length:var(--text-body-lg)] leading-relaxed">
             <section>
@@ -70,7 +70,7 @@ export default function PrivacyPolicyPage() {
               <p className="mt-3 mb-2">We also automatically collect:</p>
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li>Usage data (features accessed, actions taken, session duration)</li>
-                <li>Device and browser information (IP address, user agent, screen size)</li>
+                <li>Device and browser information (IP address, browser type, screen size)</li>
                 <li>Cookies and similar tracking technologies (see our Cookie Policy)</li>
               </ul>
             </section>
@@ -79,9 +79,9 @@ export default function PrivacyPolicyPage() {
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">2. How We Use Your Data</h2>
               <ul className="list-disc list-inside space-y-1 ml-2">
                 <li>Provide and maintain the LeadFlowX service</li>
-                <li>Enrich lead data using our AI processing pipeline</li>
+                <li>Enrich and score lead data using our built-in AI</li>
                 <li>Send transactional emails (account alerts, sequence sends on your behalf)</li>
-                <li>Display your branding — a logo you upload is stored in public cloud storage so it can be shown in the emails you send and on your public capture, QR, booking, and form pages. Do not upload a logo you do not have the rights to use or that you consider confidential.</li>
+                <li>Display your branding — a logo you upload is stored and served from a public web address so it can be shown in the emails you send and on your public capture, QR, booking, and form pages. Do not upload a logo you do not have the rights to use or that you consider confidential.</li>
                 <li>Improve product features and user experience</li>
                 <li>Detect and prevent abuse, fraud, or security issues</li>
                 <li>Communicate product updates and support responses</li>
@@ -91,7 +91,7 @@ export default function PrivacyPolicyPage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">3. Data Sharing</h2>
               <p>
-                We do not sell your data. We share information only with trusted service providers who help us operate the platform (hosting, email delivery, payment processing, AI enrichment APIs). All providers are contractually bound to handle data securely and only for the purposes we specify.
+                We do not sell your data. We share information only with trusted service providers who help us operate the platform (hosting, email delivery, payment processing, and AI processing). All providers are contractually bound to handle data securely and only for the purposes we specify.
               </p>
               <p className="mt-2">
                 We may also disclose data when required by law or to protect our legal rights.
@@ -130,7 +130,7 @@ export default function PrivacyPolicyPage() {
             <section>
               <h2 className="text-text-primary text-[length:var(--text-headline-md)] font-semibold mb-3">7. Security</h2>
               <p>
-                We use industry-standard encryption (TLS in transit, AES-256 at rest), role-based access controls, and regular security audits. No system is perfectly secure, so we encourage strong passwords and two-factor authentication on your account.
+                We encrypt data in transit using TLS. Sensitive credentials you connect — such as email account passwords and integration keys — are additionally encrypted at the application layer using authenticated AES-256-GCM. We also apply role-based access controls and run regular security reviews. No system is perfectly secure, so we encourage strong passwords and two-factor authentication on your account.
               </p>
             </section>
 
