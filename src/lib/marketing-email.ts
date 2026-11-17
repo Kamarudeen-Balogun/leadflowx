@@ -107,16 +107,14 @@ export interface MarketingControls {
   pausedSegments: string[];
 }
 
-// Read the platform-global controls. The master switch defaults to ON when the
-// row is absent, so behavior before this control existed is preserved exactly.
-export async function getMarketingControls(): Promise<MarketingControls> {
-  const rows = await prisma.appSettings.findMany({
-    where: { key: { in: [GLOBAL_ENABLED_KEY, PAUSED_SEGMENTS_KEY] }, organizationId: null },
-    select: { key: true, value: true },
-  });
-  const map = new Map(rows.map((r) => [r.key, r.value]));
+type MarketingControlRow = { key: string; value: string };
 
-  const globalEnabled = (map.get(GLOBAL_ENABLED_KEY) ?? 'true') !== 'false';
+// Convert persisted settings into the effective policy. This deliberately
+// fails closed: lifecycle/follow-up email stays paused until a platform admin
+// explicitly enables it. Welcome and OTP/security email do not use this policy.
+export function parseMarketingControls(rows: MarketingControlRow[]): MarketingControls {
+  const map = new Map(rows.map((r) => [r.key, r.value]));
+  const globalEnabled = map.get(GLOBAL_ENABLED_KEY) === 'true';
 
   let pausedSegments: string[] = [];
   const raw = map.get(PAUSED_SEGMENTS_KEY);
@@ -125,10 +123,22 @@ export async function getMarketingControls(): Promise<MarketingControls> {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) pausedSegments = parsed.filter((s): s is string => typeof s === 'string');
     } catch {
-      // Malformed value: treat as no segments paused rather than throwing in the cron.
+      // Malformed value: keep all per-segment controls unpaused. The global
+      // switch still fails closed independently.
     }
   }
+
   return { globalEnabled, pausedSegments };
+}
+
+// Read the platform-global controls. A missing/malformed master setting means
+// PAUSED, so a fresh deployment cannot start automated follow-ups accidentally.
+export async function getMarketingControls(): Promise<MarketingControls> {
+  const rows = await prisma.appSettings.findMany({
+    where: { key: { in: [GLOBAL_ENABLED_KEY, PAUSED_SEGMENTS_KEY] }, organizationId: null },
+    select: { key: true, value: true },
+  });
+  return parseMarketingControls(rows);
 }
 
 // Upsert a single global (org-less) app_settings row. Done via findFirst +
