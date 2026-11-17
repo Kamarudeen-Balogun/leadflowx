@@ -7,6 +7,7 @@ import {
   logMarketingEmail,
   getOrCreateUnsubscribeToken,
   unsubscribeUrl,
+  getMarketingControls,
 } from '@/lib/marketing-email';
 
 // Weekly per-organization lead-activity digest. Distinct from the segment
@@ -22,6 +23,18 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   try {
+    // Weekly digests are automated lifecycle email and must obey the same
+    // platform-wide pause as onboarding, churn, and trial follow-ups.
+    const controls = await getMarketingControls();
+    if (!controls.globalEnabled) {
+      return NextResponse.json({
+        success: true,
+        paused: 'global',
+        summary: { processed: 0, sent: 0, skipped: 0, failed: 0 },
+        results: [],
+      });
+    }
+
     const body = await request.json().catch(() => ({}));
     const dryRun = !!body.dryRun;
     const since = new Date(Date.now() - WEEK_MS);

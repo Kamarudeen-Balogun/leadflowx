@@ -56,7 +56,7 @@ export function LifecycleEmailManager({
   const [testEmail, setTestEmail] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
-  const [globalEnabled, setGlobalEnabled] = useState(true);
+  const [globalEnabled, setGlobalEnabled] = useState(false);
   const [pausedSegments, setPausedSegments] = useState<string[]>([]);
   const [savingControls, setSavingControls] = useState(false);
 
@@ -70,7 +70,7 @@ export function LifecycleEmailManager({
       const data = await res.json();
       setSegments(data.segments || []);
       setVariants(data.variants || []);
-      setGlobalEnabled(data.controls?.globalEnabled ?? true);
+      setGlobalEnabled(data.controls?.globalEnabled ?? false);
       setPausedSegments(data.controls?.pausedSegments ?? []);
     } catch {
       showToast("Failed to load lifecycle emails", "info", "error");
@@ -170,7 +170,7 @@ export function LifecycleEmailManager({
         return false;
       }
       const data = await res.json();
-      setGlobalEnabled(data.controls?.globalEnabled ?? true);
+      setGlobalEnabled(data.controls?.globalEnabled ?? false);
       setPausedSegments(data.controls?.pausedSegments ?? []);
       return true;
     } catch {
@@ -185,7 +185,7 @@ export function LifecycleEmailManager({
     const ok = await patchControls({ globalEnabled: enabled });
     if (ok) {
       showToast(
-        enabled ? "Marketing emails resumed" : "All marketing emails paused",
+        enabled ? "Automated follow-ups resumed" : "Automated follow-ups paused",
         "success",
         enabled ? "check_circle" : "notifications_off",
       );
@@ -308,12 +308,12 @@ export function LifecycleEmailManager({
             </span>
             <div className="min-w-0">
               <h3 className="text-sm font-semibold text-text-primary">
-                Marketing emails {globalEnabled ? "enabled" : "paused"}
+                Automated follow-ups {globalEnabled ? "enabled" : "paused"}
               </h3>
               <p className="text-xs text-text-secondary mt-1">
                 {globalEnabled
-                  ? "Lifecycle emails send on their normal schedule. Turn this off to halt every automated marketing email at once — transactional mail (verification, receipts) is unaffected."
-                  : "All lifecycle emails are paused platform-wide. No automated marketing email goes out to anyone until you turn this back on."}
+                  ? "Lifecycle nudges, weekly digests, and subscription ending/ended reminders send on their normal schedules. Welcome and OTP/security emails are always unaffected."
+                  : "Lifecycle nudges, weekly digests, and subscription ending/ended reminders are paused platform-wide. Welcome and OTP/security emails continue to send."}
               </p>
             </div>
           </div>

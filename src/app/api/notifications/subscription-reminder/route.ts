@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { assertCronAuth } from "@/lib/cron-auth";
+import { getMarketingControls } from "@/lib/marketing-email";
 
 // Email templates for subscription reminders
 const EMAIL_TEMPLATES = {
@@ -273,6 +274,18 @@ export async function POST(request: NextRequest) {
   if (denied) return denied;
 
   try {
+    // Both "ending soon" and "ended" are automated follow-ups. Keep them
+    // paused with the lifecycle master switch; welcome and OTP email bypasses
+    // this policy through the auth routes.
+    const controls = await getMarketingControls();
+    if (!controls.globalEnabled) {
+      return NextResponse.json({
+        success: true,
+        paused: 'global',
+        message: 'Subscription reminder email is paused by the platform administrator',
+      });
+    }
+
     const body = await request.json();
     const { organizationId, daysRemaining } = body;
 
