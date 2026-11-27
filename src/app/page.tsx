@@ -585,7 +585,7 @@ export default function LandingPage() {
           </div>
           
           <div className="flex flex-col sm:flex-row items-center justify-between pt-6 gap-4">
-            <p className="text-[12.5px] text-text-secondary">© 2026 LeadFlowX. All rights reserved.</p>
+            <p className="text-[12.5px] text-text-secondary">© 2026 LeadFlowX. All rights reserved. Built by <a href="https://codeflowx.dev" target="_blank" rel="noopener noreferrer" className="font-semibold text-text-primary hover:text-primary transition-colors">Balogun Kamarudeen</a> · <a href="https://github.com/Kamarudeen-Balogun" target="_blank" rel="noopener noreferrer" className="font-semibold text-text-primary hover:text-primary transition-colors">GitHub</a></p>
             <div className="flex gap-3">
               <a href={TWITTER_URL} target="_blank" rel="noopener noreferrer" className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center hover:bg-surface-container-high transition-colors">
                 <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4 text-text-secondary">
